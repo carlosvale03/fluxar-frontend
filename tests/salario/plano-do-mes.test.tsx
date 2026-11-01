@@ -141,22 +141,44 @@ describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
     expect(await within(secao).findByText("Salve um plano de divisão para planejar as partes.")).toBeInTheDocument()
   })
 
-  // PLANO-09 e PLANO-35: a categoria sem parte e sem previsto também recebe
-  // padrão e gasto planejado
-  it("a categoria sem parte e sem previsto aparece no gasto planejado e nos padrões", async () => {
-    const presentes = categoriaDoMes({ category: "cat-presentes", category_name: "Presentes", part: null, pattern: null, forecast: "0.00" })
-    comMeses({
-      "2026-11": planoDoMes({
-        unassigned: { forecast_total: "0.00", spent: null, deviation: null, categories: [], without_forecast: [presentes] },
-      }),
-    })
-    mostrar()
+  // PLANO-09 e PLANO-35: toda categoria do mês recebe padrão e gasto
+  // planejado, esteja numa parte, sem parte com previsto ou sem previsto
+  describe("categorias do gasto planejado e dos padrões", () => {
+    const TODAS = ["Mercado", "Pet", "Presentes"]
 
-    const secao = await screen.findByRole("region", { name: "Plano do mês" })
-    await userEvent.click(await within(secao).findByRole("button", { name: "Novo gasto planejado" }))
-    const dialogo = await screen.findByRole("dialog")
-    await userEvent.click(within(dialogo).getByLabelText("Categoria"))
-    expect(await screen.findByRole("option", { name: "Presentes" })).toBeInTheDocument()
+    beforeEach(() => {
+      const pet = categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, pattern: "150.00", forecast: "150.00" })
+      const presentes = categoriaDoMes({ category: "cat-presentes", category_name: "Presentes", part: null, pattern: null, forecast: "0.00" })
+      const plano = planoDoMes({
+        unassigned: { forecast_total: "150.00", spent: null, deviation: null, categories: [pet], without_forecast: [presentes] },
+      })
+      get.mockImplementation(((url: string) => {
+        if (url === "/salary/month-plan/") return resposta(plano)
+        if (url === "/salary/spending-patterns/") return resposta({ months_used: 3, patterns: [], suggestions: [] })
+        return resposta([])
+      }) as typeof api.get)
+    })
+
+    const opcoes = async () => (await screen.findAllByRole("option")).map((o) => o.textContent)
+
+    it("o gasto planejado oferece as categorias das partes, as sem parte e as sem previsto", async () => {
+      mostrar()
+
+      const secao = await screen.findByRole("region", { name: "Plano do mês" })
+      await userEvent.click(await within(secao).findByRole("button", { name: "Novo gasto planejado" }))
+      const dialogo = await screen.findByRole("dialog")
+      await userEvent.click(within(dialogo).getByLabelText("Categoria"))
+      expect(await opcoes()).toEqual(TODAS)
+    })
+
+    it("o novo padrão oferece as categorias das partes, as sem parte e as sem previsto", async () => {
+      mostrar()
+
+      const secao = await screen.findByRole("region", { name: "Plano do mês" })
+      await userEvent.click(await within(secao).findByRole("button", { name: "Padrões de gasto" }))
+      await userEvent.click(await screen.findByLabelText("Categoria do novo padrão"))
+      expect(await opcoes()).toEqual(TODAS)
+    })
   })
 
   it('com o total pela média do histórico, mostra "Estimativa pela média dos últimos meses"', async () => {
