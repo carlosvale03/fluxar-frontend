@@ -32,6 +32,18 @@ Três ideias guiam as decisões:
 
 A busca no Dribbble não carregou durante a pesquisa e não entrou no levantamento.
 
+**Segundo levantamento (01/11/2026, para a Partilha).** Feito no Pinterest, no Design Spells, no Dribbble, no Awwwards e na coleção [awesome-opus5-5-videos](https://github.com/yihui-dev/awesome-opus5-5-videos):
+
+| Referência | O que aproveitamos | O que descartamos |
+|---|---|---|
+| "Stash", de Reza Moradi (Dribbble) | Envelope que mostra o nível do que foi usado como um líquido com onda; valor que sobra em destaque; uma frase de ritmo ("cerca de R$ X por dia mantém o plano"). | Fundo creme, cartões em tons pastel e tipografia arredondada. |
+| "Envelope", da sleek.design (Dribbble) | Faixa de "fundos não distribuídos" no topo; grupos com o total no cabeçalho, como os potes. | A paleta de papel e verde-sálvia. |
+| Diagramas de fluxo de caixa (Dribbble, "money flow sankey") | Fitas que saem das entradas e se dividem nos destinos, com largura proporcional ao valor. | Gráficos que só enfeitam, sem número ao lado. |
+| Listas de orçamento por categoria (Pinterest) | Ícone da categoria num quadrado tingido com a cor dela; nome legível e valor à direita. | Medidores de 270° com várias cores e números gigantes sem contexto. |
+| Design Spells: conclusão de atividade no Strava | O botão da ação final se transforma no estado concluído, com um sinal curto de que deu certo. | Confete e animações longas. |
+| Design Spells e a coleção de animações | Movimento feito com SVG e CSS: desenhar uma forma da esquerda para a direita, nível subindo, entrada em sequência. | Cenas 3D, partículas e brilho. |
+| Awwwards (finanças e painéis) | Pouco: confirma que sites de finanças premiados usam um único arco ou linha de horizonte como assinatura, como a bússola do Azimute. | Painéis genéricos de template. |
+
 ### Assinatura visual
 
 - **Logo provisório:** círculo fino com ponteiro de bússola; metade norte em ouro, metade sul em cinza de borda. Logotipo "AZIMUTE" em Archivo largo, caixa alta.
@@ -346,7 +358,18 @@ Estados:
 | **Anel de progresso** | Círculo de 5px; trilha `border-subtle`; progresso em `accent-line` (em andamento) ou `inflow` com ícone de check (concluído). | Percentual e data prevista ao lado. | Destinos |
 | **Barra de rota** | Bullet chart: trilha de 6px em `elevated`; zona de tolerância em `tolerance`; preenchimento em `text-secondary`; marca vertical de 2px no limite. Acima do limite, preenchimento e valor em `warn` e ícone de alerta. | "R$ 1.416 / 1.200" e o desvio em %. | Rotas |
 
-Os três têm o valor em texto visível e um rótulo para leitor de tela com valor, limite e situação ("Mercado: R$ 1.416 de R$ 1.200, 18% acima do limite"). A cor nunca é a única informação.
+| **Pote** | Recipiente de 44×52px com borda de 2px na cor do pote e um líquido que sobe até a razão previsto ÷ valor; o topo do líquido é uma onda lenta. Acima de 100%, borda e líquido em `warn`. | "Previsto R$ 1.365 · Livre R$ 1.075" ao lado; "Passa R$ 190" quando estoura. | Potes da Partilha; serve também para Destinos e Rotas. |
+| **Fluxo do dinheiro** | Fitas em SVG das entradas para os destinos, largura proporcional ao valor, cor de cada destino com opacidade de 30%, barra fina na chegada e o nome com o valor ao lado. | Rótulo para leitor de tela com cada origem e destino em reais. No celular vira a barra de 100% da divisão. | Topo do Plano do mês; candidato a bloco da Ponte de Comando. |
+
+Os cinco têm o valor em texto visível e um rótulo para leitor de tela com valor, limite e situação ("Mercado: R$ 1.416 de R$ 1.200, 18% acima do limite"). A cor nunca é a única informação.
+
+### Quadrado de categoria
+
+Toda lista de categorias (Plano do mês, Rotas, Diário de Bordo, Cartas) mostra a categoria com um quadrado de 32 a 40px, cantos de 10px, fundo na cor da categoria com 15% de opacidade e o ícone dela na própria cor. Sem cor ou ícone cadastrados: cor neutra (`text-secondary`) e a inicial do nome. O nome da categoria usa `body-strong` com 15px, nunca menor que os valores da linha. As linhas têm 56px ou mais e se separam por divisória `border-subtle`.
+
+### Barra de ação fixa
+
+Telas que terminam numa única ação (aplicar o plano do mês, concluir uma importação) fixam no rodapé uma barra com o resumo do que a ação vai fazer e o botão dourado. É o único ouro da tela. No celular, a barra fica acima do menu inferior e o conteúdo reserva o espaço dela.
 
 ### Movimento e microinterações
 
@@ -356,6 +379,10 @@ Os três têm o valor em texto visível e um rótulo para leitor de tela com val
 | `motion-base` | 180ms | `ease-out` | Abrir menus, trocar abas, expandir |
 | `motion-slow` | 240ms | `ease-out` | Abrir modal e painel lateral |
 | saída | ~70% da entrada | `ease-in` | Fechar menus e modais |
+| `motion-enter` | 500ms, 50ms entre blocos | `ease-out-quart` `cubic-bezier(.25,1,.5,1)` | Entrada dos blocos de uma página, em sequência, subindo 10px |
+| `motion-draw` | 900ms | `ease-out-quart` | Desenhar o fluxo do dinheiro e linhas de trajetória |
+| `motion-fill` | 800ms | `ease-out-expo` `cubic-bezier(.16,1,.3,1)` | Nível de um pote ou barra mudando de valor |
+| `motion-done` | 900ms, uma vez | `ease-out` | Botão da ação final virando o selo de concluído, com um pulso único em volta |
 
 - Animar só `transform` e `opacity`, nunca largura, altura ou posição de layout.
 - Modais e menus surgem a partir do elemento que os abriu (escala de 0,96 a 1 + opacidade).
@@ -363,6 +390,8 @@ Os três têm o valor em texto visível e um rótulo para leitor de tela com val
 - Ao trocar de período, os gráficos fazem uma transição suave da forma, sem redesenhar do zero.
 - Animações nunca bloqueiam a interação e podem ser interrompidas.
 - Brilho só no topo dos cards (1px) e no ponteiro do gráfico. Nada de neon ou sombra colorida.
+- Mudança de lugar de um elemento (categoria que entra num pote, item que muda de grupo) usa transição de layout por transformação (`framer-motion`, `layout`/`layoutId`), nunca animação de largura ou altura.
+- A onda do pote é o único movimento contínuo do produto: só roda com o pote visível e para com movimento reduzido.
 - Com `prefers-reduced-motion`, todas as animações ficam desligadas e os valores aparecem prontos.
 
 ### Estados de carregamento
@@ -460,6 +489,59 @@ A seta `↗` no canto de Rotas e Destinos indica card clicável (leva ao módulo
 ### Personalização
 
 O personalizador de blocos que já existe (`dashboard-customizer`) continua. O layout acima é o padrão; os blocos atuais (distribuição por categoria, por classe, por marcador, comparativo mensal, patrimônio por conta) entram como blocos opcionais com o mesmo tratamento de card. Reordenar blocos tem alternativa por botões (subir e descer), não só arrastar.
+
+---
+
+## 7.1 Partilha: Plano do mês
+
+O Plano do mês é a tela que o produto mais se propõe a entregar (D-18). Ela precisa responder, de cima para baixo e só de passar o olho: quanto entrou, para onde vai, o que falta decidir e o que fazer agora. Esboço navegável publicado em 01/11/2026.
+
+### Hierarquia
+
+1. **Mês e etapas:** "Novembro de 2026" com a troca de mês e, à direita, as três etapas (Entradas, Potes, Aplicar), cada uma com o seu estado. A etapa da vez fica marcada.
+2. **Salário e fluxo:** o total do mês em `display-xl`, as entradas que o formam e o fluxo do dinheiro das entradas para os potes.
+3. **A distribuir:** só quando há categorias sem pote. Faixa com borda tracejada e fundo `info` a 5%; cada categoria é uma pílula com o quadrado de categoria, o previsto e a sugestão de pote; "Aceitar sugestões" à direita.
+4. **Potes:** uma coluna, um cartão por pote: o pote (medição), nome em `display-s`, a regra (55%, R$ 500), a barra do previsto na cor do pote, o valor em `value-l` e o livre em `inflow` ou "Passa R$ X" em `warn`. Abre e fecha; pote estourado vem aberto. Dentro, as categorias em linhas com o quadrado de categoria, o nome, a origem do valor ("Média de ago a out", "Certos do mês"), o botão "Usar R$ X de outubro" e o previsto editável.
+5. **Barra de ação fixa:** previsto total, livre total, aviso de pote estourado e "Aplicar nas Rotas". Depois de aplicar, vira o selo "Aplicado nas Rotas em dd/mm".
+
+### Wireframe (desktop)
+
+```
+PARTILHA · PLANO DO MÊS                     (✓ Entradas) (2 Potes) (3 Aplicar)
+‹  Novembro de 2026  ›
+┌────────────────────────────────────────────────────────────────────────┐
+│ SALÁRIO DE NOVEMBRO                                 [✎ Escolher entradas]│
+│ R$ 4.437,00   2 entradas · média dos últimos meses R$ 4.703,69          │
+│ [Bolsa IC 4.000] ═══════╗          ╔══ ▌ Necessidades      R$ 2.440,35  │
+│                         ║  ███  ═══╬══ ▌ Liberdade fin.    R$   443,70  │
+│ [Vale 437]     ═════════╝          ╚══ ▌ … Doações         R$   221,85  │
+└────────────────────────────────────────────────────────────────────────┘
+┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
+  ◇ A distribuir (3)                                   [Aceitar sugestões]
+  (▣ Lanche R$ 56 · Sugerido: Diversão) (▣ Saúde R$ 350 · …) (▣ Setup …)
+└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
+Potes
+┌────────────────────────────────────────────────────────────────────────┐
+│ ▟▙ Necessidades 55%                                     R$ 2.440,35  ˅ │
+│ ██████████████░░░░░░░░░  Previsto R$ 1.365 · 3 categorias  Livre 1.075 │
+│   ▣ Casa        Certos do mês R$ 350                         [ 350,00 ] │
+│   ▣ Transporte  Média de ago a out (↺ Usar R$ 650 de outubro) [ 812,21 ] │
+└────────────────────────────────────────────────────────────────────────┘
+═══════════════════════════════════════════════════════════════════════════
+ Previsto R$ 3.210,88 de R$ 4.437 · Livre R$ 1.226 · 1 pote passa  [Aplicar nas Rotas]
+```
+
+### Movimento da tela
+
+- Ao abrir: os blocos entram em sequência (`motion-enter`), o fluxo se desenha da esquerda para a direita (`motion-draw`) e o líquido de cada pote sobe (`motion-fill`), um pote depois do outro.
+- Aceitar uma sugestão: a pílula da categoria vai até o cartão do pote (transição de layout), e o nível e os números do pote se atualizam.
+- Editar um previsto: o nível e a barra do pote acompanham o novo valor; ao passar do valor do pote, a cor muda para `warn` na mesma transição.
+- Aplicar: o botão vira o selo de concluído (`motion-done`) e a etapa 3 ganha a marca de concluída.
+- Com `prefers-reduced-motion`, tudo aparece pronto e a onda fica parada.
+
+### Celular
+
+O fluxo vira a barra de 100% da divisão; os potes ficam fechados, menos os estourados; a linha da categoria quebra o previsto para baixo do nome; a barra de ação fica acima do menu inferior.
 
 ---
 

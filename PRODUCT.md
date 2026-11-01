@@ -305,3 +305,14 @@ Objetivo: a interface fala Azimute e se comporta com precisão.
 | AZ-37 | Teste de usabilidade com 5 usuários: 5 tarefas (registrar, achar um gasto, ver o desvio de uma rota, corrigir um erro, desfazer uma exclusão). | M | Fase 3 | Relatório com problemas e gravidade; problemas graves viram tarefas antes do lançamento. |
 | AZ-38 | Revisão responsiva em 375, 768, 1024 e 1440px. | M | Fase 3 | Sem rolagem horizontal e sem texto cortado. |
 | AZ-39 | Atualizar README, testes com textos afetados e a página `/design-system`. | P | AZ-32, AZ-33 | Suíte de testes passa com os textos novos. |
+
+### Ideias do levantamento visual de 01/11/2026
+
+Vieram das referências pesquisadas para a Partilha (DESIGN.md, seção 1 e seção 7.1). Ainda não têm spec; cada uma vira uma tarefa quando entrar no plano.
+
+| Ideia | O que é | Onde entraria |
+|---|---|---|
+| Livre por dia até o próximo salário | O livre do mês dividido pelos dias que faltam até a próxima entrada de salário, com a frase "Cerca de R$ X por dia mantém o plano". | Ponte de Comando, ao lado do livre para o mês. |
+| Ritmo de gasto | Linha do gasto acumulado da Rota contra a linha do ritmo esperado até a data, para ver o desvio antes do fim do mês, e não só no total. | Detalhe de cada Rota e potes do Plano do mês. |
+| Fluxo do dinheiro na Ponte de Comando | O componente de fluxo (entradas para potes) como bloco opcional da Ponte de Comando. | Personalizador de blocos. |
+| Quadrado de categoria em todas as listas | A identificação da categoria por ícone e cor, igual à do Plano do mês. | Diário de Bordo, Rotas e Cartas. |
