@@ -1,3 +1,4 @@
+import { nomeDoMes } from "@/lib/datas"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import type { ModeloDeDivisao, ReferenciaDaParte, ReferenciasDoSalario, RegraDaParte, SaidaDescontada } from "@/types/salario"
 
@@ -254,4 +255,9 @@ export function textoDaBase(base: { centavos: number; origem: OrigemDaBase }): s
 // Centésimos de ponto percentual para o texto ("50%", "33,33%")
 export function textoDoPercentual(centesimos: number): string {
   return `${percentualParaCampo(deCentavos(centesimos))}%`
+}
+
+// PMES-04 e PMES-11: "outubro de 2026", como nas mensagens da API
+export function mesDeAno({ year, month }: { year: number; month: number }): string {
+  return `${nomeDoMes(month)} de ${year}`
 }

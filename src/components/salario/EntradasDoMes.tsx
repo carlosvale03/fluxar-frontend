@@ -1,0 +1,204 @@
+"use client"
+
+import { useEffect, useId, useRef, useState } from "react"
+import { format } from "date-fns"
+import { Lock } from "lucide-react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
+import { lerData, nomeDoMes } from "@/lib/datas"
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
+import { tratarErro } from "@/lib/erros"
+import { mesDeAno } from "@/lib/salario"
+import { cn } from "@/lib/utils"
+import { salarioService } from "@/services/salario"
+import type { EntradaDaJanela, MesDoPlano, PlanoDoMes } from "@/types/salario"
+
+interface EntradasDoMesProps {
+  aberto: boolean
+  onOpenChange: (aberto: boolean) => void
+  mes: MesDoPlano
+  // PMES-14: falso nos meses passados, que só mostram a escolha
+  editavel: boolean
+  // O plano do mês que a API devolveu depois de confirmar
+  onPlano: (plano: PlanoDoMes) => void
+}
+
+const mesmoMes = (a: MesDoPlano, b: MesDoPlano) => a.year === b.year && a.month === b.month
+
+// PMES-04: a entrada já conta em outro mês e não pode ser marcada
+const emOutroMes = (entrada: EntradaDaJanela, mes: MesDoPlano) => entrada.used_in !== null && !mesmoMes(entrada.used_in, mes)
+
+// Mais recentes primeiro; no mesmo dia, a ordem da API
+const porData = (entradas: EntradaDaJanela[]) => [...entradas].sort((a, b) => b.date.localeCompare(a.date))
+
+// A escolha que abre marcada: a confirmada ou, sem ela, a sugestão
+function marcadasDe(entradas: EntradaDaJanela[], mes: MesDoPlano): Set<string> {
+  const livres = entradas.filter((e) => !emOutroMes(e, mes))
+  const confirmadas = livres.filter((e) => e.selected)
+  return new Set((confirmadas.length ? confirmadas : livres.filter((e) => e.suggested)).map((e) => e.id))
+}
+
+// PMES-01 a PMES-04 e PMES-14: as receitas da janela do mês para escolher
+// as que formam o total, com a soma ao vivo
+export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano }: EntradasDoMesProps) {
+  const [entradas, setEntradas] = useState<EntradaDaJanela[] | null>(null)
+  const [janela, setJanela] = useState<{ start: string; end: string } | null>(null)
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
+  const [enviando, setEnviando] = useState(false)
+  const idDaSoma = useId()
+  // Só a resposta do último pedido entra na tela
+  const pedido = useRef(0)
+
+  async function carregar(manter?: Set<string>) {
+    const numero = ++pedido.current
+    try {
+      const lido = await salarioService.getEntradasDoMes(mes)
+      if (numero !== pedido.current) return
+      const lista = porData(lido.incomes)
+      setEntradas(lista)
+      setJanela(lido.window)
+      // Depois de um erro, a escolha do usuário fica, menos o que já conta em outro mês
+      setMarcadas(
+        manter
+          ? new Set(lista.filter((e) => manter.has(e.id) && !emOutroMes(e, mes)).map((e) => e.id))
+          : marcadasDe(lista, mes),
+      )
+    } catch (erro) {
+      if (numero !== pedido.current) return
+      tratarErro(erro, { mensagemPadrao: "Não foi possível carregar as entradas. Tente de novo.", tentarDeNovo: () => carregar(manter) })
+    }
+  }
+
+  useEffect(() => {
+    if (!aberto) return
+    setEntradas(null)
+    void carregar()
+    // Relê a cada abertura e a cada mês
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto, mes.year, mes.month])
+
+  const alternar = (id: string, marcar: boolean) =>
+    setMarcadas((atuais) => {
+      const novas = new Set(atuais)
+      if (marcar) novas.add(id)
+      else novas.delete(id)
+      return novas
+    })
+
+  // PMES-02: a soma acompanha cada marca, em centavos (AD-041)
+  const soma = (entradas ?? []).filter((e) => marcadas.has(e.id)).reduce((total, e) => total + paraCentavos(e.amount), 0)
+
+  const confirmar = async () => {
+    if (!entradas) return
+    setEnviando(true)
+    const escolha = new Set(marcadas)
+    try {
+      const plano = await salarioService.confirmarEntradas(
+        mes,
+        entradas.filter((e) => escolha.has(e.id)).map((e) => e.id),
+      )
+      onPlano(plano)
+      toast.success(escolha.size ? "Entradas confirmadas." : "A escolha de entradas do mês foi apagada.")
+      onOpenChange(false)
+    } catch (erro) {
+      tratarErro(erro, { mensagemPadrao: "Não foi possível confirmar as entradas. Tente de novo.", tentarDeNovo: confirmar })
+      // PMES-04: numa corrida, outra escolha pode ter levado a entrada; a lista é relida
+      const status = (erro as { response?: { status?: number } } | null)?.response?.status
+      if (status === 400) void carregar(escolha)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const nomeDoMesPlanejado = nomeDoMes(mes.month)
+
+  return (
+    <Sheet open={aberto} onOpenChange={onOpenChange}>
+      <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-lg">
+        <SheetHeader>
+          <SheetTitle>Entradas de {nomeDoMesPlanejado}</SheetTitle>
+          <SheetDescription>
+            {editavel
+              ? `Marque as receitas que pagam ${nomeDoMesPlanejado}. Cada uma conta para um mês só.`
+              : "As receitas que formaram o total do mês."}
+          </SheetDescription>
+        </SheetHeader>
+
+        {!editavel && (
+          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+            <Lock aria-hidden className="h-3.5 w-3.5" />
+            Mês passado: só leitura.
+          </p>
+        )}
+
+        {!entradas ? (
+          <div className="mt-6 space-y-2">
+            <Skeleton className="h-14 w-full rounded-md" />
+            <Skeleton className="h-14 w-full rounded-md" />
+          </div>
+        ) : !entradas.length ? (
+          <p className="mt-6 text-sm text-muted-foreground">
+            {janela
+              ? `Nenhuma receita entre ${format(lerData(janela.start), "dd/MM/yyyy")} e ${format(lerData(janela.end), "dd/MM/yyyy")}.`
+              : "Nenhuma receita na janela do mês."}
+          </p>
+        ) : (
+          <ul aria-label="Entradas" className="mt-6 divide-y divide-border-subtle">
+            {entradas.map((entrada) => {
+              const outroMes = emOutroMes(entrada, mes)
+              const idDoRotulo = `${idDaSoma}-${entrada.id}`
+              return (
+                <li
+                  key={entrada.id}
+                  aria-label={entrada.description}
+                  className={cn("flex items-start gap-3 py-3", outroMes && "opacity-70")}
+                >
+                  <Checkbox
+                    className="mt-1"
+                    aria-labelledby={idDoRotulo}
+                    checked={marcadas.has(entrada.id)}
+                    disabled={!editavel || outroMes || enviando}
+                    onCheckedChange={(marcar) => alternar(entrada.id, marcar === true)}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span id={idDoRotulo} className="min-w-0 truncate text-[15px] font-semibold">
+                        {entrada.description}
+                      </span>
+                      <span className="value-m shrink-0 text-inflow">{formatarMoeda(entrada.amount)}</span>
+                    </div>
+                    <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <span className="font-mono tabular-nums">{format(lerData(entrada.date), "dd/MM/yyyy")}</span>
+                      {entrada.account_name && <span>{entrada.account_name}</span>}
+                      {entrada.category_name && <span>{entrada.category_name}</span>}
+                      {entrada.status === "PENDING" && <span>Pendente</span>}
+                    </p>
+                    {outroMes && entrada.used_in && (
+                      <p className="mt-1 text-xs font-medium text-fg-secondary">Conta em {mesDeAno(entrada.used_in)}</p>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        <SheetFooter className="mt-auto flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-col sm:justify-start">
+          <p id={idDaSoma} aria-live="polite" className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-muted-foreground">Soma</span>
+            <span className="value-l">{formatarMoeda(deCentavos(soma))}</span>
+          </p>
+          {editavel && (
+            <Button disabled={!entradas || enviando} onClick={confirmar}>
+              Confirmar entradas
+            </Button>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}
