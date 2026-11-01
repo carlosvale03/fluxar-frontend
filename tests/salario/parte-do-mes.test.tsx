@@ -29,7 +29,8 @@ function parteDoMes(trocas: Partial<ParteDoPlanoDoMes> = {}): ParteDoPlanoDoMes 
     amount: "2200.00",
     forecast_total: "400.00",
     free: "1800.00",
-    excess: null,
+    // O backend manda "0.00" quando a parte não passa do valor
+    excess: "0.00",
     spent: null,
     deviation: null,
     categories: [categoriaDoMes({ part: "p-nec" })],
@@ -54,6 +55,7 @@ describe("Cartão da parte no plano do mês", () => {
     const categorias = within(parte).getByRole("list", { name: "Categorias de Necessidades" })
     expect(within(categorias).getByRole("listitem", { name: "Mercado" })).toHaveTextContent("Mercado")
     expect(within(parte).queryByRole("alert")).not.toBeInTheDocument()
+    expect(parte).not.toHaveTextContent("O previsto passa desta parte")
   })
 
   it("com o previsto R$ 120,00 acima da parte, mostra o excesso e o que fazer", () => {
@@ -101,6 +103,8 @@ describe("Grupo Sem parte", () => {
     deviation: null,
     categories: [
       categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, pattern: "150.00", forecast: "150.00" }),
+    ],
+    without_forecast: [
       categoriaDoMes({ category: "cat-viagem", category_name: "Viagem", part: null, pattern: null, forecast: "0.00" }),
     ],
   }
@@ -115,6 +119,15 @@ describe("Grupo Sem parte", () => {
     expect(within(categorias).getAllByRole("listitem", { name: /.+/ }).map((li) => li.getAttribute("aria-label"))).toEqual(["Pet"])
 
     // As categorias sem previsto ficam à mão para ganhar uma parte
+    await userEvent.click(within(grupo).getByRole("button", { name: "Mostrar as categorias sem previsto (1)" }))
+    expect(within(grupo).getByRole("listitem", { name: "Viagem" })).toBeInTheDocument()
+  })
+
+  it("só com categorias sem previsto, o grupo aparece para elas ganharem uma parte", async () => {
+    render(<SemParte grupo={{ ...semParte, forecast_total: "0.00", categories: [] }} {...props} />)
+
+    const grupo = screen.getByRole("region", { name: "Sem parte" })
+    expect(linha(grupo, "Total previsto")).toHaveTextContent("R$ 0,00")
     await userEvent.click(within(grupo).getByRole("button", { name: "Mostrar as categorias sem previsto (1)" }))
     expect(within(grupo).getByRole("listitem", { name: "Viagem" })).toBeInTheDocument()
   })

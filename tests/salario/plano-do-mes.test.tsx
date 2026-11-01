@@ -68,7 +68,7 @@ function planoDoMes(trocas: Partial<Plano> = {}): Plano {
         categories: [categoriaDoMes({ part: "p-nec" })],
       },
     ],
-    unassigned: { forecast_total: "0.00", spent: null, deviation: null, categories: [] },
+    unassigned: { forecast_total: "0.00", spent: null, deviation: null, categories: [], without_forecast: [] },
     ...trocas,
   }
 }

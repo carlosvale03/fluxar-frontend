@@ -301,12 +301,14 @@ export interface ParteDoPlanoDoMes {
   categories: CategoriaDoPlanoDoMes[]
 }
 
-// PLANO-23: as categorias fora das partes
+// PLANO-23: as categorias fora das partes. `categories` traz só as com
+// previsto; `without_forecast`, as sem previsto, fora do total
 export interface SemParteDoMes {
   forecast_total: string
   spent: string | null
   deviation: number | null
   categories: CategoriaDoPlanoDoMes[]
+  without_forecast: CategoriaDoPlanoDoMes[]
 }
 
 // PLANO-15 a PLANO-17: de onde vem o total do mês

@@ -171,7 +171,11 @@ export function PlanoDoMes({ temPlano, onIrParaPlano }: PlanoDoMesProps) {
   const comPlano = plano?.has_plan === true
   const editavel = comPlano && plano.editable
   const partes = plano?.parts ?? []
-  const categorias = [...partes.flatMap((p) => p.categories), ...(plano?.unassigned?.categories ?? [])]
+  const categorias = [
+    ...partes.flatMap((p) => p.categories),
+    ...(plano?.unassigned?.categories ?? []),
+    ...(plano?.unassigned?.without_forecast ?? []),
+  ]
     .map((c) => ({ id: c.category, name: c.category_name }))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }))
   const proximoBloqueado = !mes || !atual || !depoisDe(somarMeses(atual, 1), mes)

@@ -123,10 +123,10 @@ export function ParteDoMes({ parte, ...comum }: ComumProps & { parte: ParteDoPla
 export function SemParte({ grupo, ...comum }: ComumProps & { grupo: SemParteDoMes }) {
   const id = useId()
   const [mostrarTodas, setMostrarTodas] = useState(false)
-  const comPrevisto = grupo.categories.filter((c) => paraCentavos(c.forecast) > 0)
-  const semPrevisto = grupo.categories.filter((c) => !(paraCentavos(c.forecast) > 0))
+  const comPrevisto = grupo.categories
+  const semPrevisto = grupo.without_forecast
 
-  if (!grupo.categories.length) return null
+  if (!comPrevisto.length && !semPrevisto.length) return null
 
   return (
     <section aria-labelledby={id} className="space-y-3 rounded-lg border border-dashed border-border-strong bg-card p-4 sm:p-5">
