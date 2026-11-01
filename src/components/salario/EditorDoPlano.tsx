@@ -58,6 +58,8 @@ import type {
 
 // Uma parte como chega ao editor: do plano salvo ou de um modelo
 export interface ParteInicial {
+  // AD-059: só as partes do plano salvo têm id
+  id?: string
   name: string
   rule_type: RegraDaParte
   value: string
@@ -392,6 +394,9 @@ export function EditorDoPlano({
       if (!parte.name.trim()) locais[parte.chave] = { ...locais[parte.chave], name: "Dê um nome à parte." }
       if (erroDeValor) locais[parte.chave] = { ...locais[parte.chave], value: erroDeValor }
       return {
+        // AD-059: a parte do plano salvo leva o id, para o mapa de categorias
+        // continuar nela; as de um modelo e as novas vão sem id
+        ...(parte.inicial?.id ? { id: parte.inicial.id } : {}),
         name: parte.name.trim(),
         rule_type: parte.rule_type,
         value: valor ?? "",
