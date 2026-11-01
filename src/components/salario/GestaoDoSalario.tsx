@@ -15,6 +15,7 @@ import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
 import { ComprometidoNoMes, SeuHistorico } from "@/components/salario/ReferenciasDoMes"
 import { DesfazerDivisao } from "@/components/salario/DesfazerDivisao"
 import { DivisoesRecentes } from "@/components/salario/DivisoesRecentes"
+import { PlanoDoMes } from "@/components/salario/PlanoDoMes"
 import { RevisaoDaDivisao } from "@/components/salario/RevisaoDaDivisao"
 import { SalariosADividir } from "@/components/salario/SalariosADividir"
 import { tratarErro } from "@/lib/erros"
@@ -348,6 +349,19 @@ export function GestaoDoSalario() {
           <DivisoesRecentes divisoes={recentes} onDesfazer={setParaDesfazer} />
         </aside>
       </div>
+
+      {/* PLANO-14 a PLANO-37: o plano do mês, relido quando as partes do plano
+          de divisão mudam */}
+      {plano && (
+        <PlanoDoMes
+          key={plano.parts.map((p) => p.id).join(",")}
+          temPlano={plano.has_plan}
+          onIrParaPlano={() => {
+            if (!plano.has_plan) setTelaDoPlano("escolha")
+            mostrar(secaoDoPlano.current)
+          }}
+        />
+      )}
 
       <RevisaoDaDivisao
         recebimentoId={revisando}
