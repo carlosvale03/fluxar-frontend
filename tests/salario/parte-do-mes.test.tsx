@@ -102,10 +102,10 @@ describe("Grupo Sem parte", () => {
     spent: null,
     deviation: null,
     categories: [
-      categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, pattern: "150.00", forecast: "150.00" }),
+      categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, average: "150.00", forecast: "150.00" }),
     ],
     without_forecast: [
-      categoriaDoMes({ category: "cat-viagem", category_name: "Viagem", part: null, pattern: null, forecast: "0.00" }),
+      categoriaDoMes({ category: "cat-viagem", category_name: "Viagem", part: null, average: "0.00", forecast_origin: "sem_media", forecast: "0.00" }),
     ],
   }
 

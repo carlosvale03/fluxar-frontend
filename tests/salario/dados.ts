@@ -115,6 +115,7 @@ export function referencias(trocas: { months_used?: number } = {}): ReferenciasD
         { class_id: "classe-dis", class_name: "Dispensável", reference: "DISPENSAVEL", average: "640.00" },
       ],
     },
+    month_salary: null,
   }
 }
 
@@ -217,13 +218,23 @@ export function resposta<T>(data: T) {
   return new Promise<{ data: T }>((resolve) => setTimeout(() => resolve({ data }), 0))
 }
 
-// Planejamento das partes: uma categoria no plano do mês (contrato de T11 e T12)
+// Planejamento das partes: uma categoria no plano do mês (contrato de T11 e
+// T12); PMES-35 e PMES-53: média de agosto a outubro de 2026
 export function categoriaDoMes(trocas: Partial<CategoriaDoPlanoDoMes> = {}): CategoriaDoPlanoDoMes {
   return {
     category: "cat-mercado",
     category_name: "Mercado",
+    category_icon: "ShoppingCart",
+    category_color: "#3ED6A0",
     part: "p-ess",
-    pattern: "400.00",
+    average: "400.00",
+    average_months: [
+      { year: 2026, month: 8, spent: "380.00" },
+      { year: 2026, month: 9, spent: "400.00" },
+      { year: 2026, month: 10, spent: "420.00" },
+    ],
+    forecast_origin: "media",
+    last_month: null,
     certain_total: "0.00",
     certain: [],
     planned: [],

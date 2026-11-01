@@ -218,36 +218,37 @@ export interface ReferenciasDoSalario {
     difference_average: string
     by_class: MediaDaClasse[]
   }
+  // PMES-50 e PMES-51: o total do mês atual quando ele tem entradas
+  // confirmadas; senão, null
+  month_salary: { year: number; month: number; amount: string } | null
 }
 
 // Planejamento das partes (PLANO-01 a PLANO-37). Dinheiro em texto com duas
 // casas (AD-041); `deviation` é número (percentual com duas casas); datas em
 // "AAAA-MM-DD".
 
-// PLANO-07 a PLANO-12: um padrão salvo, com a média ao lado (PLANO-11)
-export interface PadraoDeGasto {
-  category: string
-  category_name: string
-  value: string
-  average: string
+// PMES-54: o painel "Padrões de gasto" só consulta a média de cada
+// categoria, os 3 meses que a formam e o pote dela (null sem pote)
+export interface GastoDoMes {
+  year: number
+  month: number
+  spent: string
 }
 
-// PLANO-07 e PLANO-08: categoria que se repete no histórico, sem padrão salvo
-export interface SugestaoDePadrao {
+export interface PadraoDaCategoria {
   category: string
   category_name: string
-  suggested_value: string
+  part: { id: string; name: string } | null
   average: string
-  months_with_spending: number
+  months: GastoDoMes[]
 }
 
 export interface PadroesDeGasto {
-  months_used: number
-  patterns: PadraoDeGasto[]
-  suggestions: SugestaoDePadrao[]
+  months: MesDoPlano[]
+  categories: PadraoDaCategoria[]
 }
 
-// PLANO-04: a parte da categoria; null é "Sem parte"
+// PLANO-04 e PMES-20: o pote da categoria; null é "Fora dos potes"
 export interface CategoriaNaParte {
   category: string
   part: string | null
@@ -271,13 +272,25 @@ export interface GastoPlanejado {
   amount: string
 }
 
+// PMES-53: de onde vem o previsto da categoria
+export type OrigemDoPrevisto = "media" | "certos" | "ajuste" | "sem_media"
+
 // PLANO-19, PLANO-21, PLANO-24 e PLANO-32: uma categoria no plano do mês.
 // `spent` e `deviation` só vêm no mês atual
 export interface CategoriaDoPlanoDoMes {
   category: string
   category_name: string
+  // PMES-59: o ícone (nome do lucide) e a cor cadastrados na categoria
+  category_icon: string | null
+  category_color: string | null
   part: string | null
-  pattern: string | null
+  // PMES-35: a média do mês e os meses que a formam (menos de 3 com
+  // histórico curto)
+  average: string
+  average_months: GastoDoMes[]
+  forecast_origin: OrigemDoPrevisto
+  // PMES-38: o limite da Rota no mês anterior, quando é diferente do previsto
+  last_month: { year: number; month: number; amount: string } | null
   certain_total: string
   certain: CertoDoMes[]
   planned: GastoPlanejado[]
@@ -311,8 +324,42 @@ export interface SemParteDoMes {
   without_forecast: CategoriaDoPlanoDoMes[]
 }
 
-// PLANO-15 a PLANO-17: de onde vem o total do mês
-export type OrigemDoTotal = "salario" | "estimativa" | "informado"
+// PMES-16, PMES-17 e PMES-23: uma categoria sem pote gravado, com o pote
+// sugerido e a marca de nova
+export interface CategoriaADistribuir extends CategoriaDoPlanoDoMes {
+  suggested_part: { id: string; name: string } | null
+  is_new: boolean
+}
+
+// PMES-03, PMES-07 e PMES-11 (AD-060): de onde vem o total do mês. Sem
+// entradas nem valor esperado, a origem é null
+export type OrigemDoTotal = "entradas" | "sugestao" | "informado"
+
+// PMES-01 e PMES-08: uma receita que forma (ou pode formar) o total do mês
+export interface EntradaDoMes {
+  id: string
+  date: string
+  description: string
+  account: string | null
+  account_name: string | null
+  category: string | null
+  category_name: string | null
+  amount: string
+  status: string
+}
+
+// PMES-01, PMES-04 a PMES-06: uma receita da janela do mês, na lista
+export interface EntradaDaJanela extends EntradaDoMes {
+  selected: boolean
+  suggested: boolean
+  // PMES-04: o mês em que a entrada já conta; null quando está livre
+  used_in: MesDoPlano | null
+}
+
+export interface EntradasDoMes {
+  window: { start: string; end: string }
+  incomes: EntradaDaJanela[]
+}
 
 // PLANO-14 a PLANO-25: o plano de um mês; sem plano de divisão salvo, só os
 // campos do mês
@@ -324,11 +371,24 @@ export interface PlanoDoMes {
   has_plan: boolean
   applied: boolean
   applied_at: string | null
+  // PMES-40: abre o assistente da primeira vez
+  first_time: boolean
   total?: string | null
   total_origin?: OrigemDoTotal | null
+  // PMES-07 e PMES-08: as entradas que formam o total
+  incomes?: EntradaDoMes[]
+  incomes_confirmed?: boolean
+  // PMES-13: a média de salário do histórico, só como dica
+  salary_average?: string
   expected_amount?: string | null
+  // PMES-12: o valor esperado deixou de contar porque o mês tem entradas
+  expected_ignored?: boolean
   parts?: ParteDoPlanoDoMes[]
   unassigned?: SemParteDoMes
+  // PMES-15 a PMES-17: as categorias sem pote gravado
+  to_distribute?: CategoriaADistribuir[]
+  // PMES-48: as Rotas que aplicar vai criar e atualizar
+  apply_preview?: { create: number; update: number }
 }
 
 // Mês do plano, como a API recebe

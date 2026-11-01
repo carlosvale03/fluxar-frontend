@@ -12,8 +12,8 @@ import type { PlanoDoMes as Plano } from "@/types/salario"
 import { usuario } from "../permissoes/acesso"
 import { CATEGORIAS_DE_RECEITA, MODELOS, SEM_PLANO, categoriaDoMes, referencias, resposta } from "./dados"
 
-// PLANO-14: o plano do mês com o total e as partes. PLANO-16: total pela
-// estimativa. PLANO-17: sem total, pede o valor esperado. PLANO-25: o mês
+// PLANO-14: o plano do mês com o total e as partes. PMES-07: total pelas
+// entradas sugeridas. PLANO-17: sem total, pede o valor esperado. PLANO-25: o mês
 // atual e o seguinte se planejam; os anteriores ficam só para leitura.
 // PLANO-26: "Aplicar nas Rotas". PLANO-31: travado, diz o recurso que falta.
 // Edge Case: sem plano de divisão salvo.
@@ -52,8 +52,9 @@ function planoDoMes(trocas: Partial<Plano> = {}): Plano {
     has_plan: true,
     applied: false,
     applied_at: null,
+    first_time: false,
     total: "4000.00",
-    total_origin: "salario",
+    total_origin: "entradas",
     expected_amount: null,
     parts: [
       {
@@ -119,7 +120,16 @@ describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
 
   it("se a API diz que não há plano de divisão, mostra a mesma mensagem", async () => {
     comMeses({
-      "2026-11": { year: 2026, month: 11, editable: true, is_current_month: true, has_plan: false, applied: false, applied_at: null },
+      "2026-11": {
+        year: 2026,
+        month: 11,
+        editable: true,
+        is_current_month: true,
+        has_plan: false,
+        applied: false,
+        applied_at: null,
+        first_time: false,
+      },
     })
     mostrar()
 
@@ -141,20 +151,19 @@ describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
     expect(await within(secao).findByText("Salve um plano de divisão para planejar as partes.")).toBeInTheDocument()
   })
 
-  // PLANO-09 e PLANO-35: toda categoria do mês recebe padrão e gasto
-  // planejado, esteja numa parte, sem parte com previsto ou sem previsto
-  describe("categorias do gasto planejado e dos padrões", () => {
+  // PLANO-35: toda categoria do mês recebe gasto planejado, esteja numa
+  // parte, sem parte com previsto ou sem previsto
+  describe("categorias do gasto planejado", () => {
     const TODAS = ["Mercado", "Pet", "Presentes"]
 
     beforeEach(() => {
-      const pet = categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, pattern: "150.00", forecast: "150.00" })
-      const presentes = categoriaDoMes({ category: "cat-presentes", category_name: "Presentes", part: null, pattern: null, forecast: "0.00" })
+      const pet = categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, average: "150.00", forecast: "150.00" })
+      const presentes = categoriaDoMes({ category: "cat-presentes", category_name: "Presentes", part: null, average: "0.00", forecast_origin: "sem_media", forecast: "0.00" })
       const plano = planoDoMes({
         unassigned: { forecast_total: "150.00", spent: null, deviation: null, categories: [pet], without_forecast: [presentes] },
       })
       get.mockImplementation(((url: string) => {
         if (url === "/salary/month-plan/") return resposta(plano)
-        if (url === "/salary/spending-patterns/") return resposta({ months_used: 3, patterns: [], suggestions: [] })
         return resposta([])
       }) as typeof api.get)
     })
@@ -170,22 +179,14 @@ describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
       await userEvent.click(within(dialogo).getByLabelText("Categoria"))
       expect(await opcoes()).toEqual(TODAS)
     })
-
-    it("o novo padrão oferece as categorias das partes, as sem parte e as sem previsto", async () => {
-      mostrar()
-
-      const secao = await screen.findByRole("region", { name: "Plano do mês" })
-      await userEvent.click(await within(secao).findByRole("button", { name: "Padrões de gasto" }))
-      await userEvent.click(await screen.findByLabelText("Categoria do novo padrão"))
-      expect(await opcoes()).toEqual(TODAS)
-    })
   })
 
-  it('com o total pela média do histórico, mostra "Estimativa pela média dos últimos meses"', async () => {
-    comMeses({ "2026-11": planoDoMes({ total: "3000.00", total_origin: "estimativa" }) })
+  // PMES-07: a média do histórico deixou de ser total (AD-060)
+  it('com o total pelas entradas sugeridas, mostra "Sugestão: confirme as entradas"', async () => {
+    comMeses({ "2026-11": planoDoMes({ total: "3000.00", total_origin: "sugestao" }) })
     mostrar()
 
-    expect(await screen.findByText("Estimativa pela média dos últimos meses")).toBeInTheDocument()
+    expect(await screen.findByText("Sugestão: confirme as entradas")).toBeInTheDocument()
     expect(screen.getByText("Total do mês").parentElement).toHaveTextContent("R$ 3.000,00")
   })
 

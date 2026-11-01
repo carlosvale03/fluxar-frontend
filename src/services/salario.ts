@@ -3,6 +3,7 @@ import type {
   AjustesDaDivisao,
   CategoriaNaParte,
   DivisaoDoSalario,
+  EntradasDoMes,
   MesDoPlano,
   ModeloDeDivisao,
   PadroesDeGasto,
@@ -120,32 +121,43 @@ export const salarioService = {
   // Planejamento das partes: as rotas exigem `gestao_do_salario` e
   // `orcamentos` (PLANO-31)
 
-  // PLANO-07, PLANO-11 e PLANO-12: padrões salvos e sugestões do histórico
-  getPadroes: async () => {
-    const response = await api.get<PadroesDeGasto>("/salary/spending-patterns/")
+  // PMES-54: só consulta a média de cada categoria, os 3 meses e o pote
+  // (PMES-55: os padrões salvos e as recusas saíram)
+  getPadroes: async (mes: MesDoPlano) => {
+    const response = await api.get<PadroesDeGasto>("/salary/spending-patterns/", { params: mes })
     return response.data
   },
 
-  // PLANO-09 e PLANO-10: cria ou troca o padrão da categoria
-  salvarPadrao: async (categoria: string, value: string) => {
-    const response = await api.put<PadroesDeGasto>(`/salary/spending-patterns/${categoria}/`, { value })
-    return response.data
-  },
-
-  excluirPadrao: async (categoria: string) => {
-    const response = await api.delete<PadroesDeGasto>(`/salary/spending-patterns/${categoria}/`)
-    return response.data
-  },
-
-  // PLANO-12: a sugestão some até a média mudar
-  recusarSugestao: async (categoria: string) => {
-    const response = await api.post<PadroesDeGasto>(`/salary/spending-patterns/${categoria}/dismiss/`)
-    return response.data
-  },
-
-  // PLANO-04: `part` null é "Sem parte"; depois, o plano do mês é relido
+  // PLANO-04 e PMES-20: `part` null é "Fora dos potes"; a escolha vale para
+  // todos os meses, e o plano do mês é relido
   moverCategoria: async (category: string, part: string | null) => {
     const response = await api.put<CategoriaNaParte>("/salary/category-parts/", { category, part })
+    return response.data
+  },
+
+  // PMES-18: grava o pote sugerido de todas as categorias a distribuir
+  aceitarSugestoesDePote: async () => {
+    const response = await api.post<{ accepted: number }>("/salary/category-parts/accept-suggestions/")
+    return response.data
+  },
+
+  // PMES-01 e PMES-04 a PMES-06: as receitas da janela do mês, com a
+  // escolha, a sugestão e o mês em que cada uma já conta
+  getEntradasDoMes: async (mes: MesDoPlano) => {
+    const response = await api.get<EntradasDoMes>("/salary/month-plan/incomes/", { params: mes })
+    return response.data
+  },
+
+  // PMES-03 e PMES-04: grava a escolha do mês e devolve o plano; sem ids,
+  // apaga a escolha
+  confirmarEntradas: async (mes: MesDoPlano, transactions: string[]) => {
+    const response = await api.put<PlanoDoMes>("/salary/month-plan/incomes/", { ...mes, transactions })
+    return response.data
+  },
+
+  // PMES-44 e PMES-45: o assistente da primeira vez não abre mais
+  concluirAssistente: async () => {
+    const response = await api.post<{ first_time: boolean }>("/salary/month-plan/wizard/")
     return response.data
   },
 
@@ -161,7 +173,7 @@ export const salarioService = {
     return response.data
   },
 
-  // PLANO-24: o previsto só daquele mês (aplicado, grava a Rota)
+  // PLANO-24 e PMES-39: o previsto só daquele mês (aplicado, grava a Rota)
   ajustarPrevisto: async (mes: MesDoPlano, category: string, value: string) => {
     const response = await api.put<PlanoDoMes>("/salary/month-plan/forecast/", { ...mes, category, value })
     return response.data

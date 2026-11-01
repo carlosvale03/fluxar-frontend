@@ -1,5 +1,4 @@
 import { render, screen, within } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
@@ -8,9 +7,8 @@ import type { PadroesDeGasto as Padroes } from "@/types/salario"
 
 import { resposta } from "./dados"
 
-// PLANO-07 e PLANO-08: sugestões do histórico. PLANO-09: aceitar, editar ou
-// criar um padrão. PLANO-10: valor fora do intervalo junto do campo.
-// PLANO-11: a média ao lado do padrão salvo. PLANO-12: recusar a sugestão.
+// PMES-54: o painel só consulta a média, os 3 meses e o pote de cada
+// categoria. PMES-55: nada de gravar, editar ou recusar padrão.
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -18,145 +16,100 @@ vi.mock("@/services/apiClient", async (importOriginal) => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }))
 
-Element.prototype.hasPointerCapture ??= () => false
-Element.prototype.releasePointerCapture ??= () => {}
-Element.prototype.scrollIntoView ??= () => {}
-
 const get = vi.mocked(api.get)
-const post = vi.mocked(api.post)
-const put = vi.mocked(api.put)
-const del = vi.mocked(api.delete)
 
-const COM_SUGESTAO: Padroes = {
-  months_used: 3,
-  patterns: [{ category: "cat-luz", category_name: "Luz", value: "180.00", average: "195.50" }],
-  suggestions: [
-    { category: "cat-mercado", category_name: "Mercado", suggested_value: "234.00", average: "233.67", months_with_spending: 2 },
+const NOVEMBRO = { year: 2026, month: 11 }
+
+// O exemplo da spec: R$ 300, R$ 0 e R$ 401 de agosto a outubro dão R$ 234
+const CONSULTA: Padroes = {
+  months: [
+    { year: 2026, month: 8 },
+    { year: 2026, month: 9 },
+    { year: 2026, month: 10 },
+  ],
+  categories: [
+    {
+      category: "cat-mercado",
+      category_name: "Mercado",
+      part: { id: "p-nec", name: "Necessidades" },
+      average: "234.00",
+      months: [
+        { year: 2026, month: 8, spent: "300.00" },
+        { year: 2026, month: 9, spent: "0.00" },
+        { year: 2026, month: 10, spent: "401.00" },
+      ],
+    },
+    {
+      category: "cat-lanche",
+      category_name: "Lanche",
+      part: null,
+      average: "56.00",
+      months: [
+        { year: 2026, month: 8, spent: "50.00" },
+        { year: 2026, month: 9, spent: "60.00" },
+        { year: 2026, month: 10, spent: "58.00" },
+      ],
+    },
   ],
 }
 
-const SEM_SUGESTAO: Padroes = { ...COM_SUGESTAO, suggestions: [] }
-
-const CATEGORIAS = [
-  { id: "cat-luz", name: "Luz" },
-  { id: "cat-mercado", name: "Mercado" },
-  { id: "cat-lazer", name: "Lazer" },
-]
-
-const onMudou = vi.fn()
-
 function abrir() {
-  render(<PadroesDeGasto aberto onOpenChange={vi.fn()} categorias={CATEGORIAS} onMudou={onMudou} />)
+  render(<PadroesDeGasto aberto onOpenChange={vi.fn()} mes={NOVEMBRO} />)
 }
-
-const sugestao = async (nome: string) =>
-  within(await screen.findByRole("list", { name: "Sugestões do histórico" })).getByRole("listitem", { name: nome })
-const padraoSalvo = async (nome: string) =>
-  within(await screen.findByRole("list", { name: "Padrões salvos" })).getByRole("listitem", { name: nome })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  get.mockImplementation((() => resposta(COM_SUGESTAO)) as typeof api.get)
+  get.mockImplementation((() => resposta(CONSULTA)) as typeof api.get)
 })
 
 describe("Padrões de gasto", () => {
-  it("aceitar a sugestão envia o valor sugerido", async () => {
-    put.mockImplementation((() => resposta(SEM_SUGESTAO)) as typeof api.put)
+  it("pede a consulta do mês planejado", async () => {
     abrir()
 
-    const mercado = await sugestao("Mercado")
-    expect(mercado).toHaveTextContent("R$ 234,00")
-    await userEvent.click(within(mercado).getByRole("button", { name: "Aceitar" }))
-
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/spending-patterns/cat-mercado/", { value: "234.00" }))
-    await vi.waitFor(() => expect(onMudou).toHaveBeenCalled())
+    await screen.findByRole("list", { name: "Médias por categoria" })
+    expect(get).toHaveBeenCalledWith("/salary/spending-patterns/", { params: { year: 2026, month: 11 } })
   })
 
-  it("editar a sugestão envia o valor digitado", async () => {
-    put.mockImplementation((() => resposta(SEM_SUGESTAO)) as typeof api.put)
+  it("mostra a média, o gasto de cada mês e o pote da categoria", async () => {
     abrir()
 
-    await userEvent.click(within(await sugestao("Mercado")).getByRole("button", { name: "Editar" }))
-    const campo = screen.getByLabelText("Valor do padrão de Mercado")
-    await userEvent.clear(campo)
-    await userEvent.type(campo, "250")
-    await userEvent.click(screen.getByRole("button", { name: "Salvar o padrão de Mercado" }))
-
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/spending-patterns/cat-mercado/", { value: "250.00" }))
-  })
-
-  it("o erro 400 do valor aparece junto do campo, com o valor digitado preservado", async () => {
-    put.mockRejectedValue({
-      response: { status: 400, data: { value: ["Informe um valor entre zero e R$ 9.999.999.999,99."] } },
+    const mercado = within(await screen.findByRole("list", { name: "Médias por categoria" })).getByRole("listitem", {
+      name: "Mercado",
     })
-    abrir()
-
-    await userEvent.click(within(await padraoSalvo("Luz")).getByRole("button", { name: "Editar" }))
-    const campo = screen.getByLabelText("Valor do padrão de Luz")
-    await userEvent.clear(campo)
-    await userEvent.type(campo, "99999999999")
-    await userEvent.click(screen.getByRole("button", { name: "Salvar o padrão de Luz" }))
-
-    expect(await screen.findByText("Informe um valor entre zero e R$ 9.999.999.999,99.")).toBeInTheDocument()
-    expect(screen.getByLabelText("Valor do padrão de Luz")).toHaveAccessibleDescription(
-      "Informe um valor entre zero e R$ 9.999.999.999,99.",
-    )
-    // O campo continua com o valor digitado, mostrado em reais ao sair dele
-    const digitado = (screen.getByLabelText("Valor do padrão de Luz") as HTMLInputElement).value
-    expect(digitado.replace(/\s/g, " ")).toBe("R$ 99.999.999.999,00")
-    expect(onMudou).not.toHaveBeenCalled()
+    expect(mercado).toHaveTextContent("R$ 234,00")
+    expect(mercado).toHaveTextContent("Necessidades")
+    const meses = within(mercado).getByRole("list", { name: "Meses de Mercado" })
+    expect(within(meses).getAllByRole("listitem").map((m) => m.textContent?.replace(/\s/g, " "))).toEqual([
+      "agosto: R$ 300,00",
+      "setembro: R$ 0,00",
+      "outubro: R$ 401,00",
+    ])
   })
 
-  it("recusar tira a sugestão", async () => {
-    post.mockImplementation((() => resposta(SEM_SUGESTAO)) as typeof api.post)
+  it("a categoria sem pote aparece como \"Sem pote\"", async () => {
     abrir()
 
-    await userEvent.click(within(await sugestao("Mercado")).getByRole("button", { name: "Recusar" }))
-
-    await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/spending-patterns/cat-mercado/dismiss/"))
-    await vi.waitFor(() => expect(screen.queryByRole("list", { name: "Sugestões do histórico" })).not.toBeInTheDocument())
-    expect(screen.queryByText("Mercado")).not.toBeInTheDocument()
+    const lanche = within(await screen.findByRole("list", { name: "Médias por categoria" })).getByRole("listitem", {
+      name: "Lanche",
+    })
+    expect(lanche).toHaveTextContent("Sem pote")
   })
 
-  it("o padrão salvo mostra o valor e a \"Média dos últimos 3 meses\" ao lado", async () => {
+  it("não tem campo de valor nem botão de aceitar, editar ou recusar", async () => {
     abrir()
 
-    const luz = await padraoSalvo("Luz")
-    expect(luz).toHaveTextContent("R$ 180,00")
-    expect(within(luz).getByText("Média dos últimos 3 meses").parentElement).toHaveTextContent("R$ 195,50")
+    await screen.findByRole("list", { name: "Médias por categoria" })
+    const painel = screen.getByRole("dialog")
+    expect(within(painel).queryByRole("textbox")).not.toBeInTheDocument()
+    for (const nome of ["Aceitar", "Editar", "Recusar", "Excluir", "Salvar"]) {
+      expect(within(painel).queryByRole("button", { name: nome })).not.toBeInTheDocument()
+    }
   })
 
-  it("criar um padrão para outra categoria envia a categoria e o valor", async () => {
-    put.mockImplementation((() => resposta(SEM_SUGESTAO)) as typeof api.put)
+  it("sem categorias, mostra o estado vazio", async () => {
+    get.mockImplementation((() => resposta({ months: [], categories: [] })) as typeof api.get)
     abrir()
 
-    await screen.findByRole("list", { name: "Padrões salvos" })
-    await userEvent.click(screen.getByLabelText("Categoria do novo padrão"))
-    // Só as categorias sem padrão salvo
-    expect(screen.queryByRole("option", { name: "Luz" })).not.toBeInTheDocument()
-    await userEvent.click(await screen.findByRole("option", { name: "Lazer" }))
-    await userEvent.type(screen.getByLabelText("Valor do novo padrão"), "90")
-    await userEvent.click(screen.getByRole("button", { name: "Criar padrão" }))
-
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/spending-patterns/cat-lazer/", { value: "90.00" }))
-  })
-
-  it("excluir o padrão salvo chama a API", async () => {
-    del.mockImplementation((() => resposta({ ...SEM_SUGESTAO, patterns: [] })) as typeof api.delete)
-    abrir()
-
-    await userEvent.click(within(await padraoSalvo("Luz")).getByRole("button", { name: "Excluir" }))
-
-    await vi.waitFor(() => expect(del).toHaveBeenCalledWith("/salary/spending-patterns/cat-luz/"))
-    await vi.waitFor(() => expect(screen.queryByRole("list", { name: "Padrões salvos" })).not.toBeInTheDocument())
-  })
-
-  it("sem padrões nem sugestões, mostra o estado vazio", async () => {
-    get.mockImplementation((() => resposta({ months_used: 3, patterns: [], suggestions: [] })) as typeof api.get)
-    abrir()
-
-    expect(
-      await screen.findByText("Nenhum padrão no histórico. Crie um padrão para cada categoria que você quer acompanhar."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Nenhuma categoria de despesa com histórico ainda.")).toBeInTheDocument()
   })
 })

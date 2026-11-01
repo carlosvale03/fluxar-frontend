@@ -177,7 +177,7 @@ export function CategoriaDoPlano({ categoria, partes, mes, editavel, onPlano, on
         <div id={idDosDetalhes} className="mt-2 space-y-3 rounded-md bg-elevated p-3 text-sm">
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>
-              Padrão: <span className="value-m">{categoria.pattern ? formatarMoeda(categoria.pattern) : "sem padrão"}</span>
+              Média do mês: <span className="value-m">{formatarMoeda(categoria.average)}</span>
             </span>
             <span>
               Certos no mês: <span className="value-m">{formatarMoeda(categoria.certain_total)}</span>

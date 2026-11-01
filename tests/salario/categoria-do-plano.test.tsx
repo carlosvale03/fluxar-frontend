@@ -147,7 +147,7 @@ describe("Linha da categoria no plano do mês", () => {
   })
 
   it("com previsto zero, mostra o realizado sem percentual de desvio", async () => {
-    mostrar(categoriaDoMes({ pattern: null, forecast: "0.00", spent: "80.00", deviation: null }))
+    mostrar(categoriaDoMes({ average: "0.00", forecast_origin: "sem_media", forecast: "0.00", spent: "80.00", deviation: null }))
 
     const linha = screen.getByRole("listitem", { name: "Mercado" })
     expect(within(linha).getByText("Realizado").parentElement).toHaveTextContent("R$ 80,00")

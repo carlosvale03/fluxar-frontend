@@ -28,10 +28,10 @@ const RECURSOS: { chave: ChaveDeRecurso; nome: string }[] = [
   { chave: "orcamentos", nome: "Rotas" },
 ]
 
-// PLANO-15 a PLANO-17: de onde vem o total do mês
+// PMES-03, PMES-07 e PLANO-17: de onde vem o total do mês (AD-060)
 const ORIGENS: Record<OrigemDoTotal, string> = {
-  salario: "Soma dos salários do mês",
-  estimativa: "Estimativa pela média dos últimos meses",
+  entradas: "Soma das entradas escolhidas",
+  sugestao: "Sugestão: confirme as entradas",
   informado: "Valor que você informou",
 }
 
@@ -302,12 +302,7 @@ export function PlanoDoMes({ temPlano, onIrParaPlano }: PlanoDoMesProps) {
           )
         )}
 
-        <PadroesDeGasto
-          aberto={padroesAbertos}
-          onOpenChange={setPadroesAbertos}
-          categorias={categorias}
-          onMudou={recarregar}
-        />
+        <PadroesDeGasto aberto={padroesAbertos} onOpenChange={setPadroesAbertos} mes={mes} />
         <GastoPlanejadoForm
           aberto={gastoAberto}
           onOpenChange={setGastoAberto}
