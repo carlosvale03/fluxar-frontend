@@ -1,9 +1,13 @@
 import { api } from "./apiClient"
 import type {
   AjustesDaDivisao,
+  CategoriaNaParte,
   DivisaoDoSalario,
+  MesDoPlano,
   ModeloDeDivisao,
+  PadroesDeGasto,
   ParteEnviada,
+  PlanoDoMes,
   PlanoDoSalario,
   PlanoEnviado,
   RecebimentoDoSalario,
@@ -110,6 +114,74 @@ export const salarioService = {
   // SALARIO-52, SALARIO-53 e SALARIO-56
   getReferencias: async () => {
     const response = await api.get<ReferenciasDoSalario>("/salary/references/")
+    return response.data
+  },
+
+  // Planejamento das partes: as rotas exigem `gestao_do_salario` e
+  // `orcamentos` (PLANO-31)
+
+  // PLANO-07, PLANO-11 e PLANO-12: padrões salvos e sugestões do histórico
+  getPadroes: async () => {
+    const response = await api.get<PadroesDeGasto>("/salary/spending-patterns/")
+    return response.data
+  },
+
+  // PLANO-09 e PLANO-10: cria ou troca o padrão da categoria
+  salvarPadrao: async (categoria: string, value: string) => {
+    const response = await api.put<PadroesDeGasto>(`/salary/spending-patterns/${categoria}/`, { value })
+    return response.data
+  },
+
+  excluirPadrao: async (categoria: string) => {
+    const response = await api.delete<PadroesDeGasto>(`/salary/spending-patterns/${categoria}/`)
+    return response.data
+  },
+
+  // PLANO-12: a sugestão some até a média mudar
+  recusarSugestao: async (categoria: string) => {
+    const response = await api.post<PadroesDeGasto>(`/salary/spending-patterns/${categoria}/dismiss/`)
+    return response.data
+  },
+
+  // PLANO-04: `part` null é "Sem parte"; depois, o plano do mês é relido
+  moverCategoria: async (category: string, part: string | null) => {
+    const response = await api.put<CategoriaNaParte>("/salary/category-parts/", { category, part })
+    return response.data
+  },
+
+  // PLANO-14 a PLANO-25: qualquer mês; sem mês, o atual
+  getPlanoDoMes: async (mes?: MesDoPlano) => {
+    const response = await api.get<PlanoDoMes>("/salary/month-plan/", mes ? { params: mes } : undefined)
+    return response.data
+  },
+
+  // PLANO-17: o valor esperado do mês; null apaga
+  salvarValorEsperado: async (mes: MesDoPlano, expectedAmount: string | null) => {
+    const response = await api.put<PlanoDoMes>("/salary/month-plan/", { ...mes, expected_amount: expectedAmount })
+    return response.data
+  },
+
+  // PLANO-24: o previsto só daquele mês (aplicado, grava a Rota)
+  ajustarPrevisto: async (mes: MesDoPlano, category: string, value: string) => {
+    const response = await api.put<PlanoDoMes>("/salary/month-plan/forecast/", { ...mes, category, value })
+    return response.data
+  },
+
+  // PLANO-26 a PLANO-28: o plano vira as Rotas do mês
+  aplicar: async (mes: MesDoPlano) => {
+    const response = await api.post<PlanoDoMes>("/salary/month-plan/apply/", mes)
+    return response.data
+  },
+
+  // PLANO-35 e PLANO-36
+  incluirGastoPlanejado: async (mes: MesDoPlano, gasto: { description: string; category: string; value: string }) => {
+    const response = await api.post<PlanoDoMes>("/salary/month-plan/planned/", { ...mes, ...gasto })
+    return response.data
+  },
+
+  // PLANO-37
+  excluirGastoPlanejado: async (id: string) => {
+    const response = await api.delete<PlanoDoMes>(`/salary/month-plan/planned/${id}/`)
     return response.data
   },
 }

@@ -46,6 +46,8 @@ export interface PlanoDoSalario {
 
 // Corpo do PUT /salary/plan/ e das partes da simulação
 export interface ParteEnviada {
+  // AD-059: o id da parte que veio do plano salvo; parte nova vai sem id
+  id?: string
   name: string
   rule_type: RegraDaParte
   value: string
@@ -216,4 +218,119 @@ export interface ReferenciasDoSalario {
     difference_average: string
     by_class: MediaDaClasse[]
   }
+}
+
+// Planejamento das partes (PLANO-01 a PLANO-37). Dinheiro em texto com duas
+// casas (AD-041); `deviation` é número (percentual com duas casas); datas em
+// "AAAA-MM-DD".
+
+// PLANO-07 a PLANO-12: um padrão salvo, com a média ao lado (PLANO-11)
+export interface PadraoDeGasto {
+  category: string
+  category_name: string
+  value: string
+  average: string
+}
+
+// PLANO-07 e PLANO-08: categoria que se repete no histórico, sem padrão salvo
+export interface SugestaoDePadrao {
+  category: string
+  category_name: string
+  suggested_value: string
+  average: string
+  months_with_spending: number
+}
+
+export interface PadroesDeGasto {
+  months_used: number
+  patterns: PadraoDeGasto[]
+  suggestions: SugestaoDePadrao[]
+}
+
+// PLANO-04: a parte da categoria; null é "Sem parte"
+export interface CategoriaNaParte {
+  category: string
+  part: string | null
+}
+
+// PLANO-20 e PLANO-21: de onde vem um certo do mês
+export type OrigemDoCerto = "recurring" | "card_or_installment" | "pending"
+
+export interface CertoDoMes {
+  id: string
+  description: string
+  date: string
+  amount: string
+  origin: OrigemDoCerto
+}
+
+// PLANO-35: um gasto planejado só para o mês
+export interface GastoPlanejado {
+  id: string
+  description: string
+  amount: string
+}
+
+// PLANO-19, PLANO-21, PLANO-24 e PLANO-32: uma categoria no plano do mês.
+// `spent` e `deviation` só vêm no mês atual
+export interface CategoriaDoPlanoDoMes {
+  category: string
+  category_name: string
+  part: string | null
+  pattern: string | null
+  certain_total: string
+  certain: CertoDoMes[]
+  planned: GastoPlanejado[]
+  adjusted: string | null
+  forecast: string
+  spent: string | null
+  deviation: number | null
+}
+
+// PLANO-14, PLANO-18, PLANO-22 e PLANO-33: uma parte no plano do mês; o
+// livre pode ser negativo e o excesso só vem quando o previsto passa do valor
+export interface ParteDoPlanoDoMes {
+  id: string
+  name: string
+  amount: string | null
+  forecast_total: string
+  free: string | null
+  excess: string | null
+  spent: string | null
+  deviation: number | null
+  categories: CategoriaDoPlanoDoMes[]
+}
+
+// PLANO-23: as categorias fora das partes
+export interface SemParteDoMes {
+  forecast_total: string
+  spent: string | null
+  deviation: number | null
+  categories: CategoriaDoPlanoDoMes[]
+}
+
+// PLANO-15 a PLANO-17: de onde vem o total do mês
+export type OrigemDoTotal = "salario" | "estimativa" | "informado"
+
+// PLANO-14 a PLANO-25: o plano de um mês; sem plano de divisão salvo, só os
+// campos do mês
+export interface PlanoDoMes {
+  year: number
+  month: number
+  editable: boolean
+  is_current_month: boolean
+  has_plan: boolean
+  applied: boolean
+  applied_at: string | null
+  total?: string | null
+  total_origin?: OrigemDoTotal | null
+  expected_amount?: string | null
+  parts?: ParteDoPlanoDoMes[]
+  unassigned?: SemParteDoMes
+}
+
+// Mês do plano, como a API recebe
+export interface MesDoPlano {
+  year: number
+  month: number
 }
