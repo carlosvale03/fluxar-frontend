@@ -1,4 +1,5 @@
 import type {
+  CategoriaDoPlanoDoMes,
   DivisaoDoSalario,
   ModeloDeDivisao,
   ParteDoPlano,
@@ -214,4 +215,22 @@ export function divisao(trocas: Partial<DivisaoDoSalario> = {}): DivisaoDoSalari
 // Como na rede, cada resposta chega numa tarefa própria
 export function resposta<T>(data: T) {
   return new Promise<{ data: T }>((resolve) => setTimeout(() => resolve({ data }), 0))
+}
+
+// Planejamento das partes: uma categoria no plano do mês (contrato de T11 e T12)
+export function categoriaDoMes(trocas: Partial<CategoriaDoPlanoDoMes> = {}): CategoriaDoPlanoDoMes {
+  return {
+    category: "cat-mercado",
+    category_name: "Mercado",
+    part: "p-ess",
+    pattern: "400.00",
+    certain_total: "0.00",
+    certain: [],
+    planned: [],
+    adjusted: null,
+    forecast: "400.00",
+    spent: null,
+    deviation: null,
+    ...trocas,
+  }
 }
