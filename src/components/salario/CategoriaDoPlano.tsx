@@ -9,7 +9,7 @@ import { BarraDeRota } from "@/components/ui/medicao"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { lerData } from "@/lib/datas"
-import { formatarMoeda, formatarPercentual } from "@/lib/dinheiro"
+import { deCentavos, formatarMoeda, formatarPercentual, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
@@ -95,6 +95,8 @@ export function CategoriaDoPlano({ categoria, partes, mes, editavel, onPlano, on
   }
 
   const noMesAtual = categoria.spent !== null
+  // AD-058: os certos passam do previsto (a Rota aplicada ou o ajuste ficou abaixo)
+  const certosAcima = paraCentavos(categoria.certain_total) - paraCentavos(categoria.forecast)
 
   return (
     <li aria-label={nome} className="py-3">
@@ -148,6 +150,12 @@ export function CategoriaDoPlano({ categoria, partes, mes, editavel, onPlano, on
       {erro && (
         <p id={idDoErro} className="mt-1 text-right text-xs text-outflow">
           {erro}
+        </p>
+      )}
+
+      {certosAcima > 0 && (
+        <p className="mt-1 text-right text-xs text-warn">
+          Os gastos certos passam do previsto em {formatarMoeda(deCentavos(certosAcima))}.
         </p>
       )}
 

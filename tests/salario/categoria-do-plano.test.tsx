@@ -146,6 +146,29 @@ describe("Linha da categoria no plano do mês", () => {
     expect(linha).toHaveTextContent("Desvio de 15%")
   })
 
+  it("com previsto zero, mostra o realizado sem percentual de desvio", async () => {
+    mostrar(categoriaDoMes({ pattern: null, forecast: "0.00", spent: "80.00", deviation: null }))
+
+    const linha = screen.getByRole("listitem", { name: "Mercado" })
+    expect(within(linha).getByText("Realizado").parentElement).toHaveTextContent("R$ 80,00")
+    expect(linha).not.toHaveTextContent("Desvio de")
+  })
+
+  // AD-058: depois de aplicar, o previsto é a Rota e pode ficar abaixo dos certos
+  it("avisa quando os gastos certos passam do previsto", async () => {
+    mostrar(categoriaDoMes({ certain_total: "600.00", forecast: "400.00" }))
+
+    expect(screen.getByRole("listitem", { name: "Mercado" })).toHaveTextContent(
+      "Os gastos certos passam do previsto em R$ 200,00.",
+    )
+  })
+
+  it("não avisa quando os certos cabem no previsto", async () => {
+    mostrar(categoriaDoMes({ certain_total: "400.00", forecast: "400.00" }))
+
+    expect(screen.queryByText(/Os gastos certos passam/)).not.toBeInTheDocument()
+  })
+
   it("fora do mês atual não mostra realizado nem desvio", async () => {
     mostrar(categoriaDoMes({ spent: null, deviation: null }))
 
