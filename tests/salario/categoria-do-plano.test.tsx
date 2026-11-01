@@ -8,9 +8,12 @@ import type { CategoriaDoPlanoDoMes } from "@/types/salario"
 
 import { categoriaDoMes, resposta } from "./dados"
 
-// PLANO-04: mover a categoria de parte. PLANO-21: os certos por origem.
+// PMES-59: o quadrado com o ícone e a cor da categoria, ou a inicial.
+// PMES-53: a origem do previsto abaixo do nome. PMES-38 e PMES-39: "Usar
+// R$ X de {mês}" grava o ajuste do mês. PMES-28 e PMES-29 (PLANO-32):
+// realizado e desvio só com gasto. PMES-19 e PMES-20: "Mudar de pote".
+// PMES-33 (PLANO-21): o nome abre os certos por origem e os planejados.
 // PLANO-24: ajustar o previsto só no mês. PLANO-25: mês passado só leitura.
-// PLANO-32: realizado e desvio no mês atual.
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -18,18 +21,23 @@ vi.mock("@/services/apiClient", async (importOriginal) => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }))
 
-Element.prototype.hasPointerCapture ??= () => false
-Element.prototype.releasePointerCapture ??= () => {}
-Element.prototype.scrollIntoView ??= () => {}
-
 const put = vi.mocked(api.put)
 
-const PARTES = [
-  { id: "p-ess", name: "Essenciais" },
-  { id: "p-dis", name: "Dispensáveis" },
+const POTES = [
+  { id: "p-ess", name: "Necessidades" },
+  { id: "p-div", name: "Diversão" },
 ]
 const NOVEMBRO = { year: 2026, month: 11 }
-const PLANO_RELIDO = { year: 2026, month: 11, editable: true, is_current_month: true, has_plan: true, applied: false, applied_at: null }
+const PLANO_RELIDO = {
+  year: 2026,
+  month: 11,
+  editable: true,
+  is_current_month: true,
+  has_plan: true,
+  applied: false,
+  applied_at: null,
+  first_time: false,
+}
 
 const onPlano = vi.fn()
 const onMovida = vi.fn()
@@ -39,7 +47,7 @@ function mostrar(categoria: CategoriaDoPlanoDoMes, { editavel = true }: { editav
     <ul>
       <CategoriaDoPlano
         categoria={categoria}
-        partes={PARTES}
+        potes={POTES}
         mes={NOVEMBRO}
         editavel={editavel}
         onPlano={onPlano}
@@ -47,7 +55,10 @@ function mostrar(categoria: CategoriaDoPlanoDoMes, { editavel = true }: { editav
       />
     </ul>,
   )
+  return screen.getByRole("listitem", { name: categoria.category_name })
 }
+
+const quadrado = (linha: HTMLElement) => linha.querySelector<HTMLElement>("[data-quadrado-da-categoria]")!
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -56,23 +67,70 @@ beforeEach(() => {
 })
 
 describe("Linha da categoria no plano do mês", () => {
-  it("mudar a parte grava o mapa e pede o plano de novo", async () => {
-    mostrar(categoriaDoMes())
+  it("o quadrado usa o ícone e a cor da categoria", () => {
+    const linha = mostrar(categoriaDoMes({ category_icon: "ShoppingCart", category_color: "#3ED6A0" }))
 
-    await userEvent.click(screen.getByLabelText("Parte de Mercado"))
-    await userEvent.click(await screen.findByRole("option", { name: "Dispensáveis" }))
-
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-mercado", part: "p-dis" }))
-    await vi.waitFor(() => expect(onMovida).toHaveBeenCalledTimes(1))
+    const marca = quadrado(linha)
+    expect(marca.querySelector("svg")).toHaveAttribute("data-icone", "ShoppingCart")
+    expect(marca.style.color).toBe("rgb(62, 214, 160)")
+    expect(marca.style.backgroundColor).toContain("15%")
   })
 
-  it("\"Sem parte\" envia a parte nula", async () => {
-    mostrar(categoriaDoMes())
+  it("sem ícone nem cor, o quadrado é neutro e mostra a inicial do nome", () => {
+    const linha = mostrar(categoriaDoMes({ category_name: "Lanche", category_icon: null, category_color: null }))
 
-    await userEvent.click(screen.getByLabelText("Parte de Mercado"))
-    await userEvent.click(await screen.findByRole("option", { name: "Sem parte" }))
+    const marca = quadrado(linha)
+    expect(marca).toHaveTextContent("L")
+    expect(marca.querySelector("svg")).toBeNull()
+    expect(marca.style.color).toBe("")
+    expect(marca).toHaveClass("text-fg-secondary")
+  })
 
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-mercado", part: null }))
+  it("o nome da categoria fica em 15px e peso 600", () => {
+    const linha = mostrar(categoriaDoMes())
+
+    expect(within(linha).getByRole("button", { name: "Detalhes de Mercado" })).toHaveClass("text-[15px]", "font-semibold")
+  })
+
+  it.each([
+    ["media", "Média de ago a out"],
+    ["certos", "Certos do mês"],
+    ["ajuste", "Ajustado neste mês"],
+    ["sem_media", "Sem média: gasto em menos de 2 dos 3 meses"],
+  ] as const)("a origem \"%s\" aparece como \"%s\"", (origem, texto) => {
+    const linha = mostrar(categoriaDoMes({ forecast_origin: origem }))
+
+    expect(within(linha).getByText(texto)).toBeInTheDocument()
+  })
+
+  it("com histórico curto, a média diz só os meses que a formam", () => {
+    const linha = mostrar(
+      categoriaDoMes({
+        average_months: [
+          { year: 2026, month: 9, spent: "100.00" },
+          { year: 2026, month: 10, spent: "120.00" },
+        ],
+      }),
+    )
+
+    expect(within(linha).getByText("Média de set a out")).toBeInTheDocument()
+  })
+
+  it("\"Usar R$ 250,00 de outubro\" grava o limite do mês passado como ajuste do mês", async () => {
+    const linha = mostrar(categoriaDoMes({ forecast: "234.00", last_month: { year: 2026, month: 10, amount: "250.00" } }))
+
+    await userEvent.click(within(linha).getByRole("button", { name: /^Usar R\$\s250,00 de outubro$/ }))
+
+    await vi.waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/salary/month-plan/forecast/", { year: 2026, month: 11, category: "cat-mercado", value: "250.00" }),
+    )
+    await vi.waitFor(() => expect(onPlano).toHaveBeenCalledWith(PLANO_RELIDO))
+  })
+
+  it("sem Rota no mês passado, não oferece o valor dele", () => {
+    const linha = mostrar(categoriaDoMes({ last_month: null }))
+
+    expect(within(linha).queryByRole("button", { name: /^Usar / })).not.toBeInTheDocument()
   })
 
   it("editar o previsto chama o ajuste do mês com o valor digitado", async () => {
@@ -106,7 +164,19 @@ describe("Linha da categoria no plano do mês", () => {
     expect(onPlano).not.toHaveBeenCalled()
   })
 
-  it("abrir a categoria mostra os certos separados por origem", async () => {
+  it("\"Mudar de pote\" abre a lista com o pote atual marcado e grava a escolha", async () => {
+    const linha = mostrar(categoriaDoMes({ part: "p-ess" }))
+
+    await userEvent.click(within(linha).getByRole("button", { name: "Mudar de pote" }))
+    const lista = await screen.findByRole("listbox", { name: "Pote de Mercado" })
+    expect(within(lista).getByRole("option", { name: "Necessidades" })).toHaveAttribute("aria-selected", "true")
+    await userEvent.click(within(lista).getByRole("option", { name: "Diversão" }))
+
+    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-mercado", part: "p-div" }))
+    await vi.waitFor(() => expect(onMovida).toHaveBeenCalledTimes(1))
+  })
+
+  it("abrir a categoria mostra os certos separados por origem e os gastos planejados", async () => {
     mostrar(
       categoriaDoMes({
         category: "cat-saude",
@@ -117,6 +187,7 @@ describe("Linha da categoria no plano do mês", () => {
           { id: "t-2", description: "Óculos (2/3)", date: "2026-11-03", amount: "210.00", origin: "card_or_installment" },
           { id: "t-3", description: "Consulta", date: "2026-11-20", amount: "59.90", origin: "pending" },
         ],
+        planned: [{ id: "g-1", description: "Vacina", amount: "120.00" }],
       }),
     )
 
@@ -136,26 +207,45 @@ describe("Linha da categoria no plano do mês", () => {
     expect(pendente).toHaveTextContent("Consulta")
     expect(pendente).toHaveTextContent("20/11/2026")
     expect(pendente).toHaveTextContent("R$ 59,90")
+    const planejados = screen.getByRole("list", { name: "Gastos planejados" })
+    expect(planejados).toHaveTextContent("Vacina")
+    expect(planejados).toHaveTextContent("R$ 120,00")
   })
 
-  it("no mês atual mostra o realizado e o desvio em percentual", async () => {
-    mostrar(categoriaDoMes({ spent: "460.00", deviation: 15 }))
+  it("com gasto no mês, mostra o realizado e o desvio na linha", () => {
+    const linha = mostrar(categoriaDoMes({ spent: "460.00", deviation: 15 }))
 
-    const linha = screen.getByRole("listitem", { name: "Mercado" })
     expect(within(linha).getByText("Realizado").parentElement).toHaveTextContent("R$ 460,00")
     expect(linha).toHaveTextContent("Desvio de 15%")
   })
 
-  it("com previsto zero, mostra o realizado sem percentual de desvio", async () => {
-    mostrar(categoriaDoMes({ average: "0.00", forecast_origin: "sem_media", forecast: "0.00", spent: "80.00", deviation: null }))
+  it("com previsto zero, mostra o realizado sem percentual de desvio", () => {
+    const linha = mostrar(
+      categoriaDoMes({ average: "0.00", forecast_origin: "sem_media", forecast: "0.00", spent: "80.00", deviation: null }),
+    )
 
-    const linha = screen.getByRole("listitem", { name: "Mercado" })
     expect(within(linha).getByText("Realizado").parentElement).toHaveTextContent("R$ 80,00")
     expect(linha).not.toHaveTextContent("Desvio de")
   })
 
+  it("sem gasto no mês atual, a linha não tem realizado, desvio nem barra", () => {
+    const linha = mostrar(categoriaDoMes({ spent: "0.00", deviation: -100 }))
+
+    expect(within(linha).queryByText("Realizado")).not.toBeInTheDocument()
+    expect(linha).not.toHaveTextContent("Desvio de")
+    expect(within(linha).queryByRole("meter")).not.toBeInTheDocument()
+    expect(within(linha).queryByRole("progressbar")).not.toBeInTheDocument()
+  })
+
+  it("fora do mês atual não mostra realizado nem desvio", () => {
+    mostrar(categoriaDoMes({ spent: null, deviation: null }))
+
+    expect(screen.queryByText("Realizado")).not.toBeInTheDocument()
+    expect(screen.queryByText(/Desvio de/)).not.toBeInTheDocument()
+  })
+
   // AD-058: depois de aplicar, o previsto é a Rota e pode ficar abaixo dos certos
-  it("avisa quando os gastos certos passam do previsto", async () => {
+  it("avisa quando os gastos certos passam do previsto", () => {
     mostrar(categoriaDoMes({ certain_total: "600.00", forecast: "400.00" }))
 
     expect(screen.getByRole("listitem", { name: "Mercado" })).toHaveTextContent(
@@ -163,25 +253,22 @@ describe("Linha da categoria no plano do mês", () => {
     )
   })
 
-  it("não avisa quando os certos cabem no previsto", async () => {
+  it("não avisa quando os certos cabem no previsto", () => {
     mostrar(categoriaDoMes({ certain_total: "400.00", forecast: "400.00" }))
 
     expect(screen.queryByText(/Os gastos certos passam/)).not.toBeInTheDocument()
   })
 
-  it("fora do mês atual não mostra realizado nem desvio", async () => {
-    mostrar(categoriaDoMes({ spent: null, deviation: null }))
+  it("em mês passado mostra o previsto e a origem sem nenhum campo nem botão de mudar", () => {
+    const linha = mostrar(
+      categoriaDoMes({ forecast: "400.00", last_month: { year: 2026, month: 10, amount: "250.00" } }),
+      { editavel: false },
+    )
 
-    expect(screen.queryByText("Realizado")).not.toBeInTheDocument()
-    expect(screen.queryByText(/Desvio de/)).not.toBeInTheDocument()
-  })
-
-  it("em mês passado mostra o previsto sem nenhum campo editável", async () => {
-    mostrar(categoriaDoMes({ forecast: "400.00" }), { editavel: false })
-
-    const linha = screen.getByRole("listitem", { name: "Mercado" })
     expect(linha).toHaveTextContent("R$ 400,00")
+    expect(linha).toHaveTextContent("Média de ago a out")
     expect(within(linha).queryByRole("textbox")).not.toBeInTheDocument()
-    expect(within(linha).queryByRole("combobox")).not.toBeInTheDocument()
+    expect(within(linha).queryByRole("button", { name: "Mudar de pote" })).not.toBeInTheDocument()
+    expect(within(linha).queryByRole("button", { name: /^Usar / })).not.toBeInTheDocument()
   })
 })

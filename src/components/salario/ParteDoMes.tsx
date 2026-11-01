@@ -66,7 +66,7 @@ function ListaDeCategorias({
         <CategoriaDoPlano
           key={categoria.category}
           categoria={categoria}
-          partes={comum.partes}
+          potes={comum.partes}
           mes={comum.mes}
           editavel={comum.editavel}
           onPlano={comum.onPlano}
