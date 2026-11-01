@@ -62,7 +62,7 @@ function planoDoMes(trocas: Partial<Plano> = {}): Plano {
         amount: "2200.00",
         forecast_total: "400.00",
         free: "1800.00",
-        excess: null,
+        excess: "0.00",
         spent: null,
         deviation: null,
         categories: [categoriaDoMes({ part: "p-nec" })],
@@ -139,6 +139,24 @@ describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
 
     const secao = await screen.findByRole("region", { name: "Plano do mês" })
     expect(await within(secao).findByText("Salve um plano de divisão para planejar as partes.")).toBeInTheDocument()
+  })
+
+  // PLANO-09 e PLANO-35: a categoria sem parte e sem previsto também recebe
+  // padrão e gasto planejado
+  it("a categoria sem parte e sem previsto aparece no gasto planejado e nos padrões", async () => {
+    const presentes = categoriaDoMes({ category: "cat-presentes", category_name: "Presentes", part: null, pattern: null, forecast: "0.00" })
+    comMeses({
+      "2026-11": planoDoMes({
+        unassigned: { forecast_total: "0.00", spent: null, deviation: null, categories: [], without_forecast: [presentes] },
+      }),
+    })
+    mostrar()
+
+    const secao = await screen.findByRole("region", { name: "Plano do mês" })
+    await userEvent.click(await within(secao).findByRole("button", { name: "Novo gasto planejado" }))
+    const dialogo = await screen.findByRole("dialog")
+    await userEvent.click(within(dialogo).getByLabelText("Categoria"))
+    expect(await screen.findByRole("option", { name: "Presentes" })).toBeInTheDocument()
   })
 
   it('com o total pela média do histórico, mostra "Estimativa pela média dos últimos meses"', async () => {
