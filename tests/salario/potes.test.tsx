@@ -110,7 +110,7 @@ describe("Potes nos textos da Partilha", { timeout: 15000 }, () => {
     await screen.findByRole("region", { name: "Salário de novembro" })
 
     expect(screen.getByRole("region", { name: "Plano de divisão" })).toHaveTextContent(
-      "Os potes são atendidos na ordem; o que sobra fica livre na conta do salário.",
+      "Os potes são atendidos na ordem; o que sobra fica livre na conta onde a entrada caiu.",
     )
     expect(textoDe(document.body)).not.toMatch(PARTE)
   })

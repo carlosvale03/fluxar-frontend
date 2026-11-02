@@ -102,7 +102,7 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
     expect(barra().compareDocumentPosition(partes()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Blocos da mesma altura, em 1, 2 ou 3 colunas conforme a largura
     expect(partes()).toHaveClass("grid", "grid-cols-1", "sm:auto-rows-fr", "sm:grid-cols-2", "lg:grid-cols-3")
-    expect(legenda("Essenciais")).toHaveTextContent("Fica na conta do salário")
+    expect(legenda("Essenciais")).toHaveTextContent("Fica na conta onde a entrada caiu")
     expect(legenda("Essenciais")).toHaveTextContent("50%")
     expect(legenda("Essenciais")).toHaveTextContent(
       "O que você precisa pagar todo mês mesmo se a renda cair: moradia, contas da casa, mercado",
@@ -308,5 +308,62 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
 
     expect(await screen.findByRole("region", { name: "Escolha do modelo" })).toBeInTheDocument()
     expect(put).not.toHaveBeenCalled()
+  })
+
+  // AD-066: as contas de cada pote, a primeira recebe as transferências
+  it('cada pote mostra as contas: a primeira "recebe as transferências", as outras "também guarda"', async () => {
+    const reserva = {
+      ...PLANO_COM_LIVRE.parts[2],
+      accounts: [
+        { id: "conta-reserva", name: "Reserva", primary: true },
+        { id: "conta-salario", name: "Banco Azul", primary: false },
+      ],
+      extra_accounts: ["conta-salario"],
+    }
+    comPlano({ ...PLANO_COM_LIVRE, parts: [PLANO_COM_LIVRE.parts[0], PLANO_COM_LIVRE.parts[1], reserva] })
+    render(<SalarioPage />)
+    await regiaoDoPlano()
+
+    const contas = within(legenda("Reserva")).getByRole("list", { name: "Contas de Reserva" })
+    expect(within(contas).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Reservarecebe as transferências",
+      "Banco Azultambém guarda",
+    ])
+    expect(legenda("Essenciais")).toHaveTextContent("Fica na conta onde a entrada caiu")
+  })
+
+  it("no editor, o pote com conta escolhe contas a mais, sem repetir a primeira, e envia extra_accounts", async () => {
+    comPlano(PLANO_COM_LIVRE)
+    render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+
+    const reserva = within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: "Reserva" })
+    // Os potes sem conta não têm a escolha
+    expect(screen.queryByRole("button", { name: "Outras contas de Essenciais" })).not.toBeInTheDocument()
+    await userEvent.click(within(reserva).getByRole("button", { name: "Outras contas de Reserva" }))
+    const caixas = within(reserva).getAllByRole("checkbox")
+    // Só as contas ativas, sem a Reserva (a primeira) e sem o cofrinho da meta
+    expect(caixas.map((c) => document.querySelector(`label[for="${c.id}"]`)?.textContent)).toEqual(["Banco Azul"])
+    await userEvent.click(within(reserva).getByRole("checkbox", { name: "Banco Azul" }))
+    expect(within(reserva).getByRole("button", { name: "Outras contas de Reserva" })).toHaveTextContent("Também guarda em 1 conta")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
+
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+    const enviadas = (put.mock.calls[0][1] as { parts: Record<string, unknown>[] }).parts
+    expect(enviadas[2]).toMatchObject({ name: "Reserva", destination_type: "ACCOUNT", account: "conta-reserva", extra_accounts: ["conta-salario"] })
+    expect(enviadas[0].extra_accounts).toEqual([])
+  })
+
+  it("o erro das contas a mais aparece no pote certo", async () => {
+    comPlano(PLANO_COM_LIVRE)
+    put.mockRejectedValue({
+      response: { status: 400, data: { parts: [{}, {}, { extra_accounts: ["A conta Banco Azul aparece duas vezes no pote."] }] } },
+    })
+    render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
+
+    const reserva = within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: "Reserva" })
+    expect(await within(reserva).findByText("A conta Banco Azul aparece duas vezes no pote.")).toBeInTheDocument()
   })
 })

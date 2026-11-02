@@ -297,7 +297,7 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
     const partes = (put.mock.calls[0][1] as { parts: Record<string, unknown>[] }).parts
     expect(partes.map((p) => p.value)).toEqual(["40.00", "40.00", "20.00", "800.00"])
     for (const enviada of partes) {
-      expect(Object.keys(enviada).sort()).toEqual(["account", "destination_type", "goal", "name", "reference", "rule_type", "value"])
+      expect(Object.keys(enviada).sort()).toEqual(["account", "destination_type", "extra_accounts", "goal", "name", "reference", "rule_type", "value"])
     }
   })
 })

@@ -1,9 +1,10 @@
 "use client"
 
 import { format } from "date-fns"
-import { AlertTriangle, ArrowRight } from "lucide-react"
+import { AlertTriangle } from "lucide-react"
 
 import { BarraDaDivisao, PontoDaCor, corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
+import { ContasDoPote } from "@/components/salario/ContasDoPote"
 import { ExplicacaoDoPote } from "@/components/salario/SobreOModelo"
 import { Button } from "@/components/ui/button"
 import { lerData } from "@/lib/datas"
@@ -24,13 +25,6 @@ interface ResumoDoPlanoProps {
   onEscolherDestino: (indice: number) => void
 }
 
-function destinoDaParte(parte: ParteDoPlano): string | null {
-  if (parte.destination_type === "SALARY_ACCOUNT") return "Fica na conta do salário"
-  if (parte.destination_type === "GOAL" && parte.destination_name) return `Meta ${parte.destination_name}`
-  if (parte.destination_type === "ACCOUNT" && parte.destination_name) return parte.destination_name
-  return null
-}
-
 export const regraDaParte = (parte: ParteDoPlano) =>
   parte.rule_type === "PERCENT" ? `${percentualParaCampo(parte.value)}%` : formatarMoeda(parte.value)
 
@@ -42,8 +36,8 @@ export function nomeDoPlano(partes: ParteDoPlano[], codigoDoModelo?: string | nu
 }
 
 // Fluxo da Partilha, etapa 1: o modelo, a barra de 100% da divisão e os potes
-// numa grade de blocos da mesma altura, cada um com a cor, o nome, a regra, o
-// destino e a explicação. O valor de cada pote no mês fica na etapa 3.
+// numa grade de blocos da mesma altura, cada um com a cor, o nome, a regra,
+// as contas (AD-066) e a explicação. O valor de cada pote no mês fica na etapa 3.
 export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSalario, onEscolherDestino }: ResumoDoPlanoProps) {
   const modelo = codigoDoModelo ? EXPLICACOES_DOS_MODELOS[codigoDoModelo] : null
   const base = baseDaPrevia(null, salarioDoMes?.amount, mediaDoSalario)
@@ -66,7 +60,7 @@ export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSal
       <div className="space-y-2">
         <BarraDaDivisao barra={barra} />
         <p className="text-[14px] text-fg-secondary tabular-nums">
-          Os potes são atendidos na ordem; o que sobra fica livre na conta do salário.
+          Os potes são atendidos na ordem; o que sobra fica livre na conta onde a entrada caiu.
           {base && ` ${textoDaBase(base, salarioDoMes)}.`}
           {temFixas && " Os percentuais valem sobre o que sobra depois dos potes em R$."}
         </p>
@@ -74,7 +68,7 @@ export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSal
 
       <ul aria-label="Potes do plano" className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
         {partes.map((parte, indice) => {
-          const destino = destinoDaParte(parte)
+          const temDestino = parte.destination_type !== null
           return (
             <li
               key={parte.id}
@@ -94,12 +88,8 @@ export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSal
               <ExplicacaoDoPote nome={parte.name} codigoDoModelo={codigoDoModelo} />
 
               <div className="mt-auto space-y-1 border-t border-border-subtle pt-3">
-                {destino ? (
-                  <p className="flex items-center gap-1.5 text-[14px]">
-                    <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
-                    <span className="sr-only">Destino: </span>
-                    {destino}
-                  </p>
+                {temDestino ? (
+                  <ContasDoPote nome={parte.name} destino={parte} />
                 ) : (
                   <Button
                     variant="ghost"

@@ -111,7 +111,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     const partes = within(screen.getByRole("list", { name: "Potes do plano" })).getAllByRole("listitem")
     expect(partes.map((p) => p.getAttribute("aria-label"))).toEqual(["Essenciais", "Dispensáveis", "Guardar"])
     expect(screen.getByLabelText("Percentual de Essenciais")).toHaveValue("50")
-    expect(within(parteNoEditor("Essenciais")).getByLabelText("Para onde vai Essenciais")).toHaveTextContent("Fica na conta do salário")
+    expect(within(parteNoEditor("Essenciais")).getByLabelText("Para onde vai Essenciais")).toHaveTextContent("Fica na conta onde a entrada caiu")
     expect(parteNoEditor("Guardar")).toHaveTextContent("Escolha para onde vai antes de dividir.")
 
     await userEvent.click(screen.getByRole("button", { name: "Subir Guardar" }))
@@ -144,7 +144,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     await userEvent.click(screen.getByLabelText("Para onde vai Guardar"))
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent)
     // SALARIO-76: o Cofrinho Casa é o da meta Viagem e aparece só como a meta
-    expect(opcoes).toEqual(["Fica na conta do salário", "Banco Azul", "Reserva", "Viagem no Cofrinho Casa"])
+    expect(opcoes).toEqual(["Fica na conta onde a entrada caiu", "Banco Azul", "Reserva", "Viagem no Cofrinho Casa"])
     await userEvent.click(screen.getByRole("option", { name: "Viagem no Cofrinho Casa" }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
 
@@ -286,7 +286,7 @@ describe("Destinos das partes agrupados por tipo", { timeout: 15000 }, () => {
     const grupos = within(lista).getAllByRole("group").map((g) => g.getAttribute("aria-labelledby"))
     const rotulos = grupos.map((id) => document.getElementById(id ?? "")?.textContent)
     expect(rotulos).toEqual(["Contas correntes", "Poupanças", "Carteiras", "Investimentos", "Cofrinhos", "Destinos"])
-    expect(within(lista).getAllByRole("option")[0]).toHaveTextContent("Fica na conta do salário")
+    expect(within(lista).getAllByRole("option")[0]).toHaveTextContent("Fica na conta onde a entrada caiu")
   })
 
   it("as contas de cada grupo vêm por nome, sem diferenciar acento nem maiúscula", async () => {
