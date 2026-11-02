@@ -360,6 +360,24 @@ body {
   from { clip-path: inset(0 100% 0 0); }
   to { clip-path: inset(0 0 0 0); }
 }
+/* motion-done: o selo de concluído com um pulso único em volta */
+@utility animate-az-done {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 2px solid var(--az-inflow);
+    pointer-events: none;
+    opacity: 0;
+    animation: az-pulso 900ms ease-out 1;
+  }
+}
+@keyframes az-pulso {
+  from { opacity: 0.6; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.18); }
+}
 /* A onda no topo do líquido, o único movimento contínuo */
 @utility animate-az-onda {
   animation: az-onda 3.2s linear infinite;
