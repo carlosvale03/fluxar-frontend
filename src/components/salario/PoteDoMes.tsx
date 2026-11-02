@@ -13,7 +13,7 @@ import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
 import { ContasDoPote, FICA_NA_CONTA_DA_ENTRADA, ondeOPoteGuarda, type DestinoDoPote } from "@/components/salario/ContasDoPote"
 import { LinhaDaExplicacao, SobreAParte } from "@/components/salario/SobreOModelo"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
-import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
@@ -56,16 +56,29 @@ interface PoteDoMesProps {
   comDivisao?: boolean
 }
 
-// AD-066: "R$ X já transferidos de R$ Y", depois de alguma divisão no mês
+// AD-065 e AD-066: depois de alguma divisão no mês, "R$ X já transferidos de
+// R$ Y" ou, quando a divisão descontou saídas do pote, "R$ X transferidos +
+// R$ Z já gastos = R$ X+Z de R$ Y"
 function JaTransferido({ parte, comDivisao }: { parte: ParteDoPlanoDoMes; comDivisao: boolean }) {
   if (!comDivisao || parte.transferred === undefined || parte.amount === null) return null
+  const jaGasto = paraCentavos(parte.already_spent ?? "0")
+  const valor = (texto: string, forte = false) => (
+    <span className={cn("font-mono tabular-nums", forte && "font-medium text-fg")}>{texto}</span>
+  )
   return (
     <p className="flex items-center gap-1.5 text-[14px] text-fg-secondary">
       <ArrowRightLeft aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
-      <span>
-        <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.transferred)}</span> já transferidos de{" "}
-        <span className="font-mono tabular-nums">{formatarMoeda(parte.amount)}</span>
-      </span>
+      {jaGasto > 0 ? (
+        <span>
+          {valor(formatarMoeda(parte.transferred), true)} transferidos + {valor(formatarMoeda(deCentavos(jaGasto)), true)} já
+          gastos = {valor(formatarMoeda(deCentavos(paraCentavos(parte.transferred) + jaGasto)), true)} de{" "}
+          {valor(formatarMoeda(parte.amount))}
+        </span>
+      ) : (
+        <span>
+          {valor(formatarMoeda(parte.transferred), true)} já transferidos de {valor(formatarMoeda(parte.amount))}
+        </span>
+      )}
     </p>
   )
 }

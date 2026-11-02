@@ -357,9 +357,11 @@ export interface ParteDoPlanoDoMes {
   excess: string | null
   spent: string | null
   deviation: number | null
-  // AD-066: as contas do pote e o que as divisões ativas já transferiram para ele
+  // AD-066: as contas do pote e o que as divisões ativas já transferiram para
+  // ele ou descontaram dele pelas saídas (AD-065)
   accounts?: ContaDoPote[]
   transferred?: string
+  already_spent?: string
   categories: CategoriaDoPlanoDoMes[]
 }
 

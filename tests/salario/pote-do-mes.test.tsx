@@ -269,4 +269,13 @@ describe("Pote do mês", () => {
     render(<PoteDoMes parte={pote({ transferred: "0.00" })} {...props} />)
     expect(regiao("Necessidades")).not.toHaveTextContent("já transferidos")
   })
+
+  // AD-065: o que saiu do pote antes da divisão aparece junto do transferido
+  it('com saídas descontadas do pote, mostra "transferidos + já gastos = total de R$ Y"', () => {
+    render(<PoteDoMes parte={pote({ transferred: "1666.00", already_spent: "534.00" })} {...props} comDivisao />)
+
+    expect(semNbsp(regiao("Necessidades").textContent)).toContain(
+      "R$ 1.666,00 transferidos + R$ 534,00 já gastos = R$ 2.200,00 de R$ 2.000,00",
+    )
+  })
 })
