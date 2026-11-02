@@ -142,8 +142,22 @@ export const salarioService = {
 
   // PMES-03 e PMES-04: grava a escolha do mês e devolve o plano; sem ids,
   // apaga a escolha
-  confirmarEntradas: async (mes: MesDoPlano, transactions: string[]) => {
-    const response = await api.put<PlanoDoMes>("/salary/month-plan/incomes/", { ...mes, transactions })
+  // AD-066: `destinations` leva só os destinos escolhidos ({id da entrada:
+  // id do pote | null}, null é "Dividir entre os potes"); as outras entradas
+  // mantêm o destino do mês ou recebem a sugestão
+  confirmarEntradas: async (mes: MesDoPlano, transactions: string[], destinations?: Record<string, string | null>) => {
+    const response = await api.put<PlanoDoMes>("/salary/month-plan/incomes/", {
+      ...mes,
+      transactions,
+      ...(destinations && Object.keys(destinations).length ? { destinations } : {}),
+    })
+    return response.data
+  },
+
+  // AD-066: troca o destino de uma entrada confirmada; `part` null é "Dividir
+  // entre os potes". Devolve o plano do mês
+  trocarDestino: async (mes: MesDoPlano, entrada: string, part: string | null) => {
+    const response = await api.put<PlanoDoMes>(`/salary/month-plan/incomes/${entrada}/destination/`, { ...mes, part })
     return response.data
   },
 

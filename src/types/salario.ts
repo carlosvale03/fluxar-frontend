@@ -22,6 +22,20 @@ export interface ModeloDeDivisao {
   parts: ParteDoModelo[]
 }
 
+// AD-066: uma conta do pote; a primeira (`primary`) recebe as transferências,
+// e as outras também guardam o dinheiro dele
+export interface ContaDoPote {
+  id: string
+  name: string
+  primary: boolean
+}
+
+// AD-066: um pote citado pela entrada (o destino dela)
+export interface PoteDaEntrada {
+  id: string
+  name: string
+}
+
 // SALARIO-04 a SALARIO-07, SALARIO-55: uma parte do plano salvo
 export interface ParteDoPlano {
   id: string
@@ -32,6 +46,10 @@ export interface ParteDoPlano {
   destination_name: string | null
   account: string | null
   goal: string | null
+  // AD-066: as contas do pote, a que recebe as transferências antes das
+  // outras, e os ids das contas a mais
+  accounts?: ContaDoPote[]
+  extra_accounts?: string[]
   reference: ReferenciaDaParte
   goal_monthly_needed: string | null
   goal_target_date: string | null
@@ -54,6 +72,8 @@ export interface ParteEnviada {
   destination_type?: TipoDeDestino | null
   account?: string | null
   goal?: string | null
+  // AD-066: as contas que também guardam o dinheiro do pote, além da primeira
+  extra_accounts?: string[]
   reference?: ReferenciaDaParte
 }
 
@@ -239,13 +259,23 @@ export interface ReferenciasDoSalario {
 // casas (AD-041); `deviation` é número (percentual com duas casas); datas em
 // "AAAA-MM-DD".
 
-// PMES-54: o painel "Padrões de gasto" só consulta a média de cada
+// PMES-54: o painel "Médias de gasto" só consulta a média de cada
 // categoria, os 3 meses que a formam e o pote dela. `part` null com
 // `outside` falso é "A distribuir"; com `outside` verdadeiro, "Fora dos potes"
 export interface GastoDoMes {
   year: number
   month: number
   spent: string
+  // AD-066: o mês atípico, fora da média
+  excluded?: boolean
+}
+
+// AD-066: o maior gasto do mês que ficou fora da média
+export interface GastoAtipico {
+  year: number
+  month: number
+  description: string
+  amount: string
 }
 
 export interface PadraoDaCategoria {
@@ -302,6 +332,8 @@ export interface CategoriaDoPlanoDoMes {
   // histórico curto)
   average: string
   average_months: GastoDoMes[]
+  // AD-066: o mês que ficou fora da média, com o maior gasto dele
+  atypical?: GastoAtipico | null
   forecast_origin: OrigemDoPrevisto
   // PMES-38: o limite da Rota no mês anterior, quando é diferente do previsto
   last_month: { year: number; month: number; amount: string } | null
@@ -325,6 +357,9 @@ export interface ParteDoPlanoDoMes {
   excess: string | null
   spent: string | null
   deviation: number | null
+  // AD-066: as contas do pote e o que as divisões ativas já transferiram para ele
+  accounts?: ContaDoPote[]
+  transferred?: string
   categories: CategoriaDoPlanoDoMes[]
 }
 
@@ -364,7 +399,15 @@ export interface EntradaDoMes {
   // pode ser dividida agora. Na janela de escolha, os dois podem faltar
   division?: { id: string; date: string } | null
   can_divide?: boolean
+  // AD-066: o destino gravado (null é "Dividir entre os potes"), o sugerido
+  // para a entrada ainda não confirmada e o estado do dinheiro dela
+  destination?: PoteDaEntrada | null
+  suggested_destination?: PoteDaEntrada | null
+  state?: EstadoDaEntrada
 }
+
+// AD-066: "Dividida em dd/mm", "A dividir" ou "Já está em {pote}"
+export type EstadoDaEntrada = "dividida" | "a_dividir" | "ja_no_pote"
 
 // PMES-01, PMES-04 a PMES-06: uma receita da janela do mês, na lista
 export interface EntradaDaJanela extends EntradaDoMes {
@@ -397,6 +440,8 @@ export interface PlanoDoMes {
   // PMES-07 e PMES-08: as entradas que formam o total
   incomes?: EntradaDoMes[]
   incomes_confirmed?: boolean
+  // AD-066: a soma das entradas "Dividir", a base das regras do plano
+  incomes_split_total?: string | null
   // PMES-13: a média de salário do histórico, só como dica
   salary_average?: string
   expected_amount?: string | null
@@ -406,7 +451,8 @@ export interface PlanoDoMes {
   unassigned?: SemParteDoMes
   // PMES-15 a PMES-17: as categorias sem pote gravado
   to_distribute?: CategoriaADistribuir[]
-  // PMES-48: as Rotas que aplicar vai criar e atualizar
+  // PMES-48: as Rotas que aplicar vai criar e atualizar; AD-066: só as
+  // categorias que estão em potes contam
   apply_preview?: { create: number; update: number }
 }
 
