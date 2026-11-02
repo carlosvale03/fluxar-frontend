@@ -7,7 +7,6 @@ import type {
   MesDoPlano,
   ModeloDeDivisao,
   PadroesDeGasto,
-  ParteEnviada,
   PlanoDoMes,
   PlanoDoSalario,
   PlanoEnviado,
@@ -15,7 +14,6 @@ import type {
   ReferenciasDoSalario,
   RevisaoDaDivisao,
   SaidasDaDivisao,
-  Simulacao,
 } from "@/types/salario"
 
 // Os ajustes e as saídas só vão no corpo quando têm algum item
@@ -51,12 +49,6 @@ export const salarioService = {
   // sem mexer nas partes; devolve o plano como o GET
   salvarCategorias: async (ids: string[]) => {
     const response = await api.put<PlanoDoSalario>("/salary/categories/", { salary_categories: ids })
-    return response.data
-  },
-
-  // SALARIO-13: sem `parts`, usa o plano salvo; nada é gravado
-  simular: async (amount: string, parts?: ParteEnviada[]) => {
-    const response = await api.post<Simulacao>("/salary/simulate/", parts ? { amount, parts } : { amount })
     return response.data
   },
 
@@ -152,12 +144,6 @@ export const salarioService = {
   // apaga a escolha
   confirmarEntradas: async (mes: MesDoPlano, transactions: string[]) => {
     const response = await api.put<PlanoDoMes>("/salary/month-plan/incomes/", { ...mes, transactions })
-    return response.data
-  },
-
-  // PMES-44 e PMES-45: o assistente da primeira vez não abre mais
-  concluirAssistente: async () => {
-    const response = await api.post<{ first_time: boolean }>("/salary/month-plan/wizard/")
     return response.data
   },
 
