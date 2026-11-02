@@ -352,6 +352,14 @@ body {
 @keyframes az-encher {
   from { transform: translateY(100%); }
 }
+/* motion-draw: o fluxo do dinheiro se desenha da esquerda para a direita */
+@utility animate-az-draw {
+  animation: az-desenhar 900ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes az-desenhar {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
 /* A onda no topo do líquido, o único movimento contínuo */
 @utility animate-az-onda {
   animation: az-onda 3.2s linear infinite;
