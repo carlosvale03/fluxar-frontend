@@ -88,6 +88,42 @@ function tipoDaSaida(saida: SaidaDoSalario, itens: ItemDaDivisaoCalculada[]): st
   }
 }
 
+// AD-068: um pote da revisão, com os itens de cada conta que recebe. `item`
+// junta as contas: o valor do pote e o que ele transfere somados
+interface PoteDaRevisao {
+  item: ItemDaDivisaoCalculada
+  contas: ItemDaDivisaoCalculada[]
+  gera: boolean
+}
+
+const somaDos = (itens: ItemDaDivisaoCalculada[], campo: "amount" | "transfer") =>
+  deCentavos(itens.reduce((soma, item) => soma + paraCentavos(item[campo] ?? item.amount), 0))
+
+// Os itens do mesmo pote vêm juntos, um por conta
+function agruparPorPote(itens: ItemDaDivisaoCalculada[]): PoteDaRevisao[] {
+  const grupos: ItemDaDivisaoCalculada[][] = []
+  for (const item of itens) {
+    const ultimo = grupos[grupos.length - 1]
+    if (item.part_id && ultimo && ultimo[0].part_id === item.part_id) ultimo.push(item)
+    else grupos.push([item])
+  }
+  return grupos.map((contas) => ({
+    item:
+      contas.length === 1
+        ? contas[0]
+        : {
+            ...contas[0],
+            amount: somaDos(contas, "amount"),
+            transfer: somaDos(contas, "transfer"),
+            adjusted: contas.some((c) => c.adjusted),
+            reduced: contas.some((c) => c.reduced),
+            generates_transaction: contas.some((c) => c.generates_transaction),
+          },
+    contas,
+    gera: contas.some((c) => c.generates_transaction),
+  }))
+}
+
 const sugestoesDe = (saidas: SaidaDoSalario[]): SaidasDaDivisao =>
   Object.fromEntries(saidas.map((saida) => [saida.id, saida.suggested_part_id]))
 
@@ -342,7 +378,10 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
 
   const contaDaEntrada = revisao?.receipt.account_name ? `Fica em ${revisao.receipt.account_name}` : "Fica na conta da entrada"
   const transacoes = revisao?.items.filter((item) => item.generates_transaction) ?? []
-  const ficam = revisao?.items.filter((item) => !item.generates_transaction) ?? []
+  // AD-068: um pote com mais de uma conta que recebe aparece uma vez, com as contas dentro
+  const potesDaRevisao = agruparPorPote(revisao?.items ?? [])
+  const potesQueGeram = potesDaRevisao.filter((pote) => pote.gera)
+  const ficam = potesDaRevisao.filter((pote) => !pote.gera)
   const semDestino = transacoes.some((item) => !item.destination_type)
   const saidas = revisao?.outflows ?? []
   const saidasVisiveis = todasAsSaidas ? saidas : saidas.slice(0, SAIDAS_VISIVEIS)
@@ -366,9 +405,11 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     const linhas = reparticoes[saida.id]
     const usadas = new Set((linhas ?? []).map((linha) => linha.part))
     // As partes que recebem valor, mais as escolhidas, para o Select mostrar o nome
-    const partes = (revisao?.items ?? []).filter(
-      (item) => item.part_id && (paraCentavos(item.amount) > 0 || item.part_id === inteira || usadas.has(item.part_id)),
-    )
+    const partes = potesDaRevisao
+      .map((pote) => pote.item)
+      .filter(
+        (item) => item.part_id && (paraCentavos(item.amount) > 0 || item.part_id === inteira || usadas.has(item.part_id)),
+      )
     const potes = partes.map((item) => item.part_id as string)
     const sugerida = inteira !== null && inteira === saida.suggested_part_id
     const valor = paraCentavos(saida.amount)
@@ -547,8 +588,9 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     )
   }
 
-  const linhaDoItem = (item: ItemDaDivisaoCalculada, gera: boolean) => {
+  const linhaDoItem = ({ item, contas, gera }: PoteDaRevisao) => {
     const id = item.part_id
+    const porConta = contas.length > 1
     const gasto = paraCentavos(item.spent)
     const passou = paraCentavos(item.exceeded)
     // As partes com destino numa conta ou numa meta transferem o que sobra
@@ -571,7 +613,23 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                 </Badge>
               )}
             </p>
-            {gera ? (
+            {porConta ? (
+              // AD-068: o que vai para cada conta do pote
+              <ul aria-label={`Contas de ${item.name}`} className="space-y-0.5">
+                {contas.map((conta) => (
+                  <li
+                    key={conta.account_name ?? conta.destination_name}
+                    className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground"
+                  >
+                    <span>{conta.origin_account?.name ?? revisao?.receipt.account_name}</span>
+                    <ArrowRight aria-hidden="true" className="h-3 w-3" />
+                    <span>{conta.account_name ?? conta.destination_name}</span>
+                    <span aria-hidden="true" className="mx-1">·</span>
+                    <span className="font-mono text-foreground tabular-nums">{formatarMoeda(conta.transfer ?? conta.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : gera ? (
               <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
                 <span>{item.origin_account?.name ?? revisao?.receipt.account_name}</span>
                 <ArrowRight aria-hidden="true" className="h-3 w-3" />
@@ -713,7 +771,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                   </h3>
                   {transacoes.length ? (
                     <ul className="space-y-2" aria-label="Lançamentos que serão criados">
-                      {transacoes.map((item) => linhaDoItem(item, true))}
+                      {potesQueGeram.map(linhaDoItem)}
                     </ul>
                   ) : (
                     <p className="text-sm text-muted-foreground">{soSaidas ? SAIDAS_COBRIRAM : "Nenhum pote do plano gera lançamento."}</p>
@@ -724,7 +782,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                   <div className="space-y-2">
                     <h3 className="label text-muted-foreground">Ficam na conta da entrada</h3>
                     <ul className="space-y-2" aria-label="Potes que ficam na conta da entrada">
-                      {ficam.map((item) => linhaDoItem(item, false))}
+                      {ficam.map(linhaDoItem)}
                     </ul>
                   </div>
                 )}
