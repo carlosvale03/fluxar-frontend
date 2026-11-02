@@ -8,9 +8,12 @@ import { nomeDoMes } from "@/lib/datas"
 import { formatarMoeda } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { salarioService } from "@/services/salario"
-import type { MesDoPlano, PadroesDeGasto as Padroes } from "@/types/salario"
+import type { MesDoPlano, PadraoDaCategoria, PadroesDeGasto as Padroes } from "@/types/salario"
 
 export const SEM_PADROES = "Nenhuma categoria de despesa com histórico ainda."
+
+// O pote da categoria, ou onde ela está sem pote
+const poteDe = (c: PadraoDaCategoria) => (c.part ? c.part.name : c.outside ? "Fora dos potes" : "A distribuir")
 
 interface PadroesDeGastoProps {
   aberto: boolean
@@ -59,9 +62,11 @@ export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProp
               <li key={c.category} aria-label={c.category_name} className="space-y-1.5 p-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-[15px] font-semibold">{c.category_name}</span>
-                  <span className="value-m">{formatarMoeda(c.average)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    Média do mês <span className="value-m text-foreground">{formatarMoeda(c.average)}</span>
+                  </span>
                 </div>
-                <p className="text-xs text-muted-foreground">{c.part ? c.part.name : "Sem pote"}</p>
+                <p className="text-xs text-muted-foreground">{poteDe(c)}</p>
                 <ul aria-label={`Meses de ${c.category_name}`} className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   {c.months.map((m) => (
                     <li key={`${m.year}-${m.month}`}>

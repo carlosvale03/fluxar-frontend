@@ -228,7 +228,8 @@ export interface ReferenciasDoSalario {
 // "AAAA-MM-DD".
 
 // PMES-54: o painel "Padrões de gasto" só consulta a média de cada
-// categoria, os 3 meses que a formam e o pote dela (null sem pote)
+// categoria, os 3 meses que a formam e o pote dela. `part` null com
+// `outside` falso é "A distribuir"; com `outside` verdadeiro, "Fora dos potes"
 export interface GastoDoMes {
   year: number
   month: number
@@ -239,6 +240,7 @@ export interface PadraoDaCategoria {
   category: string
   category_name: string
   part: { id: string; name: string } | null
+  outside: boolean
   average: string
   months: GastoDoMes[]
 }
