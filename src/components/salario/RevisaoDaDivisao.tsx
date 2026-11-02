@@ -74,7 +74,7 @@ const sugestoesDe = (saidas: SaidaDoSalario[]): SaidasDaDivisao =>
   Object.fromEntries(saidas.map((saida) => [saida.id, saida.suggested_part_id]))
 
 interface RevisaoDaDivisaoProps {
-  // Recebimento a dividir; null fecha a revisão
+  // A entrada do mês a dividir (o id da transação); null fecha a revisão
   recebimentoId: string | null
   onOpenChange: (open: boolean) => void
   onGerada: (divisao: DivisaoDoSalario) => void
@@ -304,7 +304,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
         <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-medium" title={descricao}>{descricao}</p>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-[13px] text-muted-foreground tabular-nums">
               {format(lerData(saida.date), "dd/MM")} · {tipoDaSaida(saida, revisao?.items ?? [])}
             </p>
           </div>
@@ -328,7 +328,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
               <SelectItem value={NAO_DESCONTAR}>Não descontar</SelectItem>
             </SelectContent>
           </Select>
-          {sugerida && <span className="text-xs font-medium text-muted-foreground">Sugerida</span>}
+          {sugerida && <span className="text-[13px] font-medium text-muted-foreground">Sugerida</span>}
         </div>
       </li>
     )
@@ -359,7 +359,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
               )}
             </p>
             {gera ? (
-              <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
                 <span>{item.origin_account?.name ?? revisao?.receipt.account_name}</span>
                 <ArrowRight aria-hidden="true" className="h-3 w-3" />
                 <span className={item.destination_name ? "" : "font-medium text-destructive"}>
@@ -369,14 +369,14 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                 <span className="font-mono tabular-nums">{dataCurta(revisao?.date)}</span>
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {item.destination_type === "SALARY_ACCOUNT" || !item.destination_type
                   ? "Fica na conta do salário"
                   : `${item.destination_name ?? ""}: não gera lançamento`}
               </p>
             )}
             {(transfere || gasto > 0) && (
-              <p className="text-xs text-muted-foreground tabular-nums">
+              <p className="text-[13px] text-muted-foreground tabular-nums">
                 Calculado {formatarMoeda(item.amount)}
                 {gasto > 0 && ` · Já gasto ${formatarMoeda(item.spent)}`}
               </p>
@@ -393,7 +393,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
           </p>
         </div>
         {passou > 0 && (
-          <p role="status" className="flex items-center gap-1.5 rounded-r-md border border-border border-l-[3px] border-l-warn bg-card px-3 py-2 text-xs font-medium text-warn">
+          <p role="status" className="flex items-center gap-1.5 rounded-r-md border border-border border-l-[3px] border-l-warn bg-card px-3 py-2 text-[13px] font-medium text-warn">
             <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             Passou {formatarMoeda(item.exceeded)} do valor do pote
           </p>
@@ -417,7 +417,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
             />
             {/* SALARIO-30 e SALARIO-66: o ajuste troca o valor da parte, e as saídas saem dele depois */}
             {saidas.length > 0 && (
-              <p id={`ajuste-de-${id}`} className="text-xs text-muted-foreground">
+              <p id={`ajuste-de-${id}`} className="text-[13px] text-muted-foreground">
                 Valor do pote antes de descontar as saídas
               </p>
             )}
@@ -470,7 +470,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                     <h3 id="saidas-desde-o-salario" className="label text-muted-foreground">
                       Saídas desde o salário
                     </h3>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[13px] text-muted-foreground">
                       O que já saiu da conta do salário desde que ele caiu. Escolha de qual pote saiu cada valor.
                     </p>
                   </div>
@@ -540,7 +540,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                 </div>
 
                 {semDestino && (
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
+                  <p className="flex items-center gap-1.5 text-[13px] font-medium text-destructive">
                     <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                     Escolha para onde vai cada pote do plano antes de gerar.
                   </p>
@@ -602,7 +602,7 @@ function ResultadoDaDivisao({
                 <p className="text-sm font-medium">
                   {transacao.kind === "GOAL_DEPOSIT" ? "Aporte" : "Transferência"}: {transacao.part_name}
                 </p>
-                <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
                   <span>{transacao.origin_account.name}</span>
                   <ArrowRight aria-hidden="true" className="h-3 w-3" />
                   <span>{transacao.destination_name}</span>
@@ -633,7 +633,7 @@ function ResultadoDaDivisao({
         </Button>
       </div>
       {!divisao.undone_at && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Você pode desfazer até {dataCurta(divisao.can_undo_until)}.
         </p>
       )}

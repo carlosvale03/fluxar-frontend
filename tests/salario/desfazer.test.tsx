@@ -8,7 +8,19 @@ import type { User } from "@/contexts/auth-context"
 import { api } from "@/services/apiClient"
 
 import { usuario } from "../permissoes/acesso"
-import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, PLANO_SALVO, divisao, recebimento, referencias, resposta, revisao } from "./dados"
+import {
+  CATEGORIAS_DE_RECEITA,
+  CONTAS,
+  METAS,
+  MODELOS,
+  PLANO_SALVO,
+  divisao,
+  dividirPelaPagina,
+  planoDoMes,
+  referencias,
+  resposta,
+  revisao,
+} from "./dados"
 
 // SALARIO-45: "Desfazer divisão" lista as transações que serão removidas e
 // pede confirmação; confirmar chama o desfazer e atualiza os salários a
@@ -58,14 +70,15 @@ let desfazer: () => Promise<unknown>
 let recentes: () => unknown[]
 
 const chamadasDoDesfazer = () => post.mock.calls.filter(([url]) => url === "/salary/divisions/div-1/undo/")
-const chamadasDosPendentes = () => get.mock.calls.filter(([url]) => url === "/salary/pending/")
+// O plano do mês traz o estado de cada entrada ("Dividida em" ou "A dividir")
+const chamadasDoMes = () => get.mock.calls.filter(([url]) => url === "/salary/month-plan/")
 const chamadasDasRecentes = () => get.mock.calls.filter(([url]) => url === "/salary/divisions/")
 
 // Gera a divisão pela revisão e abre a confirmação do desfazer
 async function gerarEPedirParaDesfazer() {
   render(<SalarioPage />)
   await screen.findByRole("region", { name: "Plano de divisão" })
-  await userEvent.click(await screen.findByRole("button", { name: /Dividir/ }))
+  await dividirPelaPagina()
   const janela = await screen.findByRole("dialog")
   await within(janela).findByRole("list", { name: "Lançamentos que serão criados" })
   await userEvent.click(within(janela).getByRole("checkbox", { name: "Confirmo que fiz essas transferências no banco" }))
@@ -79,7 +92,7 @@ beforeEach(() => {
   auth.user = usuario()
   recentes = () => []
   const dados: Record<string, unknown> = {
-    "/salary/pending/": [recebimento()],
+    "/salary/month-plan/": planoDoMes(),
     "/salary/references/": referencias(),
     "/salary/plan/": PLANO_SALVO,
     "/salary/models/": MODELOS,
@@ -116,18 +129,18 @@ describe("Desfazer a divisão pela tela", { timeout: 15000 }, () => {
     expect(chamadasDoDesfazer()).toHaveLength(0)
   })
 
-  it("confirmar chama o desfazer e atualiza a lista de salários a dividir", async () => {
+  it("confirmar chama o desfazer e relê o plano do mês", async () => {
     const confirmacao = await gerarEPedirParaDesfazer()
-    // Depois da geração, a lista já foi relida uma vez
-    await vi.waitFor(() => expect(chamadasDosPendentes()).toHaveLength(2))
+    // Depois da geração, o plano do mês já foi relido uma vez
+    await vi.waitFor(() => expect(chamadasDoMes()).toHaveLength(2))
 
     await userEvent.click(within(confirmacao).getByRole("button", { name: "Desfazer divisão" }))
 
     await vi.waitFor(() => expect(chamadasDoDesfazer()).toHaveLength(1))
-    await vi.waitFor(() => expect(chamadasDosPendentes()).toHaveLength(3))
+    await vi.waitFor(() => expect(chamadasDoMes()).toHaveLength(3))
     await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
-    expect(toast.success).toHaveBeenCalledWith("Divisão desfeita. O salário voltou para a lista de salários a dividir.")
+    expect(toast.success).toHaveBeenCalledWith("Divisão desfeita. A entrada voltou a ficar a dividir.")
   })
 
   it("o 400 do prazo aparece no toast, e a confirmação continua aberta", async () => {
@@ -138,7 +151,7 @@ describe("Desfazer a divisão pela tela", { timeout: 15000 }, () => {
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("O prazo para desfazer esta divisão acabou."))
     expect(screen.getByRole("alertdialog")).toBeInTheDocument()
-    expect(chamadasDosPendentes()).toHaveLength(2)
+    expect(chamadasDoMes()).toHaveLength(2)
   })
 
   it("gerar relê as divisões recentes", async () => {
@@ -167,7 +180,7 @@ describe("Divisões recentes", { timeout: 15000 }, () => {
 
     const lista = await screen.findByRole("list", { name: "Divisões recentes" })
     const [item] = within(lista).getAllByRole("listitem")
-    expect(item).toHaveTextContent("Salário de R$ 3.000,00 recebido em 05/10/2026")
+    expect(item).toHaveTextContent("Salário de outubro: R$ 3.000,00, recebida em 05/10/2026")
     expect(item).toHaveTextContent("Dividido em 10/10/2026")
     expect(item).toHaveTextContent("Total dividido: R$ 600,00")
     expect(item).toHaveTextContent("Você pode desfazer até 17/10/2026")
@@ -241,7 +254,7 @@ describe("Divisões recentes", { timeout: 15000 }, () => {
 
     await vi.waitFor(() => expect(chamadasDoDesfazer()).toHaveLength(1))
     await vi.waitFor(() => expect(chamadasDasRecentes()).toHaveLength(2))
-    await vi.waitFor(() => expect(chamadasDosPendentes()).toHaveLength(2))
+    await vi.waitFor(() => expect(chamadasDoMes()).toHaveLength(2))
     await vi.waitFor(() => expect(screen.queryByRole("list", { name: "Divisões recentes" })).not.toBeInTheDocument())
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })

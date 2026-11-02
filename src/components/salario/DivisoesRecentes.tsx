@@ -16,50 +16,52 @@ interface DivisoesRecentesProps {
 
 const dataCurta = (data: string) => format(lerData(data), "dd/MM/yyyy")
 
-// SALARIO-45 e SALARIO-49: as divisões que ainda podem ser desfeitas, para o
-// desfazer continuar disponível depois de fechado o resultado da geração.
-// Sem nenhuma, a seção não aparece.
+// SALARIO-45 e SALARIO-49, no fluxo da Partilha, etapa 4: as divisões que
+// ainda podem ser desfeitas, numa lista com divisórias, sem cartão. Sem
+// nenhuma, a lista não aparece.
 export function DivisoesRecentes({ divisoes, onDesfazer }: DivisoesRecentesProps) {
   if (!divisoes || divisoes.length === 0) return null
 
   return (
-    <section aria-labelledby="divisoes-recentes-titulo" className="space-y-3 rounded-lg border border-border bg-card p-5">
-      <div className="space-y-1">
-        <h2 id="divisoes-recentes-titulo" className="display-s">
+    <div role="region" aria-labelledby="divisoes-recentes-titulo" className="space-y-2 pt-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h4 id="divisoes-recentes-titulo" className="text-[15px] font-semibold">
           Divisões recentes
-        </h2>
-        <p className="text-xs text-muted-foreground">Você tem 7 dias para desfazer uma divisão</p>
+        </h4>
+        <p className="text-[13px] text-fg-secondary">Você tem 7 dias para desfazer uma divisão</p>
       </div>
 
-      <ul className="divide-y divide-border" aria-label="Divisões recentes">
+      <ul className="divide-y divide-border-subtle" aria-label="Divisões recentes">
         {divisoes.map((divisao) => {
+          // Qualquer entrada do mês pode ser dividida (AD-064): o nome é o dela
+          const nome = divisao.receipt.description || "Entrada"
           const recebido = divisao.receipt.date
-            ? `Salário de ${formatarMoeda(divisao.receipt.amount)} recebido em ${dataCurta(divisao.receipt.date)}`
-            : `Salário de ${formatarMoeda(divisao.receipt.amount)}`
+            ? `${nome}: ${formatarMoeda(divisao.receipt.amount)}, recebida em ${dataCurta(divisao.receipt.date)}`
+            : `${nome}: ${formatarMoeda(divisao.receipt.amount)}`
           // SALARIO-68: o que a divisão descontou das saídas da conta
           const desconto = resumoDoDesconto(divisao.outflows)
           const mudaram = avisoDasSaidasMudadas(divisao.outflows_changed)
           return (
-            <li key={divisao.id} className="flex items-start justify-between gap-3 py-3">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium tabular-nums">{recebido}</p>
-                <p className="text-xs text-muted-foreground tabular-nums">
+            <li key={divisao.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+              <div className="min-w-0 flex-1 basis-60 space-y-0.5">
+                <p className="text-[14px] font-medium tabular-nums">{recebido}</p>
+                <p className="text-[13px] text-fg-secondary tabular-nums">
                   Dividido em {dataCurta(divisao.date)} · Total dividido: {formatarMoeda(divisao.total)}
                 </p>
-                {desconto && <p className="text-xs text-muted-foreground tabular-nums">{desconto}</p>}
+                {desconto && <p className="text-[13px] text-fg-secondary tabular-nums">{desconto}</p>}
                 {mudaram && (
-                  <p role="status" className="flex items-start gap-1.5 text-xs font-medium text-warn">
+                  <p role="status" className="flex items-start gap-1.5 text-[13px] font-medium text-warn">
                     <AlertTriangle aria-hidden className="mt-px h-3.5 w-3.5 shrink-0" />
                     {mudaram}
                   </p>
                 )}
-                <p className="text-xs text-muted-foreground tabular-nums">
+                <p className="text-[13px] text-fg-secondary tabular-nums">
                   Você pode desfazer até {dataCurta(divisao.can_undo_until)}
                 </p>
               </div>
               <Button
-                variant="outline"
-                className="shrink-0"
+                variant="ghost"
+                className="h-10 shrink-0 px-3"
                 onClick={() => onDesfazer(divisao)}
                 aria-label={`Desfazer divisão: ${recebido}`}
               >
@@ -69,6 +71,6 @@ export function DivisoesRecentes({ divisoes, onDesfazer }: DivisoesRecentesProps
           )
         })}
       </ul>
-    </section>
+    </div>
   )
 }

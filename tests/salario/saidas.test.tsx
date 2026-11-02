@@ -16,7 +16,8 @@ import {
   MODELOS,
   PLANO_SALVO,
   divisao,
-  recebimento,
+  dividirPelaPagina,
+  planoDoMes,
   referencias,
   resposta,
   revisao,
@@ -130,7 +131,7 @@ async function escolher(janela: HTMLElement, descricao: string, opcao: string) {
 async function abrirRevisao() {
   render(<SalarioPage />)
   await screen.findByRole("region", { name: "Plano de divisão" })
-  await userEvent.click(await screen.findByRole("button", { name: /Dividir/ }))
+  await dividirPelaPagina()
   const janela = await dialogo()
   await within(janela).findAllByRole("list", { name: /Transações que serão criadas|Potes que ficam/ })
   return janela
@@ -141,7 +142,7 @@ beforeEach(() => {
   auth.user = usuario()
   saidasDaConta = SAIDAS
   const dados: Record<string, unknown> = {
-    "/salary/pending/": [recebimento()],
+    "/salary/month-plan/": planoDoMes(),
     "/salary/references/": referencias(),
     "/salary/plan/": PLANO_SALVO,
     "/salary/models/": MODELOS,

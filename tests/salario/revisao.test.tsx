@@ -18,7 +18,8 @@ import {
   PLANO_SALVO,
   SEM_PLANO,
   divisao,
-  recebimento,
+  dividirPelaPagina,
+  planoDoMes,
   referencias,
   resposta,
   revisao,
@@ -54,7 +55,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 function comPlano(plano: PlanoDoSalario) {
   const dados: Record<string, unknown> = {
-    "/salary/pending/": [recebimento()],
+    "/salary/month-plan/": planoDoMes(),
     "/salary/references/": referencias(),
     "/salary/plan/": plano,
     "/salary/models/": MODELOS,
@@ -92,12 +93,12 @@ const botaoGerar = () => screen.getByRole("button", { name: /^Gerar/ })
 const chaveDaGeracao = (n: number) =>
   (post.mock.calls.filter(([url]) => url === "/salary/divisions/")[n][1] as { idempotency_key: string }).idempotency_key
 
+// Fluxo da Partilha, etapa 4: "Dividir" na entrada do mês abre a revisão
 async function abrirRevisao() {
   render(<SalarioPage />)
-  const lista = await screen.findByRole("list", { name: "Salários a dividir" })
   // Espera o plano chegar, para o botão saber se abre a revisão
   await screen.findByRole("region", { name: "Plano de divisão" })
-  await userEvent.click(within(lista).getByRole("button", { name: /Dividir/ }))
+  await dividirPelaPagina()
   return dialogo()
 }
 
@@ -270,7 +271,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
 
     await userEvent.keyboard("{Escape}")
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
-    await userEvent.click(screen.getByRole("button", { name: /Dividir/ }))
+    await dividirPelaPagina()
     janela = await dialogo()
     await within(janela).findByRole("list", { name: "Lançamentos que serão criados" })
     await userEvent.click(within(janela).getByRole("checkbox", { name: "Confirmo que fiz essas transferências no banco" }))
@@ -328,7 +329,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
     expect(within(janela).getByRole("heading", { name: "Revisar a divisão" })).toBeInTheDocument()
   })
 
-  it("depois da geração, mostra as transações criadas e \"Desfazer divisão\", e atualiza os salários a dividir", async () => {
+  it("depois da geração, mostra as transações criadas e \"Desfazer divisão\", e relê o plano do mês", async () => {
     const janela = await abrirRevisao()
     await within(janela).findByRole("list", { name: "Lançamentos que serão criados" })
     await userEvent.click(within(janela).getByRole("checkbox", { name: "Confirmo que fiz essas transferências no banco" }))
@@ -341,7 +342,8 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
     expect(criadas).toHaveTextContent("R$ 600,00")
     expect(within(janela).getByRole("button", { name: "Desfazer divisão" })).toBeInTheDocument()
     expect(within(janela).getByRole("heading", { name: "Divisão gerada" })).toBeInTheDocument()
-    await vi.waitFor(() => expect(get.mock.calls.filter(([url]) => url === "/salary/pending/")).toHaveLength(2))
+    // O plano do mês (o estado de cada entrada) é relido
+    await vi.waitFor(() => expect(get.mock.calls.filter(([url]) => url === "/salary/month-plan/")).toHaveLength(2))
   })
 
   it("/salario?dividir=<id> com plano abre a revisão daquele salário", async () => {
