@@ -139,7 +139,7 @@ describe("Comprometido do mês", () => {
       repeats: false,
     })
     await vi.waitFor(() => expect(onPlano).toHaveBeenCalledWith(novo))
-    const [mensagem, opcoes] = vi.mocked(toast.success).mock.calls[0] as [string, { action: { onClick: () => void } }]
+    const [mensagem, opcoes] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
     expect(mensagem).toBe('"Hbo max" não repete mais.')
 
     opcoes.action.onClick()
