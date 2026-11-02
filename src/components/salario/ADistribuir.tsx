@@ -46,7 +46,7 @@ function Pilula({ categoria, potes, editavel, ocupada, onAceitar, onMudou }: Pil
     <motion.li
       layoutId={`categoria-${categoria.category}`}
       aria-label={nome}
-      className="flex min-h-14 items-center gap-3 rounded-[10px] border border-border-strong bg-surface py-2 pl-2 pr-3"
+      className="flex min-h-14 max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-border-strong bg-surface py-2 pl-2 pr-3"
     >
       <QuadradoDaCategoria nome={nome} icone={categoria.category_icon} cor={categoria.category_color} pequeno />
       <div className="flex min-w-0 flex-col">
@@ -72,17 +72,16 @@ function Pilula({ categoria, potes, editavel, ocupada, onAceitar, onMudou }: Pil
           {/* PMES-23 */}
           {categoria.is_new && <Badge variant="info">Nova</Badge>}
         </span>
-        <span className="font-mono text-xs tabular-nums text-fg-secondary">{formatarMoeda(categoria.forecast)}</span>
+        <span className="font-mono text-[14px] tabular-nums text-fg-secondary">{formatarMoeda(categoria.forecast)}</span>
       </div>
-      <div className="ml-1 flex items-center gap-2 border-l border-border-subtle pl-3 text-xs text-fg-secondary">
+      <div className="flex items-center gap-2 text-[13px] text-fg-secondary sm:ml-1 sm:border-l sm:border-border-subtle sm:pl-3">
         {sugestao ? (
           <>
             <span>Sugerido: {sugestao.name}</span>
             {editavel && (
               <Button
                 variant="outline"
-                size="sm"
-                className="h-7 px-2.5 text-xs"
+                className="h-10 px-3 text-[13px]"
                 disabled={ocupada}
                 onClick={() => onAceitar(categoria)}
               >
@@ -98,8 +97,8 @@ function Pilula({ categoria, potes, editavel, ocupada, onAceitar, onMudou }: Pil
   )
 }
 
-// PMES-16 a PMES-18 e PMES-23: as categorias sem pote gravado, no topo do
-// plano. As com previsto vêm primeiro; as sem previsto ficam recolhidas.
+// PMES-16 a PMES-18 e PMES-23: as categorias sem pote gravado, no topo da
+// etapa 3 (Potes), num bloco tingido, sem borda. As com previsto vêm primeiro; as sem previsto ficam recolhidas.
 export function ADistribuir({ categorias, potes, editavel, onMudou }: ADistribuirProps) {
   const idDoTitulo = useId()
   const [mostrarSemPrevisto, setMostrarSemPrevisto] = useState(false)
@@ -159,7 +158,7 @@ export function ADistribuir({ categorias, potes, editavel, onMudou }: ADistribui
   return (
     <section
       aria-labelledby={idDoTitulo}
-      className="space-y-3.5 rounded-xl border border-dashed border-border-input bg-info/5 px-5 py-5 sm:px-6"
+      className="space-y-4 rounded-lg bg-info/5 p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -167,14 +166,14 @@ export function ADistribuir({ categorias, potes, editavel, onMudou }: ADistribui
             <Boxes className="h-[18px] w-[18px]" />
           </span>
           <div>
-            <h3 id={idDoTitulo} className="display-s">
+            <h3 id={idDoTitulo} className="text-[16px] font-semibold">
               A distribuir ({categorias.length})
             </h3>
-            <p className="text-sm text-fg-secondary">Categorias sem pote. Até ganhar um pote, o previsto delas não conta em nenhum.</p>
+            <p className="text-[14px] text-fg-secondary">Categorias sem pote. Até ganhar um pote, o previsto delas não conta em nenhum.</p>
           </div>
         </div>
         {editavel && algumaSugestao && (
-          <Button variant="secondary" size="sm" disabled={ocupado !== null} onClick={aceitarTodas}>
+          <Button variant="outline" className="h-10" disabled={ocupado !== null} onClick={aceitarTodas}>
             Aceitar sugestões
           </Button>
         )}
@@ -186,7 +185,7 @@ export function ADistribuir({ categorias, potes, editavel, onMudou }: ADistribui
         (mostrarSemPrevisto ? (
           pilulas(semPrevisto, "Categorias a distribuir sem previsto")
         ) : (
-          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => setMostrarSemPrevisto(true)}>
+          <Button variant="ghost" className="-ml-3 h-10 px-3" onClick={() => setMostrarSemPrevisto(true)}>
             Mais {semPrevisto.length} sem previsto
           </Button>
         ))}

@@ -64,10 +64,10 @@ describe("Grupo Fora dos potes", () => {
     expect(within(grupo()).queryByRole("listitem")).not.toBeInTheDocument()
   })
 
-  it("no mês atual, mostra o realizado do grupo", () => {
+  it("no mês atual, mostra o que já saiu do grupo", () => {
     render(<ForaDosPotes grupo={{ ...GRUPO, spent: "90.00" }} {...props} />)
 
-    expect(grupo()).toHaveTextContent("Realizado R$ 90,00")
+    expect(grupo()).toHaveTextContent("Já saiu R$ 90,00")
   })
 
   it("sem categorias com previsto, o grupo não aparece", () => {

@@ -212,26 +212,26 @@ describe("Linha da categoria no plano do mês", () => {
     expect(planejados).toHaveTextContent("R$ 120,00")
   })
 
-  it("com gasto no mês, mostra o realizado e o desvio na linha", () => {
+  it("com gasto no mês, mostra o que já saiu e o desvio na linha", () => {
     const linha = mostrar(categoriaDoMes({ spent: "460.00", deviation: 15 }))
 
-    expect(within(linha).getByText("Realizado").parentElement).toHaveTextContent("R$ 460,00")
+    expect(within(linha).getByText("Já saiu").parentElement).toHaveTextContent("R$ 460,00")
     expect(linha).toHaveTextContent("Desvio de 15%")
   })
 
-  it("com previsto zero, mostra o realizado sem percentual de desvio", () => {
+  it("com previsto zero, mostra o que já saiu sem percentual de desvio", () => {
     const linha = mostrar(
       categoriaDoMes({ average: "0.00", forecast_origin: "sem_media", forecast: "0.00", spent: "80.00", deviation: null }),
     )
 
-    expect(within(linha).getByText("Realizado").parentElement).toHaveTextContent("R$ 80,00")
+    expect(within(linha).getByText("Já saiu").parentElement).toHaveTextContent("R$ 80,00")
     expect(linha).not.toHaveTextContent("Desvio de")
   })
 
   it("sem gasto no mês atual, a linha não tem realizado, desvio nem barra", () => {
     const linha = mostrar(categoriaDoMes({ spent: "0.00", deviation: -100 }))
 
-    expect(within(linha).queryByText("Realizado")).not.toBeInTheDocument()
+    expect(within(linha).queryByText("Já saiu")).not.toBeInTheDocument()
     expect(linha).not.toHaveTextContent("Desvio de")
     expect(within(linha).queryByRole("meter")).not.toBeInTheDocument()
     expect(within(linha).queryByRole("progressbar")).not.toBeInTheDocument()
@@ -240,7 +240,7 @@ describe("Linha da categoria no plano do mês", () => {
   it("fora do mês atual não mostra realizado nem desvio", () => {
     mostrar(categoriaDoMes({ spent: null, deviation: null }))
 
-    expect(screen.queryByText("Realizado")).not.toBeInTheDocument()
+    expect(screen.queryByText("Já saiu")).not.toBeInTheDocument()
     expect(screen.queryByText(/Desvio de/)).not.toBeInTheDocument()
   })
 

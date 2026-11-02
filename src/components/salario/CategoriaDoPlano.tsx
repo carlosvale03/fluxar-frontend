@@ -144,7 +144,7 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
           >
             {nome}
           </button>
-          <span className="text-xs text-fg-muted">{origemDoPrevisto(categoria)}</span>
+          <span className="text-[13px] text-fg-secondary">{origemDoPrevisto(categoria)}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -152,8 +152,7 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
           {editavel && mesPassado && (
             <Button
               variant="outline"
-              size="sm"
-              className="h-8 rounded-full px-3 text-xs text-fg-secondary"
+              className="h-10 rounded-full px-3 text-[13px] text-fg-secondary"
               disabled={usandoMesPassado}
               onClick={usarMesPassado}
             >
@@ -171,7 +170,7 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
                 onValueChange={(valor) => setPrevisto(valor ?? "")}
                 onBlur={ajustarDigitado}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className="h-9 w-32 rounded-md tabular-nums"
+                className="h-10 w-32 rounded-md tabular-nums"
               />
               <EscolhaDoPote
                 categoria={{ id: categoria.category, name: nome }}
@@ -179,7 +178,7 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
                 atual={categoria.part}
                 onMovida={onMovida}
               >
-                <Button variant="ghost" size="sm" aria-haspopup="listbox">
+                <Button variant="ghost" className="h-10 px-3 text-[13px]" aria-haspopup="listbox">
                   <ArrowRightLeft aria-hidden />
                   Mudar de pote
                 </Button>
@@ -192,21 +191,21 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
       </div>
 
       {erro && (
-        <p id={idDoErro} className="mt-1 text-right text-xs text-outflow">
+        <p id={idDoErro} className="mt-1 text-right text-[13px] text-outflow">
           {erro}
         </p>
       )}
 
       {certosAcima > 0 && (
-        <p className="mt-1 text-right text-xs text-warn">
+        <p className="mt-1 text-right text-[13px] text-warn">
           Os gastos certos passam do previsto em {formatarMoeda(deCentavos(certosAcima))}.
         </p>
       )}
 
       {comGasto && (
-        <div className="mt-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-fg-secondary">
+        <div className="mt-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[13px] text-fg-secondary">
           <p>
-            <span>Realizado</span> <span className="value-m">{formatarMoeda(categoria.spent)}</span>
+            <span>Já saiu</span> <span className="value-m">{formatarMoeda(categoria.spent)}</span>
           </p>
           {categoria.deviation !== null && (
             <p className={cn(categoria.deviation > 0 && "text-warn")}>{desvioEmTexto(categoria.deviation)}</p>
@@ -216,7 +215,7 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
 
       {aberta && (
         <div id={idDosDetalhes} className="ml-[54px] mt-2 space-y-3 rounded-md bg-elevated p-3 text-sm">
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-secondary">
             <span>
               Média do mês: <span className="value-m">{formatarMoeda(categoria.average)}</span>
             </span>
@@ -225,20 +224,20 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
             </span>
           </div>
 
-          {!categoria.certain.length && <p className="text-xs text-fg-secondary">Nenhum gasto certo neste mês.</p>}
+          {!categoria.certain.length && <p className="text-[13px] text-fg-secondary">Nenhum gasto certo neste mês.</p>}
 
           {ORIGENS.map(({ origem, rotulo }) => {
             const certos = categoria.certain.filter((c) => c.origin === origem)
             if (!certos.length) return null
             return (
               <div key={origem} className="space-y-1">
-                <p className="text-xs font-semibold">{rotulo}</p>
+                <p className="text-[13px] font-semibold">{rotulo}</p>
                 <ul aria-label={rotulo} className="divide-y divide-border">
                   {certos.map((certo) => (
                     <li key={certo.id} className="flex items-baseline justify-between gap-3 py-1.5">
                       <span className="min-w-0 truncate">{certo.description}</span>
                       <span className="flex shrink-0 items-baseline gap-3">
-                        <span className="font-mono text-xs tabular-nums text-fg-muted">
+                        <span className="font-mono text-[13px] tabular-nums text-fg-muted">
                           {format(lerData(certo.date), "dd/MM/yyyy")}
                         </span>
                         <span className="value-m">{formatarMoeda(certo.amount)}</span>
@@ -252,7 +251,7 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
 
           {categoria.planned.length > 0 && (
             <div className="space-y-1">
-              <p className="text-xs font-semibold">Gastos planejados</p>
+              <p className="text-[13px] font-semibold">Gastos planejados</p>
               <ul aria-label="Gastos planejados" className="divide-y divide-border">
                 {categoria.planned.map((gasto) => (
                   <li key={gasto.id} className="flex items-baseline justify-between gap-3 py-1.5">

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
+import { AnimatePresence, motion } from "framer-motion"
 import { AlertTriangle, ChevronDown, Plus } from "lucide-react"
 import { toast } from "sonner"
 
@@ -9,6 +10,7 @@ import { BarraDeRota } from "@/components/ui/medicao"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
 import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
+import { LinhaDaExplicacao, SobreAParte } from "@/components/salario/SobreOModelo"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
@@ -26,10 +28,12 @@ export interface CategoriaParaOPote {
 
 interface PoteDoMesProps {
   parte: ParteDoPlanoDoMes
-  // A posição do pote no plano, que escolhe a cor (a mesma do "Seu plano")
+  // A posição do pote no plano, que escolhe a cor (a mesma da etapa 1)
   indice: number
   // A regra do pote no plano de divisão ("55%" ou "R$ 500,00")
   regra?: string | null
+  // O modelo do plano, para a explicação do pote (a mesma da etapa 1)
+  codigoDoModelo?: string | null
   // Os potes do plano, na ordem, para "Mudar de pote"
   potes: { id: string; name: string }[]
   // PMES-21: todas as categorias do plano; as que já estão no pote ficam fora
@@ -105,10 +109,13 @@ function AdicionarCategorias({
   parte,
   categorias,
   onMovida,
+  compacto = false,
 }: {
   parte: { id: string; name: string }
   categorias: CategoriaParaOPote[]
   onMovida: () => void
+  // No pote vazio, o gatilho é o "Adicionar" da linha compacta
+  compacto?: boolean
 }) {
   const [aberta, setAberta] = useState(false)
   const [gravando, setGravando] = useState(false)
@@ -134,12 +141,22 @@ function AdicionarCategorias({
   return (
     <Popover open={aberta} onOpenChange={setAberta}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
-          <Plus aria-hidden /> Adicionar categorias
-        </Button>
+        {compacto ? (
+          <Button
+            variant="ghost"
+            className="-ml-1 h-10 px-2 text-[14px] font-medium text-fg underline-offset-4 hover:underline"
+            aria-label={`Adicionar categorias a ${parte.name}`}
+          >
+            <Plus aria-hidden /> Adicionar
+          </Button>
+        ) : (
+          <Button variant="outline" className="h-10 text-[14px]">
+            <Plus aria-hidden /> Adicionar categorias
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1.5">
-        <p id={idDoRotulo} className="label px-2.5 pb-1.5 pt-1 text-fg-muted">
+        <p id={idDoRotulo} className="px-2.5 pb-1.5 pt-1 text-[13px] font-medium text-fg-muted">
           Adicionar a {parte.name}
         </p>
         {fora.length ? (
@@ -150,7 +167,7 @@ function AdicionarCategorias({
                   type="button"
                   disabled={gravando}
                   onClick={() => void adicionar(categoria)}
-                  className="flex min-h-9 w-full items-center rounded-md px-2.5 py-1.5 text-left text-sm outline-none transition-colors duration-fast hover:bg-elevated focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-10 w-full items-center rounded-md px-2.5 py-1.5 text-left text-[14px] outline-none transition-colors duration-fast hover:bg-elevated focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {categoria.name}
                 </button>
@@ -165,15 +182,66 @@ function AdicionarCategorias({
   )
 }
 
-// PMES-21, PMES-25 a PMES-27, PMES-30, PMES-31, PMES-34 e PMES-60 (com
-// PLANO-14, PLANO-22 e PLANO-33): um pote do mês. A linha-resumo traz o
-// pote com o nível, o nome, a regra, a barra do previsto, o valor e o livre
-// ou "Passa R$ X"; o realizado só com gasto. Abre e fecha as categorias, e
-// vem aberto quando o previsto passa do valor.
-export function PoteDoMes({
+// Fluxo da Partilha, etapa 3, sem categoria: uma linha compacta, com o
+// valor do pote e "Sem categorias · Adicionar", sem altura vazia (PMES-31)
+function PoteVazio({
   parte,
   indice,
   regra,
+  codigoDoModelo,
+  categorias,
+  editavel,
+  onMovida,
+}: Pick<PoteDoMesProps, "parte" | "indice" | "regra" | "codigoDoModelo" | "categorias" | "editavel" | "onMovida">) {
+  const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
+  return (
+    <section aria-label={parte.name} data-pote-vazio="" className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span aria-hidden className={cn("h-3 w-3 shrink-0 rounded-full", corDaParte(indice))} />
+        <h3 className="m-0 text-[15px] font-semibold">{parte.name}</h3>
+        {regra && <span className="font-mono text-[14px] text-fg-secondary tabular-nums">{regra}</span>}
+        <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-2" />
+        <span className="flex items-center gap-1 text-[14px] text-fg-secondary">
+          Sem categorias
+          {editavel && (
+            <>
+              <span aria-hidden>·</span>
+              <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} compacto />
+            </>
+          )}
+        </span>
+      </span>
+      <span className="flex items-baseline gap-4">
+        {comGasto && (
+          <span className="text-[14px] text-fg-secondary">
+            Já saiu <span className="font-mono text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
+          </span>
+        )}
+        <span className="font-mono text-[16px] font-medium tabular-nums">
+          {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
+        </span>
+      </span>
+    </section>
+  )
+}
+
+// PMES-21, PMES-25 a PMES-27, PMES-30, PMES-34 e PMES-60 (com PLANO-14,
+// PLANO-22 e PLANO-33) no fluxo da Partilha, etapa 3: um pote do mês, numa
+// linha da lista de potes (sem cartão). A linha-resumo traz o nível, o nome,
+// a regra, a barra do previsto, o valor, o livre ou "Passa R$ X" e o que já
+// saiu; abaixo, a explicação do pote. Abre e fecha as categorias, e vem
+// aberto quando o previsto passa do valor. Sem categoria, vira a linha
+// compacta.
+export function PoteDoMes(props: PoteDoMesProps) {
+  if (!props.parte.categories.length) return <PoteVazio {...props} />
+  return <PoteComCategorias {...props} />
+}
+
+function PoteComCategorias({
+  parte,
+  indice,
+  regra,
+  codigoDoModelo,
   potes,
   categorias,
   mes,
@@ -199,7 +267,7 @@ export function PoteDoMes({
   const previsto = paraCentavos(parte.forecast_total)
   const razao = valor > 0 ? Math.min(previsto / valor, 1) : previsto > 0 ? 1 : 0
   const nivel = Math.round(razao * 1000) / 10
-  // PMES-30: realizado e barra só com gasto no mês
+  // PMES-30: o que já saiu e a barra só com gasto no mês
   const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
 
   const situacao = passa ? `passa ${formatarMoeda(parte.excess)}` : `livre ${parte.free === null ? "—" : formatarMoeda(parte.free)}`
@@ -208,13 +276,7 @@ export function PoteDoMes({
   }, ${situacao}`
 
   return (
-    <section
-      aria-label={parte.name}
-      className={cn(
-        "overflow-hidden rounded-xl border bg-surface shadow-[inset_0_1px_0_var(--az-sheen)]",
-        passa ? "border-warn/60" : "border-border-subtle",
-      )}
-    >
+    <section aria-label={parte.name} className="py-3">
       <h3 className="m-0">
         <button
           type="button"
@@ -222,14 +284,14 @@ export function PoteDoMes({
           aria-expanded={aberto}
           aria-controls={idDoCorpo}
           onClick={() => setAberto((a) => !a)}
-          className="grid w-full cursor-pointer grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 px-4 py-4 text-left transition-colors duration-fast hover:bg-elevated/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[44px_minmax(0,1fr)_auto_20px] sm:gap-5 sm:px-5"
+          className="-mx-2 grid w-[calc(100%+1rem)] cursor-pointer grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[44px_minmax(0,1fr)_auto_20px] sm:gap-5"
         >
           <NivelDoPote indice={indice} nivel={nivel} passa={passa} />
 
-          <span className="flex min-w-0 flex-col gap-1.5">
+          <span className="flex min-w-0 flex-col gap-2">
             <span className="flex flex-wrap items-baseline gap-x-2.5">
-              <span className="display-s truncate">{parte.name}</span>
-              {regra && <span className="font-mono text-xs text-fg-muted">{regra}</span>}
+              <span className="text-[16px] font-semibold leading-[22px]">{parte.name}</span>
+              {regra && <span className="font-mono text-[14px] text-fg-secondary tabular-nums">{regra}</span>}
             </span>
             {/* A barra do previsto na cor do pote; muda por transform */}
             <span className="block h-1.5 overflow-hidden rounded-full bg-elevated">
@@ -243,21 +305,28 @@ export function PoteDoMes({
                 style={{ transform: `scaleX(${razao})` }}
               />
             </span>
-            <span className="flex flex-wrap gap-x-4 text-[13px] text-fg-secondary">
+            <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-fg-secondary">
               <span>
                 Previsto <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.forecast_total)}</span>
               </span>
+              {comGasto && (
+                <span>
+                  Já saiu <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
+                </span>
+              )}
               <span>{quantidadeDeCategorias(parte.categories.length)}</span>
             </span>
           </span>
 
           <span className="flex flex-col items-end gap-1">
-            <span className="value-l tabular-nums">{parte.amount === null ? "—" : formatarMoeda(parte.amount)}</span>
+            <span className="font-mono text-[16px] font-medium leading-[22px] tabular-nums">
+              {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
+            </span>
             {passa ? (
               // PMES-26 e PMES-34: fundo tingido e ícone, sem listra lateral
               <span
                 data-excesso=""
-                className="inline-flex items-center gap-1 rounded-md bg-warn/12 px-2 py-0.5 font-mono text-[13px] text-warn tabular-nums"
+                className="inline-flex items-center gap-1 rounded-md bg-warn/12 px-2 py-0.5 font-mono text-[14px] text-warn tabular-nums"
               >
                 <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
                 Passa {formatarMoeda(parte.excess)}
@@ -266,7 +335,7 @@ export function PoteDoMes({
               parte.free !== null && (
                 <span
                   className={cn(
-                    "font-mono text-[13px] tabular-nums",
+                    "font-mono text-[14px] tabular-nums",
                     paraCentavos(parte.free) < 0 ? "text-outflow" : "text-inflow",
                   )}
                 >
@@ -278,38 +347,30 @@ export function PoteDoMes({
 
           <ChevronDown
             aria-hidden
-            className={cn(
-              "hidden h-5 w-5 text-fg-secondary transition-transform duration-base sm:block",
-              aberto && "rotate-180",
-            )}
+            className={cn("hidden h-5 w-5 text-fg-secondary transition-transform duration-base sm:block", aberto && "rotate-180")}
           />
         </button>
       </h3>
 
-      {comGasto && (
-        <div className="px-4 pb-3 sm:px-5">
-          {previsto > 0 ? (
-            <BarraDeRota nome="Realizado" gasto={parte.spent!} limite={parte.forecast_total} />
-          ) : (
-            // Sem previsto, não há desvio a medir
-            <p className="flex items-baseline justify-between gap-3 text-sm">
-              <span>Realizado</span>
-              <span className="value-m text-fg-secondary">{formatarMoeda(parte.spent)}</span>
-            </p>
-          )}
-        </div>
-      )}
+      <div className="space-y-1 pl-[60px] sm:pl-[64px]">
+        <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
+        {comGasto && previsto > 0 && (
+          <BarraDeRota nome="Já saiu do previsto" gasto={parte.spent!} limite={parte.forecast_total} className="max-w-md" />
+        )}
+      </div>
 
-      {aberto && (
-        <div
-          id={idDoCorpo}
-          className={cn(
-            "border-t border-border-subtle px-2 pb-2 pt-1 sm:px-3",
-            !reduzido && "animate-in fade-in slide-in-from-top-1 duration-base",
-          )}
-        >
-          {parte.categories.length ? (
-            <ul aria-label={`Categorias de ${parte.name}`} className="divide-y divide-border-subtle px-2">
+      <AnimatePresence initial={false}>
+        {aberto && (
+          <motion.div
+            key="categorias"
+            id={idDoCorpo}
+            initial={reduzido ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduzido ? undefined : { opacity: 0, y: -6, transition: { duration: 0.12, ease: "easeIn" } }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="mt-2 border-t border-border-subtle sm:ml-[64px]"
+          >
+            <ul aria-label={`Categorias de ${parte.name}`} className="divide-y divide-border-subtle">
               {parte.categories.map((categoria) => (
                 <CategoriaDoPlano
                   key={categoria.category}
@@ -323,17 +384,14 @@ export function PoteDoMes({
                 />
               ))}
             </ul>
-          ) : (
-            // PMES-31
-            <p className="px-2 py-4 text-sm text-fg-secondary">Nenhuma categoria neste pote.</p>
-          )}
-          {editavel && (
-            <div className="flex justify-end px-2 pb-1 pt-2">
-              <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} />
-            </div>
-          )}
-        </div>
-      )}
+            {editavel && (
+              <div className="flex justify-end pt-2">
+                <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} />
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   )
 }

@@ -126,7 +126,7 @@ export function GastoPlanejadoForm({ aberto, onOpenChange, mes, categorias, gast
                       <FormControl>
                         <Input placeholder="Presente da mãe" maxLength={120} {...field} />
                       </FormControl>
-                      <FormMessage className="text-xs" />
+                      <FormMessage className="text-[13px]" />
                     </FormItem>
                   )}
                 />
@@ -150,7 +150,7 @@ export function GastoPlanejadoForm({ aberto, onOpenChange, mes, categorias, gast
                           ))}
                         </SelectContent>
                       </Select>
-                      <FormMessage className="text-xs" />
+                      <FormMessage className="text-[13px]" />
                     </FormItem>
                   )}
                 />
@@ -169,7 +169,7 @@ export function GastoPlanejadoForm({ aberto, onOpenChange, mes, categorias, gast
                           ref={field.ref}
                         />
                       </FormControl>
-                      <FormMessage className="text-xs" />
+                      <FormMessage className="text-[13px]" />
                     </FormItem>
                   )}
                 />

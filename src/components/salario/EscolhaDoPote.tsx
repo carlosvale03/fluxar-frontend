@@ -87,7 +87,7 @@ export function EscolhaDoPote({ categoria, potes, atual, onMovida, children }: E
           focar(Math.max(indiceAtual, 0))
         }}
       >
-        <p id={idDoRotulo} className="label px-2.5 pb-1.5 pt-1 text-fg-muted">
+        <p id={idDoRotulo} className="px-2.5 pb-1.5 pt-1 text-[13px] font-medium text-fg-muted">
           Pote de {categoria.name}
         </p>
         <ul

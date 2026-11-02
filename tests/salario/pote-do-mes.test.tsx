@@ -13,8 +13,9 @@ import { categoriaDoMes, resposta } from "./dados"
 // PMES-25: o cartão com valor, previsto e livre (PLANO-14). PMES-60: o nível
 // do pote na cor dele. PMES-26 e PMES-34: "Passa R$ X" com fundo tingido e
 // ícone, aberto, sem borda lateral (PLANO-22). PMES-27: abre e fecha.
-// PMES-30: realizado e barra só com gasto (PLANO-33). PMES-21 e PMES-31: pote
-// vazio com "Adicionar categorias".
+// PMES-30: "Já saiu" e barra só com gasto (PLANO-33). PMES-21 e PMES-31: pote
+// vazio numa linha compacta, "Sem categorias · Adicionar". Fluxo da Partilha,
+// etapa 3: a explicação do pote, com o botão que abre o texto inteiro.
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -69,7 +70,17 @@ const CATEGORIAS = [
 ]
 
 const onMovida = vi.fn()
-const props = { indice: 0, regra: "55%", potes: POTES, categorias: CATEGORIAS, mes: NOVEMBRO, editavel: true, onPlano: vi.fn(), onMovida }
+const props = {
+  indice: 0,
+  regra: "55%",
+  codigoDoModelo: "seis_potes",
+  potes: POTES,
+  categorias: CATEGORIAS,
+  mes: NOVEMBRO,
+  editavel: true,
+  onPlano: vi.fn(),
+  onMovida,
+}
 
 const regiao = (nome: string) => screen.getByRole("region", { name: nome })
 const resumo = (nome: string) => within(regiao(nome)).getByRole("button", { name: new RegExp(`^${nome}:`) })
@@ -141,40 +152,59 @@ describe("Pote do mês", () => {
     expect(within(lista).getByRole("button", { name: "Mudar de pote" })).toBeInTheDocument()
 
     await userEvent.click(resumo("Necessidades"))
-    expect(within(regiao("Necessidades")).queryByRole("list", { name: "Categorias de Necessidades" })).not.toBeInTheDocument()
+    // Fecha com a transição de opacidade e transformação
+    await vi.waitFor(() =>
+      expect(within(regiao("Necessidades")).queryByRole("list", { name: "Categorias de Necessidades" })).not.toBeInTheDocument(),
+    )
   })
 
-  it("sem gasto no mês, não mostra realizado nem barra", () => {
+  it("mostra a linha curta da explicação do pote, e o botão de informação abre o texto inteiro", async () => {
+    render(<PoteDoMes parte={pote()} {...props} />)
+
+    expect(regiao("Necessidades")).toHaveTextContent("Saídas do dia a dia: moradia, alimentação, contas e transporte.")
+    await userEvent.click(within(regiao("Necessidades")).getByRole("button", { name: "O que é Necessidades" }))
+    const sobre = await screen.findByRole("dialog", { name: "Sobre Necessidades" })
+    expect(sobre).toHaveTextContent("Pote do modelo Seis potes, com 55% do salário.")
+  })
+
+  it("sem gasto no mês, não mostra o que já saiu nem a barra", () => {
     render(<PoteDoMes parte={pote({ spent: "0.00" })} {...props} />)
 
-    expect(regiao("Necessidades")).not.toHaveTextContent("Realizado")
+    expect(regiao("Necessidades")).not.toHaveTextContent("Já saiu")
     expect(within(regiao("Necessidades")).queryByRole("img")).not.toBeInTheDocument()
   })
 
-  it("com gasto no mês, mostra o realizado e a barra de previsto × realizado", () => {
+  it('com gasto no mês, mostra "Já saiu R$ X" e a barra de previsto × já saiu', () => {
     render(<PoteDoMes parte={pote({ forecast_total: "400.00", spent: "460.00", deviation: 15 })} {...props} />)
 
+    expect(resumo("Necessidades")).toHaveTextContent("Já saiu R$ 460,00")
     expect(nomeAcessivel(within(regiao("Necessidades")).getByRole("img"))).toBe(
-      "Realizado: R$ 460,00 de R$ 400,00, 15% acima do limite",
+      "Já saiu do previsto: R$ 460,00 de R$ 400,00, 15% acima do limite",
     )
     expect(regiao("Necessidades")).toHaveTextContent("R$ 460,00 / R$ 400,00")
   })
 
-  it("com previsto zero, mostra o realizado sem percentual de desvio", () => {
+  it("com previsto zero, mostra o que já saiu sem percentual de desvio", () => {
     render(<PoteDoMes parte={pote({ forecast_total: "0.00", free: "2000.00", spent: "35.00", categories: [] })} {...props} />)
 
-    expect(regiao("Necessidades")).toHaveTextContent("RealizadoR$ 35,00")
+    expect(regiao("Necessidades")).toHaveTextContent("Já saiu R$ 35,00")
     expect(regiao("Necessidades")).not.toHaveTextContent("Desvio")
     expect(within(regiao("Necessidades")).queryByRole("img")).not.toBeInTheDocument()
   })
 
-  it('pote vazio mostra "Nenhuma categoria neste pote." e "Adicionar categorias" move a escolhida', async () => {
+  it('pote vazio é uma linha compacta, "Sem categorias · Adicionar", e "Adicionar" move a escolhida', async () => {
     put.mockImplementation((() => resposta({ category: "cat-lanche", part: "p-div" })) as typeof api.put)
     render(<PoteDoMes parte={pote({ id: "p-div", name: "Diversão", forecast_total: "0.00", categories: [] })} {...props} />)
 
-    await userEvent.click(resumo("Diversão"))
-    expect(regiao("Diversão")).toHaveTextContent("Nenhuma categoria neste pote.")
-    await userEvent.click(within(regiao("Diversão")).getByRole("button", { name: "Adicionar categorias" }))
+    const linha = regiao("Diversão")
+    expect(linha).toHaveAttribute("data-pote-vazio")
+    expect(linha).toHaveTextContent("Sem categorias· Adicionar")
+    expect(linha).toHaveTextContent("R$ 2.000,00")
+    // Sem linha-resumo que abre, sem o nível do pote e sem "0 categorias"
+    expect(within(linha).queryByRole("button", { name: /^Diversão:/ })).not.toBeInTheDocument()
+    expect(linha.querySelector("[data-nivel]")).not.toBeInTheDocument()
+    expect(linha).not.toHaveTextContent("0 categorias")
+    await userEvent.click(within(linha).getByRole("button", { name: "Adicionar categorias a Diversão" }))
 
     // As que não estão no pote, de qualquer lugar
     const lista = await screen.findByRole("list", { name: "Adicionar a Diversão" })
