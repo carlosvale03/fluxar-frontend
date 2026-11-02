@@ -44,7 +44,7 @@ export interface PlanoDoSalario {
   salary_categories: string[]
 }
 
-// Corpo do PUT /salary/plan/ e das partes da simulação
+// Corpo do PUT /salary/plan/
 export interface ParteEnviada {
   // AD-059: o id da parte que veio do plano salvo; parte nova vai sem id
   id?: string
@@ -78,13 +78,6 @@ export interface ItemDaDivisaoCalculada {
   spent?: string
   transfer?: string
   exceeded?: string
-}
-
-export interface Simulacao {
-  amount: string
-  items: ItemDaDivisaoCalculada[]
-  total: string
-  free: string
 }
 
 // SALARIO-24: um salário efetivado ainda não dividido
@@ -348,6 +341,10 @@ export interface EntradaDoMes {
   category_name: string | null
   amount: string
   status: string
+  // Fluxo da Partilha, etapa 4 (AD-064): a divisão ativa da entrada e se ela
+  // pode ser dividida agora. Na janela de escolha, os dois podem faltar
+  division?: { id: string; date: string } | null
+  can_divide?: boolean
 }
 
 // PMES-01, PMES-04 a PMES-06: uma receita da janela do mês, na lista
@@ -373,7 +370,8 @@ export interface PlanoDoMes {
   has_plan: boolean
   applied: boolean
   applied_at: string | null
-  // PMES-40: abre o assistente da primeira vez
+  // PMES-40: o assistente da primeira vez saiu da página (AD-064); a API
+  // ainda manda o campo
   first_time: boolean
   total?: string | null
   total_origin?: OrigemDoTotal | null
