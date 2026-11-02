@@ -6,7 +6,13 @@ import { toast } from "sonner"
 import { ComprometidoDoMes } from "@/components/salario/ComprometidoDoMes"
 import { PoteDoMes } from "@/components/salario/PoteDoMes"
 import { api } from "@/services/apiClient"
-import type { ComprometidoDoMes as Comprometido, ItemDoComprometido, ParteDoPlanoDoMes } from "@/types/salario"
+import type {
+  ComprometidoDoMes as Comprometido,
+  ContaNoComprometido,
+  DinheiroEmConta,
+  ItemDoComprometido,
+  ParteDoPlanoDoMes,
+} from "@/types/salario"
 
 import { categoriaDoMes, planoDoMes, resposta } from "./dados"
 
@@ -209,5 +215,93 @@ describe("Comprometido no pote", () => {
 
     expect(regiao.querySelector("[data-barra-do-comprometido]")).toBeNull()
     expect(regiao.textContent).not.toContain("Comprometido")
+  })
+})
+
+function conta(nome: string, saldo: string, trocas: Partial<ContaNoComprometido> = {}): ContaNoComprometido {
+  return { id: `c-${nome}`, name: nome, institution: null, color: null, balance: saldo, salary: "0.00", included: true, ...trocas }
+}
+
+function emConta(trocas: Partial<DinheiroEmConta> = {}): DinheiroEmConta {
+  return {
+    show: false,
+    balance: "6879.02",
+    salary: "4437.00",
+    balance_without_salary: "2442.02",
+    free: "4663.10",
+    included_count: 2,
+    items: [conta("Banco do Brasil", "4032.65", { salary: "4000.00" }), conta("Reserva", "915.45"), conta("Carteira", "140.00", { included: false })],
+    ...trocas,
+  }
+}
+
+describe("Dinheiro em conta", () => {
+  const put = vi.mocked(api.put)
+
+  it("desligado, o resumo fica só no salário e o interruptor liga a soma", async () => {
+    put.mockImplementation((() => resposta(planoDoMes())) as typeof api.put)
+    const regiao = mostrar(comprometido({ accounts: emConta() }))
+
+    expect(within(regiao).getAllByRole("definition")).toHaveLength(3)
+    await userEvent.click(within(regiao).getByRole("switch", { name: "Somar o dinheiro em conta" }))
+
+    expect(put).toHaveBeenCalledWith("/salary/month-plan/accounts/", { ...NOVEMBRO, show: true, accounts: undefined })
+  })
+
+  it("ligado, mostra o dinheiro em conta fora o salário e o não comprometido com ele", () => {
+    const regiao = mostrar(comprometido({ accounts: emConta({ show: true }) }))
+
+    const valores = within(regiao).getAllByRole("definition").map((d) => semNbsp(d.textContent))
+    expect(valores).toEqual([
+      "R$ 4.703,00",
+      "R$ 539,94",
+      "R$ 2.442,02",
+      " 2 de 3 contas",
+      "R$ 4.663,10",
+      "Salário + em conta − o que ainda vai sair",
+    ])
+    expect(within(regiao).getByRole("switch", { name: "Somar o dinheiro em conta" })).toBeChecked()
+  })
+
+  it("a janela das contas busca, marca e desmarca as da busca, soma ao vivo e salva as marcadas", async () => {
+    put.mockImplementation((() => resposta(planoDoMes())) as typeof api.put)
+    const muitas = [
+      conta("Banco do Brasil", "4032.65", { salary: "4000.00" }),
+      ...["XC - Saúde", "XC - Fatura", "XC - Transporte"].map((n) => conta(n, "100.00")),
+      ...["Nubank", "Reserva", "Carteira"].map((n) => conta(n, "10.00", { included: false })),
+    ]
+    const regiao = mostrar(comprometido({ accounts: emConta({ show: true, items: muitas, included_count: 4 }) }))
+
+    await userEvent.click(within(regiao).getByRole("button", { name: "4 de 7 contas" }))
+    const janela = await screen.findByRole("dialog", { name: "Contas na soma" })
+    // Banco do Brasil 32,65 fora o salário + 3 × 100,00
+    expect(semNbsp(janela.textContent)).toContain("Soma, fora o salário: R$ 332,65")
+
+    await userEvent.type(within(janela).getByRole("searchbox", { name: "Buscar conta" }), "xc")
+    expect(within(within(janela).getByRole("list", { name: "Contas" })).getAllByRole("listitem")).toHaveLength(3)
+    await userEvent.click(within(janela).getByRole("button", { name: "Desmarcar estas" }))
+    expect(semNbsp(janela.textContent)).toContain("Soma, fora o salário: R$ 32,65")
+    await userEvent.clear(within(janela).getByRole("searchbox", { name: "Buscar conta" }))
+    await userEvent.click(within(janela).getByRole("checkbox", { name: /Nubank/ }))
+
+    await userEvent.click(within(janela).getByRole("button", { name: "Salvar contas" }))
+
+    expect(put).toHaveBeenCalledWith("/salary/month-plan/accounts/", {
+      ...NOVEMBRO,
+      show: true,
+      accounts: ["c-Banco do Brasil", "c-Nubank"],
+    })
+  })
+
+  it("com poucas contas, a janela não tem busca", async () => {
+    const regiao = mostrar(comprometido({ accounts: emConta({ show: true }) }))
+
+    await userEvent.click(within(regiao).getByRole("button", { name: "2 de 3 contas" }))
+
+    const janela = await screen.findByRole("dialog", { name: "Contas na soma" })
+    expect(within(janela).queryByRole("searchbox")).not.toBeInTheDocument()
+    expect(semNbsp(within(janela).getByRole("checkbox", { name: /Banco do Brasil/ }).closest("label")?.textContent ?? "")).toContain(
+      "R$ 4.000,00 do salário, fora da soma",
+    )
   })
 })

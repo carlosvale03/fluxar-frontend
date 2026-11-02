@@ -197,6 +197,13 @@ export const salarioService = {
     return response.data
   },
 
+  // AD-070: liga ou desliga o dinheiro em conta e, com `accounts`, grava as
+  // contas que entram na soma
+  escolherContas: async (mes: MesDoPlano, escolha: { show: boolean; accounts?: string[] }) => {
+    const response = await api.put<PlanoDoMes>("/salary/month-plan/accounts/", { ...mes, ...escolha })
+    return response.data
+  },
+
   // AD-069: "Não repete mais" (repeats falso) ou desfazer (verdadeiro)
   marcarRepeticao: async (mes: MesDoPlano, repeticao: { key: string; category: string; repeats: boolean }) => {
     const response = await api.post<PlanoDoMes>("/salary/month-plan/repeats/", { ...mes, ...repeticao })

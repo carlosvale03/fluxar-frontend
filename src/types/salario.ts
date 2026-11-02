@@ -351,6 +351,32 @@ export interface ComprometidoDoMes {
   // Nulo quando o mês não tem total
   free: string | null
   items: ItemDoComprometido[]
+  // AD-070: o dinheiro em conta, somado quando `show`
+  accounts?: DinheiroEmConta
+}
+
+// AD-070: uma conta ativa no dinheiro em conta
+export interface ContaNoComprometido {
+  id: string
+  name: string
+  institution: string | null
+  color: string | null
+  balance: string
+  // O salário do mês que caiu nela, que não conta de novo
+  salary: string
+  included: boolean
+}
+
+// AD-070: o dinheiro das contas marcadas, sem o salário do mês que caiu
+// nelas, e o não comprometido com ele
+export interface DinheiroEmConta {
+  show: boolean
+  balance: string
+  salary: string
+  balance_without_salary: string
+  free: string
+  included_count: number
+  items: ContaNoComprometido[]
 }
 
 // PLANO-35: um gasto planejado só para o mês
