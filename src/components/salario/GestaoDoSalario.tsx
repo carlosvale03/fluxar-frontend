@@ -82,10 +82,14 @@ export function GestaoDoSalario() {
   const painelDeReceitas = useRef<PainelDeReceitas>(null)
   const secaoDoPlano = useRef<HTMLElement>(null)
 
-  const valorRecebido = pendentes?.reduce<RecebimentoDoSalario | null>(
-    (maisRecente, r) => (!maisRecente || r.date > maisRecente.date ? r : maisRecente),
-    null,
-  )?.amount
+  // PMES-50 e PMES-51: com as entradas do mês atual confirmadas, o total do
+  // mês é a base das prévias; sem elas, o salário recebido mais recente
+  const valorRecebido =
+    referencias?.month_salary?.amount ??
+    pendentes?.reduce<RecebimentoDoSalario | null>(
+      (maisRecente, r) => (!maisRecente || r.date > maisRecente.date ? r : maisRecente),
+      null,
+    )?.amount
   // O salário recebido pode chegar depois do plano, e a lista é relida a cada
   // divisão: o campo acompanha o mais recente só enquanto o usuário não mexeu
   // nele, para não voltar a se preencher depois de limpo

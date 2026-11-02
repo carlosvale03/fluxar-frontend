@@ -243,11 +243,17 @@ export function baseDaPrevia(
 }
 
 // O texto da base das prévias, que diz de onde ela vem: "Simulando com R$
-// 4.200,00", "Com o salário recebido (R$ 3.000,00)" ou "Com a média do seu
-// salário (R$ 3.000,00)"
-export function textoDaBase(base: { centavos: number; origem: OrigemDaBase }): string {
+// 4.200,00", "Com o salário de novembro (R$ 4.437,00)" (PMES-50), "Com o
+// salário recebido (R$ 3.000,00)" ou "Com a média do seu salário (R$ 3.000,00)"
+export function textoDaBase(
+  base: { centavos: number; origem: OrigemDaBase },
+  salarioDoMes?: { month: number; amount: string } | null,
+): string {
   const valor = formatarMoeda(deCentavos(base.centavos))
   if (base.origem === "simulado") return `Simulando com ${valor}`
+  if (base.origem === "recebido" && salarioDoMes && paraCentavos(salarioDoMes.amount) === base.centavos) {
+    return `Com o salário de ${nomeDoMes(salarioDoMes.month)} (${valor})`
+  }
   if (base.origem === "recebido") return `Com o salário recebido (${valor})`
   return `Com a média do seu salário (${valor})`
 }

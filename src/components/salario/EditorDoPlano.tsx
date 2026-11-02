@@ -502,7 +502,7 @@ export function EditorDoPlano({
         <BarraDaDivisao barra={barra} />
         {baseDaBarra ? (
           <p className="text-xs text-muted-foreground tabular-nums">
-            {textoDaBase(baseDaBarra)}
+            {textoDaBase(baseDaBarra, referencias?.month_salary)}
             {temFixas && ". Os percentuais valem sobre o que sobra depois das partes em R$."}
           </p>
         ) : barra.fixasForaDaBarra > 0 ? (

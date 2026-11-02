@@ -127,7 +127,7 @@ export function ResumoDoPlano({
         <BarraDaDivisao barra={barra} />
         {base ? (
           <p className="text-xs text-muted-foreground tabular-nums">
-            {textoDaBase(base)}
+            {textoDaBase(base, referencias?.month_salary)}
             {temFixas && ". Os percentuais valem sobre o que sobra depois das partes em R$."}
           </p>
         ) : barra.fixasForaDaBarra > 0 ? (
