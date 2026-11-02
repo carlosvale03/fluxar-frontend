@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { AplicarNasRotas } from "@/components/salario/AplicacaoDoMes"
-import type { ProximaAcao } from "@/components/salario/IndicadorDeEtapas"
+import { ID_DE_A_DISTRIBUIR, irParaEtapa, textoDeDistribuir, type ProximaAcao } from "@/components/salario/IndicadorDeEtapas"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
 import type { MesDoPlano, PlanoDoMes } from "@/types/salario"
@@ -12,22 +12,34 @@ import type { MesDoPlano, PlanoDoMes } from "@/types/salario"
 interface BarraDeAcaoDoMesProps {
   plano: PlanoDoMes
   mes: MesDoPlano
-  // A próxima ação pendente da etapa 4; null quando nada falta
+  // A próxima ação pendente do mês, na ordem das etapas; null quando nada falta
   proxima: ProximaAcao | null
   // Enquanto o plano de divisão está em edição, a próxima ação é salvá-lo
   editandoPlano?: boolean
   onPlano: (plano: PlanoDoMes) => void
   onAplicado: () => void
   onDividir: (entradaId: string) => void
+  // Abre a escolha das entradas do mês
+  onConfirmarEntradas: () => void
 }
 
 const potesQuePassam = (n: number) => (n === 1 ? "1 pote passa do valor" : `${n} potes passam do valor`)
 
 // PMES-61 e o fluxo da Partilha (a "Barra de ação fixa" do DESIGN.md): fixa
 // no rodapé da página, com o previsto, o livre, os potes que passam do valor
-// e a próxima ação pendente da etapa 4 como o único botão dourado da página:
-// "Aplicar nas Rotas" e, depois, "Dividir <entrada>"
-export function BarraDeAcaoDoMes({ plano, mes, proxima, editandoPlano = false, onPlano, onAplicado, onDividir }: BarraDeAcaoDoMesProps) {
+// e a próxima ação do mês como o único botão dourado da página, na ordem das
+// etapas: "Confirmar entradas", "Distribuir N categorias", "Aplicar nas
+// Rotas" e "Dividir <entrada>"; com tudo feito, o selo "Mês aplicado"
+export function BarraDeAcaoDoMes({
+  plano,
+  mes,
+  proxima,
+  editandoPlano = false,
+  onPlano,
+  onAplicado,
+  onDividir,
+  onConfirmarEntradas,
+}: BarraDeAcaoDoMesProps) {
   const partes = plano.parts ?? []
   const previsto = partes.reduce((soma, p) => soma + paraCentavos(p.forecast_total), 0)
   const total = plano.total ? paraCentavos(plano.total) : null
@@ -36,6 +48,14 @@ export function BarraDeAcaoDoMes({ plano, mes, proxima, editandoPlano = false, o
 
   const acao = editandoPlano ? (
     <p className="text-[14px] text-fg-secondary">Salve o plano para seguir</p>
+  ) : proxima?.tipo === "confirmar" ? (
+    <Button className="h-10 px-5" onClick={onConfirmarEntradas}>
+      Confirmar entradas
+    </Button>
+  ) : proxima?.tipo === "distribuir" ? (
+    <Button className="h-10 px-5" onClick={() => irParaEtapa(ID_DE_A_DISTRIBUIR)}>
+      {textoDeDistribuir(proxima.quantas)}
+    </Button>
   ) : proxima?.tipo === "aplicar" ? (
     <AplicarNasRotas plano={plano} mes={mes} onPlano={onPlano} onAplicado={onAplicado} destaque />
   ) : proxima?.tipo === "dividir" ? (

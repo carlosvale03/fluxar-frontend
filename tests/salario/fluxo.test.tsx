@@ -189,11 +189,13 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
 
     const potes = await within(etapa("Potes")).findByRole("group", { name: "Potes do mês" })
     expect(within(potes).getByRole("region", { name: "Guardar" })).toHaveAttribute("data-pote-vazio")
-    expect(within(potes).getByRole("region", { name: "Guardar" })).toHaveTextContent("Sem categorias")
+    // AD-066: o pote de guardar diz onde o dinheiro fica, sem tratar a falta de categorias como pendência
+    expect(within(potes).getByRole("region", { name: "Guardar" })).toHaveTextContent("Guardado na meta Viagem")
+    expect(within(potes).getByRole("region", { name: "Guardar" })).not.toHaveTextContent("Sem categorias")
     expect(within(potes).getByRole("button", { name: /^Essenciais:/ })).toHaveTextContent("Já saiu R$ 120,00")
   })
 
-  it('"Padrões de gasto" e "Novo gasto planejado" ficam no cabeçalho da etapa 3; o gasto oferece todas as categorias do mês', async () => {
+  it('"Médias de gasto" e "Novo gasto planejado" ficam no cabeçalho da etapa 3; o gasto oferece todas as categorias do mês', async () => {
     const pet = categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, average: "150.00", forecast: "150.00" })
     const presentes = categoriaDoMes({
       category: "cat-presentes",
@@ -212,7 +214,7 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
 
     await within(etapa("Potes")).findByRole("group", { name: "Potes do mês" })
     const cabecalho = etapa("Potes").querySelector("header")!
-    expect(within(cabecalho).getByRole("button", { name: "Padrões de gasto" })).toBeInTheDocument()
+    expect(within(cabecalho).getByRole("button", { name: "Médias de gasto" })).toBeInTheDocument()
     await userEvent.click(within(cabecalho).getByRole("button", { name: "Novo gasto planejado" }))
     const dialogo = await screen.findByRole("dialog")
     await userEvent.click(within(dialogo).getByLabelText("Categoria"))

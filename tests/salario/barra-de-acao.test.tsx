@@ -4,16 +4,17 @@ import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { BarraDeAcaoDoMes } from "@/components/salario/BarraDeAcaoDoMes"
-import { proximaAcao } from "@/components/salario/IndicadorDeEtapas"
+import { etapasDoFluxo, proximaAcao } from "@/components/salario/IndicadorDeEtapas"
 import { api } from "@/services/apiClient"
 import type { ParteDoPlanoDoMes, PlanoDoMes } from "@/types/salario"
 
-import { entradaDoMes, resposta } from "./dados"
+import { categoriaDoMes, entradaDoMes, resposta } from "./dados"
 
 // PMES-61 e o fluxo da Partilha: a barra fixa com o previsto, o livre, os
-// potes que passam e a PRÓXIMA ação pendente da etapa 4 como o único botão
-// dourado: "Aplicar nas Rotas" (com a prévia, PMES-48) e, depois, "Dividir
-// <entrada>"; sem nada pendente, "Mês aplicado".
+// potes que passam e a PRÓXIMA ação do mês como o único botão dourado, na
+// ordem das etapas: "Confirmar entradas", "Distribuir N categorias",
+// "Aplicar nas Rotas" (com a prévia, PMES-48) e "Dividir <entrada>"; sem
+// nada pendente, "Mês aplicado".
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -70,6 +71,11 @@ function plano(trocas: Partial<PlanoDoMes> = {}): PlanoDoMes {
 const onPlano = vi.fn()
 const onAplicado = vi.fn()
 const onDividir = vi.fn()
+const onConfirmarEntradas = vi.fn()
+const A_DISTRIBUIR = [
+  { ...categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null }), suggested_part: null, is_new: false },
+  { ...categoriaDoMes({ category: "cat-lazer", category_name: "Lazer", part: null }), suggested_part: null, is_new: false },
+]
 const barra = () => screen.getByRole("region", { name: "Resumo do mês" })
 const semNbsp = (texto: string | null) => (texto ?? "").replace(/ /g, " ")
 const dourados = (container: HTMLElement) =>
@@ -84,6 +90,7 @@ function mostrar(p: PlanoDoMes, extra: { editandoPlano?: boolean } = {}) {
       onPlano={onPlano}
       onAplicado={onAplicado}
       onDividir={onDividir}
+      onConfirmarEntradas={onConfirmarEntradas}
       {...extra}
     />,
   )
@@ -91,7 +98,39 @@ function mostrar(p: PlanoDoMes, extra: { editandoPlano?: boolean } = {}) {
 
 beforeEach(() => vi.clearAllMocks())
 
-describe("Próxima ação da etapa 4", () => {
+describe("Próxima ação do mês", () => {
+  it("segue a ordem das etapas: confirmar, distribuir, aplicar, dividir e nada", () => {
+    const sugerido = { total_origin: "sugestao" as const, incomes_confirmed: false }
+    expect(proximaAcao(plano({ ...sugerido, to_distribute: A_DISTRIBUIR }))).toEqual({ tipo: "confirmar" })
+    expect(proximaAcao(plano({ to_distribute: A_DISTRIBUIR }))).toEqual({ tipo: "distribuir", quantas: 2 })
+    expect(proximaAcao(plano())).toEqual({ tipo: "aplicar" })
+    expect(proximaAcao(plano({ applied: true }))).toEqual({ tipo: "dividir", entrada: BOLSA })
+    const divididas = [BOLSA, VALE].map((e) => ({ ...e, division: { id: `d-${e.id}`, date: "2026-11-01" } }))
+    expect(proximaAcao(plano({ applied: true, incomes: divididas }))).toBeNull()
+  })
+
+  it("o indicador de etapas segue a mesma ordem: a etapa da vez é a da próxima ação", () => {
+    const daVez = (p: PlanoDoMes) => {
+      const etapas = etapasDoFluxo(true, p)
+      const i = etapas.findIndex((e) => e.estado === "da-vez")
+      return i === -1 ? null : `${i + 1}: ${etapas[i].texto}`
+    }
+    expect(daVez(plano({ total_origin: "sugestao", incomes_confirmed: false, to_distribute: A_DISTRIBUIR }))).toBe(
+      "2: Confirme as entradas",
+    )
+    expect(daVez(plano({ to_distribute: A_DISTRIBUIR }))).toBe("3: 2 categorias a distribuir")
+    expect(daVez(plano())).toBe("4: Falta aplicar nas Rotas")
+    expect(daVez(plano({ applied: true }))).toBe("4: 2 entradas a dividir")
+    const divididas = [BOLSA, VALE].map((e) => ({ ...e, division: { id: `d-${e.id}`, date: "2026-11-01" } }))
+    expect(daVez(plano({ applied: true, incomes: divididas }))).toBeNull()
+  })
+
+  it('a entrada que "Já está em" um pote não é dividida', () => {
+    const vale = { ...VALE, state: "ja_no_pote" as const, destination: { id: "p-nec", name: "Necessidades" } }
+    expect(proximaAcao(plano({ applied: true, incomes: [vale, BOLSA] }))).toEqual({ tipo: "dividir", entrada: BOLSA })
+    expect(proximaAcao(plano({ applied: true, incomes: [vale] }))).toBeNull()
+  })
+
   it("primeiro os limites nas Rotas, depois a primeira entrada a dividir, e nada quando tudo foi feito", () => {
     expect(proximaAcao(plano())).toEqual({ tipo: "aplicar" })
     expect(proximaAcao(plano({ applied: true }))).toEqual({ tipo: "dividir", entrada: BOLSA })
@@ -106,6 +145,32 @@ describe("Próxima ação da etapa 4", () => {
 })
 
 describe("Barra de ação do mês", () => {
+  it('sem entradas confirmadas, o único botão dourado é "Confirmar entradas", que abre a escolha', async () => {
+    const { container } = mostrar(plano({ total_origin: "sugestao", incomes_confirmed: false }))
+
+    expect(dourados(container).map((b) => b.textContent)).toEqual(["Confirmar entradas"])
+    await userEvent.click(within(barra()).getByRole("button", { name: "Confirmar entradas" }))
+    expect(onConfirmarEntradas).toHaveBeenCalledTimes(1)
+  })
+
+  it('com categorias a distribuir, o botão é "Distribuir 2 categorias", que leva à faixa e põe o foco nela', async () => {
+    render(<div id="potes-a-distribuir" tabIndex={-1} data-testid="faixa" />)
+    const faixa = screen.getByTestId("faixa")
+    faixa.scrollIntoView = vi.fn()
+    mostrar(plano({ to_distribute: A_DISTRIBUIR }))
+
+    expect(dourados(document.body).map((b) => b.textContent)).toEqual(["Distribuir 2 categorias"])
+    expect(within(barra()).queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
+    await userEvent.click(within(barra()).getByRole("button", { name: "Distribuir 2 categorias" }))
+    expect(faixa.scrollIntoView).toHaveBeenCalled()
+    expect(faixa).toHaveFocus()
+  })
+
+  it('"Distribuir 1 categoria" no singular', () => {
+    mostrar(plano({ to_distribute: A_DISTRIBUIR.slice(0, 1) }))
+    expect(within(barra()).getByRole("button", { name: "Distribuir 1 categoria" })).toBeInTheDocument()
+  })
+
   it('mostra o previsto, o livre e "1 pote passa do valor"', () => {
     mostrar(plano({ parts: [pote(), DIVERSAO] }))
 

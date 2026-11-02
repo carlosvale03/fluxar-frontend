@@ -23,21 +23,39 @@ export interface SituacaoDaEtapa {
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
-// Entrada que ainda não foi dividida entre as contas dos potes
-export const aDividir = (entrada: EntradaDoMes) => entrada.can_divide === true && !entrada.division
+// Entrada que ainda não foi dividida entre as contas dos potes; a que já
+// está numa conta do pote dela não tem nada a dividir (AD-066)
+export const aDividir = (entrada: EntradaDoMes) =>
+  entrada.can_divide === true && !entrada.division && entrada.state !== "ja_no_pote"
 
-// A próxima ação pendente da etapa 4, na ordem: limites nas Rotas e depois o
-// dinheiro de cada entrada nos potes
-export type ProximaAcao = { tipo: "aplicar" } | { tipo: "dividir"; entrada: EntradaDoMes }
+// As entradas do mês foram confirmadas (na API antiga, pela origem do total)
+export const entradasConfirmadas = (plano: PlanoDoMes) => plano.incomes_confirmed ?? plano.total_origin === "entradas"
+
+// A próxima ação do mês, na ordem das etapas (fluxo.md): confirmar as
+// entradas, distribuir as categorias, aplicar nas Rotas e dividir cada
+// entrada. null é o mês feito. O mês passado só divide
+export type ProximaAcao =
+  | { tipo: "confirmar" }
+  | { tipo: "distribuir"; quantas: number }
+  | { tipo: "aplicar" }
+  | { tipo: "dividir"; entrada: EntradaDoMes }
 
 export function proximaAcao(plano: PlanoDoMes | null): ProximaAcao | null {
   if (!plano?.has_plan) return null
-  if (!plano.applied && plano.editable) return { tipo: "aplicar" }
+  if (plano.editable) {
+    if (!entradasConfirmadas(plano)) return { tipo: "confirmar" }
+    const quantas = plano.to_distribute?.length ?? 0
+    if (quantas) return { tipo: "distribuir", quantas }
+    if (!plano.applied) return { tipo: "aplicar" }
+  }
   const entrada = (plano.incomes ?? []).find(aDividir)
   return entrada ? { tipo: "dividir", entrada } : null
 }
 
-// O que falta em cada etapa; a primeira que não está concluída é a da vez
+export const textoDeDistribuir = (n: number) => `Distribuir ${n} ${n === 1 ? "categoria" : "categorias"}`
+
+// O que falta em cada etapa, pela mesma ordem da próxima ação; a primeira que
+// não está concluída é a da vez
 export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null): SituacaoDaEtapa[] {
   const comMes = temPlano === true && plano?.has_plan === true ? plano : null
   const faltas: (string | null)[] = []
@@ -47,23 +65,22 @@ export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null
   if (!comMes) {
     faltas.push(temPlano === true ? "Pendente" : "Depois do plano", "Pendente", "Pendente")
   } else {
-    const aplicado = comMes.applied
-    const origem = comMes.total_origin ?? null
+    const editavel = comMes.editable
     faltas.push(
-      aplicado || origem === "entradas" || origem === "informado"
+      !editavel || entradasConfirmadas(comMes)
         ? null
-        : origem === "sugestao"
+        : comMes.total_origin === "sugestao"
           ? "Confirme as entradas"
           : "Escolha as entradas",
     )
 
-    const semPote = comMes.to_distribute?.length ?? 0
+    const semPote = editavel ? (comMes.to_distribute?.length ?? 0) : 0
     const passam = (comMes.parts ?? []).filter((p) => p.excess !== null && paraCentavos(p.excess) > 0)
     faltas.push(
-      aplicado
-        ? null
-        : semPote
-          ? plural(semPote, "categoria a distribuir", "categorias a distribuir")
+      semPote
+        ? plural(semPote, "categoria a distribuir", "categorias a distribuir")
+        : comMes.applied
+          ? null
           : passam.length === 1
             ? `${passam[0].name} passa ${formatarMoeda(passam[0].excess)}`
             : passam.length
@@ -73,7 +90,7 @@ export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null
 
     const dividir = (comMes.incomes ?? []).filter(aDividir).length
     faltas.push(
-      !aplicado && comMes.editable
+      !comMes.applied && editavel
         ? "Falta aplicar nas Rotas"
         : dividir
           ? plural(dividir, "entrada a dividir", "entradas a dividir")
@@ -88,8 +105,8 @@ export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null
   })
 }
 
-// Leva a seção da etapa à vista e põe o foco nela, sem animar com movimento
-// reduzido
+// Leva a seção da etapa (ou outro alvo da página, como a faixa "A
+// distribuir") à vista e põe o foco nela, sem animar com movimento reduzido
 export function irParaEtapa(id: string) {
   const secao = typeof document !== "undefined" ? document.getElementById(id) : null
   if (!secao) return
@@ -97,6 +114,9 @@ export function irParaEtapa(id: string) {
   secao.scrollIntoView?.({ behavior: reduzido ? "auto" : "smooth", block: "start" })
   secao.focus({ preventScroll: true })
 }
+
+// O id da faixa "A distribuir" da etapa 3, alvo de "Distribuir N categorias"
+export const ID_DE_A_DISTRIBUIR = "potes-a-distribuir"
 
 // O indicador das 4 etapas no topo: "Passo N de 4" e cada etapa como âncora
 // para a seção dela, com o estado em ícone e texto (aria-current="step" na

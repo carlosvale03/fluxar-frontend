@@ -4,6 +4,7 @@ import { LayoutGroup } from "framer-motion"
 
 import { ADistribuir } from "@/components/salario/ADistribuir"
 import { ForaDosPotes } from "@/components/salario/ForaDosPotes"
+import { ID_DE_A_DISTRIBUIR } from "@/components/salario/IndicadorDeEtapas"
 import { PoteDoMes, type CategoriaParaOPote } from "@/components/salario/PoteDoMes"
 import { regraDaParte } from "@/components/salario/ResumoDoPlano"
 import { useTelaEstreita } from "@/hooks/use-midia"
@@ -47,12 +48,14 @@ export function PotesDoMes({ plano, mes, partesDoPlano, codigoDoModelo, onPlano,
   const categorias = categoriasDoMes(plano)
   const aDistribuir = plano.to_distribute ?? []
   const fora = plano.unassigned
+  const comDivisao = (plano.incomes ?? []).some((e) => e.division)
 
   return (
     <LayoutGroup>
       <div className="space-y-6">
         {aDistribuir.length > 0 && (
-          <div id="potes-a-distribuir" className="scroll-mt-24">
+          // A próxima ação "Distribuir N categorias" rola até aqui e põe o foco na faixa
+          <div id={ID_DE_A_DISTRIBUIR} tabIndex={-1} className="scroll-mt-24 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <ADistribuir categorias={aDistribuir} potes={potes} editavel={editavel} onMudou={onMudou} />
           </div>
         )}
@@ -82,6 +85,8 @@ export function PotesDoMes({ plano, mes, partesDoPlano, codigoDoModelo, onPlano,
                     onMovida={onMudou}
                     onAbrirGasto={onAbrirGasto}
                     abertoDeInicio={!estreita && parte.categories.length > 0}
+                    destino={doPlano}
+                    comDivisao={comDivisao}
                   />
                 </div>
               )

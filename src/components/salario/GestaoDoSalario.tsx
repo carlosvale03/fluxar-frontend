@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { AplicacaoDoMes } from "@/components/salario/AplicacaoDoMes"
 import { BarraDeAcaoDoMes } from "@/components/salario/BarraDeAcaoDoMes"
 import { DesfazerDivisao } from "@/components/salario/DesfazerDivisao"
+import { destinoDe } from "@/components/salario/DestinoDaEntrada"
 import { EditorDoPlano, type ParteInicial } from "@/components/salario/EditorDoPlano"
 import { EntradasDoMes } from "@/components/salario/EntradasDoMes"
 import { EscolhaDoModelo } from "@/components/salario/EscolhaDoModelo"
@@ -341,6 +342,8 @@ export function GestaoDoSalario() {
   const nomeDoMesNaTela = nomeDoMes(mesNaTela.month)
   const salarioDoMes = comMes?.total ? { month: comMes.month, amount: comMes.total } : referencias?.month_salary
   const ordem = (n: number) => (reduzido ? null : n)
+  // AD-066: os potes do plano do mês, para o destino de cada entrada
+  const potesDoMes = (comMes?.parts ?? []).map(({ id, name }) => ({ id, name }))
 
   // O que as etapas 2 a 4 mostram quando ainda não há o que mostrar
   const esperando = (texto: string) => {
@@ -487,11 +490,11 @@ export function GestaoDoSalario() {
         }
       >
         {comMes && mes ? (
-          <TotalDoMes plano={comMes} mes={mes} editavel={comMes.editable} onPlano={setPlanoDoMes}>
+          <TotalDoMes plano={comMes} mes={mes} editavel={comMes.editable} onPlano={setPlanoDoMes} potes={potesDoMes}>
             {comMes.total && (
               <FluxoDoSalario
                 total={comMes.total}
-                entradas={comMes.incomes ?? []}
+                entradas={(comMes.incomes ?? []).map((e) => ({ ...e, destino: destinoDe(e) }))}
                 potes={(comMes.parts ?? []).map((p) => ({ id: p.id, name: p.name, amount: p.amount }))}
               />
             )}
@@ -514,7 +517,7 @@ export function GestaoDoSalario() {
           comMes && (
             <>
               <Button variant="ghost" className="h-10 px-3" onClick={() => setPadroesAbertos(true)}>
-                <SlidersHorizontal aria-hidden /> Padrões de gasto
+                <SlidersHorizontal aria-hidden /> Médias de gasto
               </Button>
               {comMes.editable && (
                 <Button variant="ghost" className="h-10 px-3" onClick={() => abrirGasto(null)}>
@@ -577,6 +580,7 @@ export function GestaoDoSalario() {
           onPlano={setPlanoDoMes}
           onAplicado={() => setAcabouDeAplicar(true)}
           onDividir={dividir}
+          onConfirmarEntradas={() => setEntradasAbertas(true)}
         />
       )}
 
@@ -588,6 +592,7 @@ export function GestaoDoSalario() {
             mes={mes}
             editavel={comMes.editable}
             onPlano={setPlanoDoMes}
+            potes={potesDoMes}
           />
           <PadroesDeGasto aberto={padroesAbertos} onOpenChange={setPadroesAbertos} mes={mes} />
           <GastoPlanejadoForm
