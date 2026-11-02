@@ -30,6 +30,8 @@ const ORIGENS: { origem: OrigemDoCerto; rotulo: string }[] = [
   { origem: "recurring", rotulo: "Recorrente" },
   { origem: "card_or_installment", rotulo: "Cartão ou parcela" },
   { origem: "pending", rotulo: "Pendente" },
+  // AD-069: ainda não lançado; a data é a esperada
+  { origem: "repeat", rotulo: "Repete todo mês" },
 ]
 
 interface CategoriaDoPlanoProps {
@@ -323,10 +325,11 @@ export function CategoriaDoPlano({
                 <p className="text-[13px] font-semibold">{rotulo}</p>
                 <ul aria-label={rotulo} className="divide-y divide-border">
                   {certos.map((certo) => (
-                    <li key={certo.id} className="flex items-baseline justify-between gap-3 py-1.5">
+                    <li key={certo.id ?? certo.key} className="flex items-baseline justify-between gap-3 py-1.5">
                       <span className="min-w-0 truncate">{certo.description}</span>
                       <span className="flex shrink-0 items-baseline gap-3">
                         <span className="font-mono text-[13px] tabular-nums text-fg-muted">
+                          {certo.origin === "repeat" ? "por volta de " : ""}
                           {format(lerData(certo.date), "dd/MM/yyyy")}
                         </span>
                         <span className="value-m">{formatarMoeda(certo.amount)}</span>

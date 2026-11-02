@@ -197,6 +197,12 @@ export const salarioService = {
     return response.data
   },
 
+  // AD-069: "Não repete mais" (repeats falso) ou desfazer (verdadeiro)
+  marcarRepeticao: async (mes: MesDoPlano, repeticao: { key: string; category: string; repeats: boolean }) => {
+    const response = await api.post<PlanoDoMes>("/salary/month-plan/repeats/", { ...mes, ...repeticao })
+    return response.data
+  },
+
   // PLANO-37
   excluirGastoPlanejado: async (id: string) => {
     const response = await api.delete<PlanoDoMes>(`/salary/month-plan/planned/${id}/`)

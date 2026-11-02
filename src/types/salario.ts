@@ -313,15 +313,44 @@ export interface CategoriaNaParte {
   account?: string | null
 }
 
-// PLANO-20 e PLANO-21: de onde vem um certo do mês
-export type OrigemDoCerto = "recurring" | "card_or_installment" | "pending"
+// PLANO-20 e PLANO-21: de onde vem um certo do mês; AD-069: `repeat` é o
+// gasto que se repete todo mês e ainda não foi lançado
+export type OrigemDoCerto = "recurring" | "card_or_installment" | "pending" | "repeat"
 
 export interface CertoDoMes {
-  id: string
+  // Nulo no gasto que se repete, que ainda não é uma transação
+  id: string | null
+  // AD-069: a chave do gasto que se repete, para "Não repete mais"
+  key?: string | null
   description: string
   date: string
   amount: string
   origin: OrigemDoCerto
+}
+
+// AD-069: a situação de um gasto comprometido no mês
+export type SituacaoDoComprometido = "paid" | "pending" | "expected" | "late"
+
+export interface ItemDoComprometido extends CertoDoMes {
+  status: SituacaoDoComprometido
+  // Nulos na despesa pendente sem categoria
+  category: string | null
+  category_name: string | null
+  // Nulo fora dos potes
+  part: { id: string; name: string } | null
+}
+
+// AD-069: o dinheiro comprometido do mês e o que o salário ainda não comprometeu
+export interface ComprometidoDoMes {
+  total: string
+  paid: string
+  to_pay: string
+  repeats: string
+  outside: string
+  late_count: number
+  // Nulo quando o mês não tem total
+  free: string | null
+  items: ItemDoComprometido[]
 }
 
 // PLANO-35: um gasto planejado só para o mês
@@ -382,6 +411,8 @@ export interface ParteDoPlanoDoMes {
   accounts_split?: ContaDoPoteNoMes[]
   transferred?: string
   already_spent?: string
+  // AD-069: os certos das categorias do pote, já dentro do previsto
+  committed?: string
   categories: CategoriaDoPlanoDoMes[]
 }
 
@@ -476,6 +507,7 @@ export interface PlanoDoMes {
   // PMES-48: as Rotas que aplicar vai criar e atualizar; AD-066: só as
   // categorias que estão em potes contam
   apply_preview?: { create: number; update: number }
+  committed?: ComprometidoDoMes
 }
 
 // Mês do plano, como a API recebe

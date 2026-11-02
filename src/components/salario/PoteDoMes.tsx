@@ -342,6 +342,9 @@ function PoteComCategorias({
   const valor = parte.amount !== null ? paraCentavos(parte.amount) : 0
   const previsto = paraCentavos(parte.forecast_total)
   const razao = valor > 0 ? Math.min(previsto / valor, 1) : previsto > 0 ? 1 : 0
+  // AD-069: o comprometido é parte do previsto e vem na frente da barra
+  const comprometido = paraCentavos(parte.committed ?? "0")
+  const razaoComprometida = valor > 0 ? Math.min(comprometido / valor, 1) : comprometido > 0 ? 1 : 0
   const nivel = Math.round(razao * 1000) / 10
   // PMES-30: o que já saiu e a barra só com gasto no mês
   const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
@@ -369,22 +372,41 @@ function PoteComCategorias({
               <span className="text-[16px] font-semibold leading-[22px]">{parte.name}</span>
               {regra && <span className="font-mono text-[14px] text-fg-secondary tabular-nums">{regra}</span>}
             </span>
-            {/* A barra do previsto na cor do pote; muda por transform */}
-            <span className="block h-1.5 overflow-hidden rounded-full bg-elevated">
+            {/* A barra do previsto na cor do pote, com o comprometido na frente,
+                em cor cheia; muda por transform */}
+            <span className="relative block h-1.5 overflow-hidden rounded-full bg-elevated">
               <span
                 data-barra-do-previsto=""
                 className={cn(
-                  "block h-full origin-left rounded-full",
+                  "absolute inset-0 block origin-left rounded-full",
                   passa ? "bg-warn" : corDaParte(indice),
+                  comprometido > 0 && "opacity-45",
                   !reduzido && "transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
                 )}
                 style={{ transform: `scaleX(${razao})` }}
               />
+              {comprometido > 0 && (
+                <span
+                  data-barra-do-comprometido=""
+                  className={cn(
+                    "absolute inset-0 block origin-left rounded-full",
+                    passa ? "bg-warn" : corDaParte(indice),
+                    !reduzido && "transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
+                  )}
+                  style={{ transform: `scaleX(${razaoComprometida})` }}
+                />
+              )}
             </span>
             <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-fg-secondary">
               <span>
                 Previsto <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.forecast_total)}</span>
               </span>
+              {comprometido > 0 && (
+                <span>
+                  Comprometido{" "}
+                  <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.committed)}</span>
+                </span>
+              )}
               {comGasto && (
                 <span>
                   Já saiu <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>

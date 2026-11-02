@@ -26,6 +26,7 @@ import { ReceitasDoSalario } from "@/components/salario/ReceitasDoSalario"
 import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
 import { RevisaoDaDivisao } from "@/components/salario/RevisaoDaDivisao"
 import { TotalDoMes } from "@/components/salario/TotalDoMes"
+import { ComprometidoDoMes } from "@/components/salario/ComprometidoDoMes"
 import { usePlan } from "@/hooks/use-plan"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
 import { nomeDoMes } from "@/lib/datas"
@@ -395,6 +396,16 @@ export function GestaoDoSalario() {
             <Lock aria-hidden className="h-4 w-4" />
             Mês passado: só leitura.
           </p>
+        )}
+        {/* AD-069: o que já tem dono no mês, antes das etapas */}
+        {comMes?.committed && mes && (
+          <ComprometidoDoMes
+            comprometido={comMes.committed}
+            total={comMes.total ?? null}
+            mes={mes}
+            editavel={comMes.editable}
+            onPlano={setPlanoDoMes}
+          />
         )}
       </div>
 
