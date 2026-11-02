@@ -24,6 +24,17 @@ vi.mock("@/services/apiClient", async (importOriginal) => ({
 
 const put = vi.mocked(api.put)
 
+// O jsdom não tem estas APIs, que o Select do Radix usa ao abrir
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.releasePointerCapture ??= () => {}
+Element.prototype.scrollIntoView ??= () => {}
+
+const POTES = [
+  { id: "p-nec", name: "Necessidades" },
+  { id: "p-lib", name: "Liberdade financeira" },
+]
+const NECESSIDADES = { id: "p-nec", name: "Necessidades" }
+
 const NOVEMBRO = { year: 2026, month: 11 }
 
 function entrada(trocas: Partial<EntradaDoMes> = {}): EntradaDoMes {
@@ -68,9 +79,9 @@ function planoDoMes(trocas: Partial<PlanoDoMes> = {}): PlanoDoMes {
 
 const onPlano = vi.fn()
 
-function mostrar(plano: PlanoDoMes, { editavel = true }: { editavel?: boolean } = {}) {
+function mostrar(plano: PlanoDoMes, { editavel = true, potes }: { editavel?: boolean; potes?: { id: string; name: string }[] } = {}) {
   render(
-    <TotalDoMes plano={plano} mes={NOVEMBRO} editavel={editavel} onPlano={onPlano}>
+    <TotalDoMes plano={plano} mes={NOVEMBRO} editavel={editavel} onPlano={onPlano} potes={potes}>
       <p>Fluxo do salário</p>
     </TotalDoMes>,
   )
@@ -184,5 +195,79 @@ describe("Total do mês", () => {
 
     expect(within(bloco).getByText("Escolha as entradas que pagam novembro.")).toBeInTheDocument()
     expect(within(bloco).queryByRole("button", { name: /valor esperado/ })).not.toBeInTheDocument()
+  })
+
+  // AD-066: os três estados do dinheiro da entrada, sempre com ícone
+  it('os três estados: "Dividida em dd/mm", "A dividir" e "Já está em Necessidades", cada um com ícone', () => {
+    const bloco = mostrar(
+      planoDoMes({
+        total_origin: "entradas",
+        incomes_confirmed: true,
+        incomes: [
+          entrada({ division: { id: "div-1", date: "2026-11-01" }, state: "dividida" }),
+          entrada({ id: "t-vale", description: "Vale alimentação", amount: "437.00", destination: NECESSIDADES, state: "ja_no_pote" }),
+          entrada({ id: "t-pix", description: "Pix", amount: "50.00", state: "a_dividir" }),
+        ],
+      }),
+    )
+
+    const lista = within(bloco).getByRole("list", { name: "Entradas do total" })
+    const linha = (nome: string) => within(lista).getByRole("listitem", { name: nome })
+    for (const [nome, texto] of [
+      ["Bolsa IC", "Dividida em 01/11"],
+      ["Vale alimentação", "Já está em Necessidades"],
+      ["Pix", "A dividir"],
+    ]) {
+      const estado = within(linha(nome)).getByText(texto)
+      expect(estado.querySelector("svg")).toBeInTheDocument()
+    }
+    expect(linha("Vale alimentação")).not.toHaveTextContent("A dividir")
+  })
+
+  it('com as entradas confirmadas, cada linha tem o seletor "Dividir entre os potes" ou "Tudo para {pote}"', async () => {
+    const vale = entrada({ id: "t-vale", description: "Vale alimentação", amount: "437.00", destination: NECESSIDADES })
+    const bloco = mostrar(planoDoMes({ total_origin: "entradas", incomes_confirmed: true, incomes: [entrada(), vale] }), { potes: POTES })
+
+    expect(within(bloco).getByLabelText("Destino de Bolsa IC")).toHaveTextContent("Dividir entre os potes")
+    expect(within(bloco).getByLabelText("Destino de Vale alimentação")).toHaveTextContent("Tudo para Necessidades")
+    expect(bloco).not.toHaveTextContent("Sugerido")
+
+    await userEvent.click(within(bloco).getByLabelText("Destino de Bolsa IC"))
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
+      "Dividir entre os potes",
+      "Tudo para Necessidades",
+      "Tudo para Liberdade financeira",
+    ])
+  })
+
+  it("mudar o destino chama a rota da entrada e entrega o plano relido", async () => {
+    const relido = planoDoMes({ total_origin: "entradas", incomes_confirmed: true })
+    put.mockImplementation((() => resposta(relido)) as typeof api.put)
+    const vale = entrada({ id: "t-vale", description: "Vale alimentação", amount: "437.00", destination: NECESSIDADES })
+    const bloco = mostrar(planoDoMes({ total_origin: "entradas", incomes_confirmed: true, incomes: [entrada(), vale] }), { potes: POTES })
+
+    await userEvent.click(within(bloco).getByLabelText("Destino de Bolsa IC"))
+    await userEvent.click(await screen.findByRole("option", { name: "Tudo para Liberdade financeira" }))
+    await vi.waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/salary/month-plan/incomes/t-bolsa/destination/", { year: 2026, month: 11, part: "p-lib" }),
+    )
+    await vi.waitFor(() => expect(onPlano).toHaveBeenCalledWith(relido))
+
+    await userEvent.click(within(bloco).getByLabelText("Destino de Vale alimentação"))
+    await userEvent.click(await screen.findByRole("option", { name: "Dividir entre os potes" }))
+    await vi.waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/salary/month-plan/incomes/t-vale/destination/", { year: 2026, month: 11, part: null }),
+    )
+  })
+
+  it('antes de confirmar, mostra o destino sugerido com "Sugerido", sem seletor', () => {
+    const vale = entrada({ id: "t-vale", description: "Vale alimentação", amount: "437.00", suggested_destination: NECESSIDADES })
+    const bloco = mostrar(planoDoMes({ incomes: [entrada({ suggested_destination: null }), vale] }), { potes: POTES })
+
+    const lista = within(bloco).getByRole("list", { name: "Entradas do total" })
+    expect(within(lista).getByRole("listitem", { name: "Vale alimentação" })).toHaveTextContent("Tudo para NecessidadesSugerido")
+    expect(within(lista).getByRole("listitem", { name: "Bolsa IC" })).toHaveTextContent("Dividir entre os potesSugerido")
+    expect(within(bloco).queryByLabelText("Destino de Vale alimentação")).not.toBeInTheDocument()
+    expect(put).not.toHaveBeenCalled()
   })
 })

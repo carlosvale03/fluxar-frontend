@@ -7,6 +7,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DestinoDaEntrada, destinoDe } from "@/components/salario/DestinoDaEntrada"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { lerData, nomeDoMes } from "@/lib/datas"
@@ -25,6 +26,8 @@ interface EntradasDoMesProps {
   editavel: boolean
   // O plano do mês que a API devolveu depois de confirmar
   onPlano: (plano: PlanoDoMes) => void
+  // AD-066: os potes do plano, na ordem, para o destino de cada entrada
+  potes?: { id: string; name: string }[]
 }
 
 const mesmoMes = (a: MesDoPlano, b: MesDoPlano) => a.year === b.year && a.month === b.month
@@ -44,8 +47,11 @@ function marcadasDe(entradas: EntradaDaJanela[], mes: MesDoPlano): Set<string> {
 
 // PMES-01 a PMES-04 e PMES-14: as receitas da janela do mês para escolher
 // as que formam o total, com a soma ao vivo
-export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano }: EntradasDoMesProps) {
+export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano, potes = [] }: EntradasDoMesProps) {
   const [entradas, setEntradas] = useState<EntradaDaJanela[] | null>(null)
+  // AD-066: os destinos que o usuário mudou aqui; as outras entradas ficam
+  // com o destino do mês ou com a sugestão
+  const [destinos, setDestinos] = useState<Record<string, string | null>>({})
   const [janela, setJanela] = useState<{ start: string; end: string } | null>(null)
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [enviando, setEnviando] = useState(false)
@@ -61,6 +67,9 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano }: 
       const lista = porData(lido.incomes)
       setEntradas(lista)
       setJanela(lido.window)
+      // Cada abertura começa dos destinos gravados ou sugeridos; depois de um
+      // erro, os destinos escolhidos ficam
+      if (!manter) setDestinos({})
       // Depois de um erro, a escolha do usuário fica, menos o que já conta em outro mês
       setMarcadas(
         manter
@@ -95,10 +104,9 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano }: 
     setEnviando(true)
     const escolha = new Set(marcadas)
     try {
-      const plano = await salarioService.confirmarEntradas(
-        mes,
-        entradas.filter((e) => escolha.has(e.id)).map((e) => e.id),
-      )
+      const ids = entradas.filter((e) => escolha.has(e.id)).map((e) => e.id)
+      const escolhidos = Object.fromEntries(Object.entries(destinos).filter(([id]) => escolha.has(id)))
+      const plano = await salarioService.confirmarEntradas(mes, ids, escolhidos)
       onPlano(plano)
       toast.success(escolha.size ? "Entradas confirmadas." : "A escolha de entradas do mês foi apagada.")
       onOpenChange(false)
@@ -177,6 +185,18 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano }: 
                     </p>
                     {outroMes && entrada.used_in && (
                       <p className="mt-1 text-[13px] font-medium text-fg-secondary">Conta em {mesDeAno(entrada.used_in)}</p>
+                    )}
+                    {/* AD-066: o destino de cada entrada marcada; a sugestão vem com o selo */}
+                    {editavel && potes.length > 0 && marcadas.has(entrada.id) && (
+                      <DestinoDaEntrada
+                        className="mt-2"
+                        descricao={entrada.description}
+                        potes={potes}
+                        valor={entrada.id in destinos ? destinos[entrada.id] : (destinoDe(entrada)?.id ?? null)}
+                        sugerido={!(entrada.id in destinos) && !entrada.selected}
+                        disabled={enviando}
+                        onTrocar={(pote) => setDestinos((atuais) => ({ ...atuais, [entrada.id]: pote }))}
+                      />
                     )}
                   </div>
                 </li>

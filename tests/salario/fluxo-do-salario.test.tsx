@@ -114,4 +114,28 @@ describe("Fluxo do salário", () => {
     const reduzido = mostrar()
     expect(reduzido.container.querySelectorAll('[class*="animate-"]')).toHaveLength(0)
   })
+
+  // AD-066: as entradas "Dividir" passam pelas regras; as "Tudo para" vão direto ao pote
+  const COM_VALE = [ENTRADAS[0], { ...ENTRADAS[1], destino: { id: "p-nec", name: "Necessidades" } }]
+
+  it('a entrada "Tudo para" vai direto ao pote, numa fita própria, e a "Dividir" passa pelas regras', () => {
+    const { container } = render(<FluxoDoSalario total="4437.00" entradas={COM_VALE} potes={POTES} />)
+
+    expect(semNbsp(screen.getByRole("img").getAttribute("aria-label"))).toContain(
+      "vem de Bolsa IC R$ 4.000,00, Vale alimentação R$ 437,00 direto para Necessidades e se divide em",
+    )
+    expect(container.querySelector('[data-direta="e-vale"]')).toBeInTheDocument()
+    expect(container.querySelector('[data-direta="e-bolsa"]')).not.toBeInTheDocument()
+    expect(screen.getByText("Tudo para Necessidades")).toBeInTheDocument()
+    expect(screen.getByText("Dividir")).toBeInTheDocument()
+  })
+
+  it('no celular, diz para onde vai a entrada "Tudo para"', () => {
+    comMidia("(max-width: 767.98px)")
+    render(<FluxoDoSalario total="4437.00" entradas={COM_VALE} potes={POTES} />)
+
+    expect(screen.getByText(/Vale alimentação vai toda para Necessidades\./)).toHaveTextContent(
+      "As outras entradas se dividem pelas regras do plano.",
+    )
+  })
 })

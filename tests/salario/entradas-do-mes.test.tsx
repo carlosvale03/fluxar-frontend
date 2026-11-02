@@ -21,6 +21,11 @@ vi.mock("@/services/apiClient", async (importOriginal) => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }))
 
+// O jsdom não tem estas APIs, que o Select do Radix usa ao abrir
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.releasePointerCapture ??= () => {}
+Element.prototype.scrollIntoView ??= () => {}
+
 const get = vi.mocked(api.get)
 const put = vi.mocked(api.put)
 
@@ -68,8 +73,13 @@ const PLANO = { year: 2026, month: 11, editable: true, is_current_month: true, h
 const onPlano = vi.fn()
 const onOpenChange = vi.fn()
 
-function abrir({ editavel = true }: { editavel?: boolean } = {}) {
-  render(<EntradasDoMes aberto onOpenChange={onOpenChange} mes={NOVEMBRO} editavel={editavel} onPlano={onPlano} />)
+const POTES = [
+  { id: "p-nec", name: "Necessidades" },
+  { id: "p-lib", name: "Liberdade financeira" },
+]
+
+function abrir({ editavel = true, potes }: { editavel?: boolean; potes?: { id: string; name: string }[] } = {}) {
+  render(<EntradasDoMes aberto onOpenChange={onOpenChange} mes={NOVEMBRO} editavel={editavel} onPlano={onPlano} potes={potes} />)
 }
 
 const lista = () => screen.findByRole("list", { name: "Entradas" })
@@ -189,5 +199,35 @@ describe("Lista de entradas do mês", () => {
     for (const item of screen.getAllByRole("checkbox")) expect(item).toBeDisabled()
     expect(caixa("Bolsa IC")).toBeChecked()
     expect(screen.queryByRole("button", { name: "Confirmar entradas" })).not.toBeInTheDocument()
+  })
+
+  // AD-066: o destino de cada entrada marcada, com a sugestão antes de confirmar
+  it('cada entrada marcada mostra o destino sugerido com "Sugerido", e confirmar envia só os destinos mudados', async () => {
+    get.mockImplementation((() =>
+      resposta(
+        janela([{ ...BOLSA, suggested_destination: null }, { ...VALE, suggested_destination: { id: "p-nec", name: "Necessidades" } }, EMPREGO]),
+      )) as typeof api.get)
+    abrir({ potes: POTES })
+    await lista()
+
+    expect(screen.getByLabelText("Destino de Vale alimentação")).toHaveTextContent("Tudo para Necessidades")
+    expect(screen.getByRole("listitem", { name: "Vale alimentação" })).toHaveTextContent("Sugerido")
+    expect(screen.getByLabelText("Destino de Bolsa IC")).toHaveTextContent("Dividir entre os potes")
+    // A entrada não marcada não tem destino
+    expect(screen.queryByLabelText("Destino de Emprego")).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByLabelText("Destino de Bolsa IC"))
+    await userEvent.click(await screen.findByRole("option", { name: "Tudo para Liberdade financeira" }))
+    expect(screen.getByRole("listitem", { name: "Bolsa IC" })).not.toHaveTextContent("Sugerido")
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar entradas" }))
+
+    await vi.waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/salary/month-plan/incomes/", {
+        year: 2026,
+        month: 11,
+        transactions: ["t-bolsa", "t-vale"],
+        destinations: { "t-bolsa": "p-lib" },
+      }),
+    )
   })
 })

@@ -2,9 +2,10 @@
 
 import { useId, useState, type ReactNode } from "react"
 import { format } from "date-fns"
-import { CheckCircle2, Clock, Info } from "lucide-react"
+import { CheckCircle2, Clock, Info, PiggyBank } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { DestinoDaEntrada, SeloSugerido, destinoDe, textoDoDestino } from "@/components/salario/DestinoDaEntrada"
 import { MoneyInput } from "@/components/ui/money-input"
 import { lerData, nomeDoMes } from "@/lib/datas"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
@@ -17,8 +18,11 @@ interface TotalDoMesProps {
   mes: MesDoPlano
   // PMES-14: falso nos meses passados, que só mostram as entradas
   editavel: boolean
-  // O plano do mês que a API devolveu depois de salvar o valor esperado
+  // O plano do mês que a API devolveu depois de salvar o valor esperado ou
+  // de trocar o destino de uma entrada
   onPlano: (plano: PlanoDoMes) => void
+  // AD-066: os potes do plano, na ordem, para o destino de cada entrada
+  potes?: { id: string; name: string }[]
   // O fluxo do salário, abaixo das entradas
   children?: ReactNode
 }
@@ -37,14 +41,23 @@ function ValorDeDestaque({ valor }: { valor: string }) {
 
 const quantidadeDeEntradas = (n: number) => `${n} ${n === 1 ? "entrada" : "entradas"}`
 
-// Se o dinheiro da entrada já foi dividido entre as contas dos potes, com
-// ícone e texto além da cor
+// AD-066: o estado do dinheiro da entrada, com ícone e texto além da cor:
+// "Dividida em dd/mm", "A dividir" ou "Já está em {pote}"
 export function EstadoDaDivisao({ entrada }: { entrada: EntradaDoMes }) {
   if (entrada.division) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-inflow">
         <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0" />
         Dividida em {format(lerData(entrada.division.date), "dd/MM")}
+      </span>
+    )
+  }
+  const pote = destinoDe(entrada)
+  if (entrada.state === "ja_no_pote" && pote) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[14px] font-medium text-inflow">
+        <PiggyBank aria-hidden className="h-4 w-4 shrink-0" />
+        Já está em {pote.name}
       </span>
     )
   }
@@ -58,9 +71,11 @@ export function EstadoDaDivisao({ entrada }: { entrada: EntradaDoMes }) {
 
 // Fluxo da Partilha, etapa 2 (PMES-07, PMES-08, PMES-11 a PMES-13): o
 // salário do mês em destaque, cada entrada numa linha com a data, a conta, o
-// valor e se já foi dividida, a dica da média e o valor esperado
-export function TotalDoMes({ plano, mes, editavel, onPlano, children }: TotalDoMesProps) {
+// valor, o estado do dinheiro e o destino (AD-066), a dica da média e o
+// valor esperado
+export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], children }: TotalDoMesProps) {
   const [informando, setInformando] = useState(false)
+  const [trocando, setTrocando] = useState<string | null>(null)
   const [valorEsperado, setValorEsperado] = useState(plano.expected_amount ?? "")
   const [salvando, setSalvando] = useState(false)
   const idDoCampo = useId()
@@ -82,6 +97,21 @@ export function TotalDoMes({ plano, mes, editavel, onPlano, children }: TotalDoM
       setSalvando(false)
     }
   }
+
+  // AD-066: o destino da entrada confirmada muda pela rota dela, e o plano do
+  // mês volta relido
+  const trocarDestino = async (entrada: EntradaDoMes, pote: string | null) => {
+    setTrocando(entrada.id)
+    try {
+      onPlano(await salarioService.trocarDestino(mes, entrada.id, pote))
+    } catch (erro) {
+      tratarErro(erro, { mensagemPadrao: "Não foi possível mudar o destino da entrada. Tente de novo." })
+    } finally {
+      setTrocando(null)
+    }
+  }
+
+  const confirmadas = plano.incomes_confirmed ?? origem === "entradas"
 
   const abrirValorEsperado = () => {
     setValorEsperado(plano.expected_amount ?? "")
@@ -144,6 +174,28 @@ export function TotalDoMes({ plano, mes, editavel, onPlano, children }: TotalDoM
               <span className="order-4 col-span-2 sm:order-none sm:col-span-1 sm:justify-self-end">
                 <EstadoDaDivisao entrada={entrada} />
               </span>
+              {potes.length > 0 && (
+                <span className="order-5 col-span-2 pt-1 sm:order-none sm:col-span-3 sm:col-start-2">
+                  {confirmadas && editavel ? (
+                    <DestinoDaEntrada
+                      descricao={entrada.description}
+                      potes={potes}
+                      valor={entrada.destination?.id ?? null}
+                      disabled={trocando !== null}
+                      onTrocar={(pote) => void trocarDestino(entrada, pote)}
+                    />
+                  ) : (
+                    // PMES-07 e AD-066: antes de confirmar, o destino é só a sugestão
+                    <span className="flex flex-wrap items-center gap-2 text-[14px] text-fg-secondary">
+                      <span>
+                        <span className="sr-only">Destino: </span>
+                        {textoDoDestino(destinoDe(entrada))}
+                      </span>
+                      {!confirmadas && <SeloSugerido />}
+                    </span>
+                  )}
+                </span>
+              )}
             </li>
           ))}
         </ul>

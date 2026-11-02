@@ -1,6 +1,7 @@
 "use client"
 
 import { BarraDaDivisao, COR_DO_LIVRE, PontoDaCor, corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
+import { textoDoDestino } from "@/components/salario/DestinoDaEntrada"
 import { useMovimentoReduzido, useTelaEstreita } from "@/hooks/use-midia"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import type { BarraDaDivisao as Barra } from "@/lib/salario"
@@ -10,8 +11,9 @@ interface FluxoDoSalarioProps {
   // O total do mês
   total: string
   // As entradas que formam o total; sem elas (valor esperado), o total entra
-  // como uma origem só
-  entradas: { id: string; description: string; amount: string }[]
+  // como uma origem só. AD-066: `destino` é o pote da entrada "Tudo para";
+  // sem ele, a entrada é dividida pelas regras
+  entradas: { id: string; description: string; amount: string; destino?: { id: string; name: string } | null }[]
   // Os potes do plano, na ordem, com o valor de cada um no mês
   potes: { id: string; name: string; amount: string | null }[]
 }
@@ -24,9 +26,17 @@ interface Destino {
   indice: number | null
 }
 
+interface Origem {
+  chave: string
+  nome: string
+  centavos: number
+  // AD-066: a posição do pote da entrada "Tudo para"; null passa pelas regras
+  direto: number | null
+}
+
 // Alturas em px: a soma das faixas, o mínimo de cada linha e o espaço entre elas
 const ALTURA_DAS_FAIXAS = 200
-const LINHA_DA_ENTRADA = 48
+const LINHA_DA_ENTRADA = 60
 const LINHA_DO_POTE = 36
 const ESPACO_DA_ENTRADA = 8
 const ESPACO_DO_POTE = 6
@@ -89,23 +99,28 @@ function barraDosPotes(destinos: Destino[], base: number): Barra {
 
 // PMES-57, PMES-58 e PMES-62 (o "Fluxo do dinheiro" do DESIGN.md): as
 // entradas à esquerda, ligadas por fitas de largura proporcional ao valor a
-// cada pote, à direita, na cor do pote, com o nome e o valor. O desenho entra
-// da esquerda para a direita (motion-draw). Abaixo de 768px, vira a barra
-// de 100% da divisão.
+// cada pote, à direita, na cor do pote, com o nome e o valor. AD-066: as
+// entradas "Dividir" passam pelo coletor (as regras do plano), e as "Tudo
+// para" vão direto ao pote delas, numa fita própria. O desenho entra da
+// esquerda para a direita (motion-draw). Abaixo de 768px, vira a barra de
+// 100% da divisão, com o destino das entradas "Tudo para" abaixo.
 export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) {
   const reduzido = useMovimentoReduzido()
   const estreita = useTelaEstreita()
 
   const totalEmCentavos = Math.max(paraCentavos(total), 0)
-  const origens = (entradas.length ? entradas : [{ id: "esperado", description: "Valor esperado", amount: total }]).map(
-    (e) => ({ chave: e.id, nome: e.description, centavos: Math.max(paraCentavos(e.amount), 0) }),
-  )
+  const lista = entradas.length ? entradas : [{ id: "esperado", description: "Valor esperado", amount: total, destino: null }]
+  const origens: Origem[] = lista.map((e) => {
+    const direto = e.destino ? potes.findIndex((p) => p.id === e.destino!.id) : -1
+    return { chave: e.id, nome: e.description, centavos: Math.max(paraCentavos(e.amount), 0), direto: direto >= 0 ? direto : null }
+  })
   const destinos: Destino[] = potes.map((p, indice) => ({
     chave: p.id,
     nome: p.name,
     centavos: Math.max(paraCentavos(p.amount), 0),
     indice,
   }))
+  const diretas = origens.filter((o) => o.direto !== null)
   const somaDosPotes = destinos.reduce((s, d) => s + d.centavos, 0)
   // O que sobra do total fora dos potes
   if (totalEmCentavos > somaDosPotes) {
@@ -113,8 +128,9 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
   }
 
   const base = Math.max(totalEmCentavos, somaDosPotes, 1)
+  const paraOPote = (o: Origem) => (o.direto !== null ? ` direto para ${potes[o.direto].name}` : "")
   const rotulo = [
-    `O salário de ${formatarMoeda(total)} vem de ${origens.map((o) => `${o.nome} ${formatarMoeda(deCentavos(o.centavos))}`).join(", ")}`,
+    `O salário de ${formatarMoeda(total)} vem de ${origens.map((o) => `${o.nome} ${formatarMoeda(deCentavos(o.centavos))}${paraOPote(o)}`).join(", ")}`,
     `e se divide em ${destinos.map((d) => `${d.nome} ${formatarMoeda(deCentavos(d.centavos))}`).join(", ")}.`,
   ].join(" ")
 
@@ -131,6 +147,12 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
             </li>
           ))}
         </ul>
+        {diretas.length > 0 && (
+          <p className="text-[13px] text-fg-secondary">
+            {diretas.map((o) => `${o.nome} vai toda para ${potes[o.direto!].name}`).join(". ")}.
+            {" "}As outras entradas se dividem pelas regras do plano.
+          </p>
+        )}
       </div>
     )
   }
@@ -147,17 +169,34 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
   const linhasDasOrigens = empilhar(faixasDasOrigens, LINHA_DA_ENTRADA, ESPACO_DA_ENTRADA, altura)
   const linhasDosDestinos = empilhar(faixasDosDestinos, LINHA_DO_POTE, ESPACO_DO_POTE, altura)
 
-  // O coletor recebe as entradas empilhadas e solta os potes empilhados
-  const somaEsquerda = faixasDasOrigens.reduce((s, f) => s + f, 0)
-  const somaDireita = faixasDosDestinos.reduce((s, f) => s + f, 0)
+  // AD-066: a faixa de cada pote começa pelas entradas "Tudo para" ele, uma
+  // depois da outra, e o resto vem do coletor
+  const diretoEm = destinos.map((d, i) => {
+    let topo = linhasDosDestinos[i].topoDaFaixa
+    return origens.map((o) => {
+      if (o.direto !== d.indice || d.indice === null || d.centavos === 0) return null
+      const altura = (faixasDosDestinos[i] * Math.min(o.centavos, d.centavos)) / d.centavos
+      const trecho = { topo, altura }
+      topo += altura
+      return trecho
+    })
+  })
+  const doColetor = destinos.map((_, i) =>
+    Math.max(faixasDosDestinos[i] - diretoEm[i].reduce((s, t) => s + (t?.altura ?? 0), 0), 0),
+  )
+
+  // O coletor recebe as entradas "Dividir" empilhadas e solta o resto de cada pote
+  const faixasDivididas = origens.map((o, i) => (o.direto === null ? faixasDasOrigens[i] : 0))
+  const somaEsquerda = faixasDivididas.reduce((s, f) => s + f, 0)
+  const somaDireita = doColetor.reduce((s, f) => s + f, 0)
   const entrada = (altura - somaEsquerda) / 2
   const saida = (altura - somaDireita) / 2
   const topoDoColetor = Math.min(entrada, saida)
   // Onde cada fita chega e sai do coletor, uma depois da outra
   const noColetor = (inicio: number, faixas: number[]) =>
     faixas.map((_, i) => inicio + faixas.slice(0, i).reduce((s, f) => s + f, 0))
-  const chegadas = noColetor(entrada, faixasDasOrigens)
-  const saidas = noColetor(saida, faixasDosDestinos)
+  const chegadas = noColetor(entrada, faixasDivididas)
+  const saidas = noColetor(saida, doColetor)
   const alturaDoColetor = Math.max(somaEsquerda, somaDireita)
 
   const corDoDestino = (d: Destino) => (d.indice === null ? "var(--az-serie-outros)" : varDaParte(d.indice))
@@ -179,6 +218,9 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
           >
             <span className="truncate text-[13px] font-semibold">{o.nome}</span>
             <span className="font-mono text-[13px] tabular-nums text-fg-secondary">{formatarMoeda(deCentavos(o.centavos))}</span>
+            <span className="truncate text-[13px] text-fg-secondary">
+              {o.direto !== null ? textoDoDestino(potes[o.direto]) : "Dividir"}
+            </span>
           </div>
         ))}
       </div>
@@ -194,6 +236,14 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
       >
         {origens.map((o, i) => {
           const linha = linhasDasOrigens[i]
+          if (o.direto !== null) {
+            // AD-066: a entrada "Tudo para" vai direto ao pote, sem passar pelas regras
+            const alvo = destinos.findIndex((d) => d.indice === o.direto)
+            const trecho = alvo >= 0 ? diretoEm[alvo][i] : null
+            if (!trecho) return null
+            const d = fita(0, linha.topoDaFaixa, linha.faixa, 100, trecho.topo, trecho.altura)
+            return <path key={o.chave} d={d} data-direta={o.chave} style={{ fill: varDaParte(o.direto) }} fillOpacity={0.3} />
+          }
           const d = fita(0, linha.topoDaFaixa, linha.faixa, COLETOR, chegadas[i], linha.faixa)
           return <path key={o.chave} d={d} style={{ fill: "var(--az-info)" }} fillOpacity={0.18} />
         })}
@@ -206,7 +256,9 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
         />
         {destinos.map((destino, i) => {
           const linha = linhasDosDestinos[i]
-          const d = fita(COLETOR + LARGURA_DO_COLETOR, saidas[i], linha.faixa, 100, linha.topoDaFaixa, linha.faixa)
+          const direto = linha.faixa - doColetor[i]
+          if (doColetor[i] <= 0) return null
+          const d = fita(COLETOR + LARGURA_DO_COLETOR, saidas[i], doColetor[i], 100, linha.topoDaFaixa + direto, doColetor[i])
           return (
             <path
               key={destino.chave}
