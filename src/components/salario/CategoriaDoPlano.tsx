@@ -4,9 +4,11 @@ import { useId, useState } from "react"
 import { format } from "date-fns"
 import { motion } from "framer-motion"
 import { ArrowRightLeft, History } from "lucide-react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { MoneyInput } from "@/components/ui/money-input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { EscolhaDoPote } from "@/components/salario/EscolhaDoPote"
 import { QuadradoDaCategoria } from "@/components/salario/QuadradoDaCategoria"
 import { lerData, nomeDoMes } from "@/lib/datas"
@@ -14,7 +16,14 @@ import { deCentavos, formatarMoeda, formatarPercentual, paraCentavos } from "@/l
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
-import type { CategoriaDoPlanoDoMes, GastoPlanejado, MesDoPlano, OrigemDoCerto, PlanoDoMes } from "@/types/salario"
+import type {
+  CategoriaDoPlanoDoMes,
+  ContaDoPote,
+  GastoPlanejado,
+  MesDoPlano,
+  OrigemDoCerto,
+  PlanoDoMes,
+} from "@/types/salario"
 
 // PLANO-21: os certos do mês por origem, nesta ordem
 const ORIGENS: { origem: OrigemDoCerto; rotulo: string }[] = [
@@ -36,6 +45,67 @@ interface CategoriaDoPlanoProps {
   onMovida: () => void
   // Abre um gasto planejado da categoria, para excluir
   onAbrirGasto?: (gasto: GastoPlanejado) => void
+  // AD-068: as contas do pote da categoria; com mais de uma, a linha escolhe
+  // a conta de onde a categoria é paga
+  contas?: ContaDoPote[]
+}
+
+// AD-068: a conta da categoria no pote, para todos os meses; trocar grava e
+// relê o plano. A primeira conta vai como null
+function ContaDaCategoria({
+  categoria,
+  contas,
+  editavel,
+  onMovida,
+}: {
+  categoria: CategoriaDoPlanoDoMes
+  contas: ContaDoPote[]
+  editavel: boolean
+  onMovida: () => void
+}) {
+  const [gravando, setGravando] = useState(false)
+  const primeira = contas.find((c) => c.primary) ?? contas[0]
+  const atual = categoria.account?.id ?? primeira.id
+  const nome = categoria.category_name
+
+  if (!editavel) {
+    const conta = contas.find((c) => c.id === atual) ?? primeira
+    return <span className="truncate text-[13px] text-fg-secondary">Conta {conta.name}</span>
+  }
+
+  const trocar = async (conta: string) => {
+    if (conta === atual || !categoria.part) return
+    setGravando(true)
+    try {
+      await salarioService.trocarContaDaCategoria(categoria.category, categoria.part, conta === primeira.id ? null : conta)
+      toast.success("Salvo para os próximos meses.")
+      onMovida()
+    } catch (erro) {
+      tratarErro(erro, { mensagemPadrao: "Não foi possível trocar a conta da categoria. Tente de novo." })
+    } finally {
+      setGravando(false)
+    }
+  }
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span aria-hidden className="text-[13px] text-fg-secondary">
+        Conta
+      </span>
+      <Select value={atual} onValueChange={(conta) => void trocar(conta)} disabled={gravando}>
+        <SelectTrigger aria-label={`Conta de ${nome}`} className="h-10 w-40 min-w-0 rounded-md text-[13px] sm:w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {contas.map((conta) => (
+            <SelectItem key={conta.id} value={conta.id}>
+              {conta.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
 }
 
 // O erro de valor do backend, ou null quando o erro é outro
@@ -79,7 +149,16 @@ export function origemDoPrevisto(categoria: CategoriaDoPlanoDoMes): string {
 // PLANO-21, PLANO-24 e PLANO-32): uma categoria no pote, com o quadrado,
 // o nome, a origem do previsto, o valor do mês passado, o previsto editável
 // e "Mudar de pote". O nome abre os certos e os gastos planejados.
-export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onMovida, onAbrirGasto }: CategoriaDoPlanoProps) {
+export function CategoriaDoPlano({
+  categoria,
+  potes,
+  mes,
+  editavel,
+  onPlano,
+  onMovida,
+  onAbrirGasto,
+  contas = [],
+}: CategoriaDoPlanoProps) {
   const nome = categoria.category_name
   const [aberta, setAberta] = useState(false)
   const [previsto, setPrevisto] = useState(categoria.forecast)
@@ -151,6 +230,11 @@ export function CategoriaDoPlano({ categoria, potes, mes, editavel, onPlano, onM
           </button>
           <span className="text-[13px] text-fg-secondary">{origemDoPrevisto(categoria)}</span>
         </div>
+
+        {/* AD-068: entre o nome e o previsto, só num pote com mais de uma conta */}
+        {contas.length > 1 && (
+          <ContaDaCategoria categoria={categoria} contas={contas} editavel={editavel} onMovida={onMovida} />
+        )}
 
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {/* PMES-38 */}

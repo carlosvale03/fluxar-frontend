@@ -30,6 +30,13 @@ export interface ContaDoPote {
   primary: boolean
 }
 
+// AD-068: o que cabe numa conta do pote no mês (`amount`) e o que já chegou
+// nela (`received`)
+export interface ContaDoPoteNoMes extends ContaDoPote {
+  amount: string
+  received: string
+}
+
 // AD-066: um pote citado pela entrada (o destino dela)
 export interface PoteDaEntrada {
   id: string
@@ -93,6 +100,9 @@ export interface ItemDaDivisaoCalculada {
   adjusted: boolean
   generates_transaction: boolean
   origin_account?: { id: string; name: string }
+  // AD-068: a conta que recebe; um pote com mais de uma conta tem um item por
+  // conta, juntos, e a soma dos `amount` é o valor do pote
+  account_name?: string | null
   // SALARIO-66 e SALARIO-67: na revisão, o já gasto (saídas descontadas na
   // parte), o que será transferido e quanto as saídas passaram do valor
   spent?: string
@@ -205,6 +215,9 @@ export interface DivisaoDoSalario {
     description: string | null
   }
   items: {
+    // AD-068: o pote e a conta do item; um pote pode ter um item por conta
+    part_id?: string | null
+    account_name?: string | null
     name: string
     destination_type: TipoDeDestino | null
     destination_name: string | null
@@ -296,6 +309,8 @@ export interface PadroesDeGasto {
 export interface CategoriaNaParte {
   category: string
   part: string | null
+  // AD-068: a conta escolhida no pote; null é a primeira
+  account?: string | null
 }
 
 // PLANO-20 e PLANO-21: de onde vem um certo do mês
@@ -328,6 +343,9 @@ export interface CategoriaDoPlanoDoMes {
   category_icon: string | null
   category_color: string | null
   part: string | null
+  // AD-068: a conta da categoria no pote (a escolhida ou a primeira); null
+  // fora dos potes ou num pote sem contas
+  account?: { id: string; name: string } | null
   // PMES-35: a média do mês e os meses que a formam (menos de 3 com
   // histórico curto)
   average: string
@@ -360,6 +378,8 @@ export interface ParteDoPlanoDoMes {
   // AD-066: as contas do pote e o que as divisões ativas já transferiram para
   // ele ou descontaram dele pelas saídas (AD-065)
   accounts?: ContaDoPote[]
+  // AD-068: por conta, o que cabe nela no mês e o que já chegou
+  accounts_split?: ContaDoPoteNoMes[]
   transferred?: string
   already_spent?: string
   categories: CategoriaDoPlanoDoMes[]

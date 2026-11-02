@@ -83,6 +83,35 @@ function JaTransferido({ parte, comDivisao }: { parte: ParteDoPlanoDoMes; comDiv
   )
 }
 
+// AD-068: num pote com mais de uma conta, quanto cabe em cada uma no mês,
+// "Banco Inter R$ 1.940,35 · Vale alimentação R$ 500,00", e, quando já chegou
+// dinheiro nela, "R$ X de R$ Y já está nela"
+function DivisaoNasContas({ parte }: { parte: ParteDoPlanoDoMes }) {
+  const contas = parte.accounts_split ?? []
+  if (contas.length < 2) return null
+  return (
+    <ul aria-label={`Quanto cabe em cada conta de ${parte.name}`} className="flex flex-wrap gap-x-3 gap-y-0.5 text-[14px]">
+      {contas.map((conta, i) => (
+        <li key={conta.id} className="flex flex-wrap items-baseline gap-x-1.5">
+          {i > 0 && (
+            <span aria-hidden className="text-fg-muted">
+              ·
+            </span>
+          )}
+          <span className="text-fg-secondary">{conta.name}</span>
+          <span className="font-mono font-medium tabular-nums">{formatarMoeda(conta.amount)}</span>
+          {paraCentavos(conta.received) > 0 && (
+            <span className="text-[13px] text-fg-secondary">
+              (<span className="font-mono tabular-nums">{formatarMoeda(conta.received)}</span> de{" "}
+              <span className="font-mono tabular-nums">{formatarMoeda(conta.amount)}</span> já está nela)
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 const quantidadeDeCategorias = (n: number) => `${n} ${n === 1 ? "categoria" : "categorias"}`
 
 // PMES-60 e o "Pote" do DESIGN.md: recipiente na cor do pote com o líquido
@@ -401,6 +430,7 @@ function PoteComCategorias({
 
       <div className="space-y-1 pl-[60px] sm:pl-[64px]">
         <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
+        <DivisaoNasContas parte={parte} />
         <JaTransferido parte={parte} comDivisao={comDivisao} />
         <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
         {comGasto && previsto > 0 && (
@@ -430,6 +460,7 @@ function PoteComCategorias({
                   onPlano={onPlano}
                   onMovida={onMovida}
                   onAbrirGasto={onAbrirGasto}
+                  contas={parte.accounts}
                 />
               ))}
             </ul>

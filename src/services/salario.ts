@@ -127,6 +127,12 @@ export const salarioService = {
     return response.data
   },
 
+  // AD-068: a conta da categoria no pote, para todos os meses; null é a primeira
+  trocarContaDaCategoria: async (category: string, part: string, account: string | null) => {
+    const response = await api.put<CategoriaNaParte>("/salary/category-parts/", { category, part, account })
+    return response.data
+  },
+
   // PMES-18: grava o pote sugerido de todas as categorias a distribuir
   aceitarSugestoesDePote: async () => {
     const response = await api.post<{ accepted: number }>("/salary/category-parts/accept-suggestions/")
