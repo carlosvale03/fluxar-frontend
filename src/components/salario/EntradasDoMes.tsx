@@ -169,14 +169,14 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano }: 
                       </span>
                       <span className="value-m shrink-0 text-inflow">{formatarMoeda(entrada.amount)}</span>
                     </div>
-                    <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                    <p className="flex flex-wrap gap-x-2 text-[13px] text-muted-foreground">
                       <span className="font-mono tabular-nums">{format(lerData(entrada.date), "dd/MM/yyyy")}</span>
                       {entrada.account_name && <span>{entrada.account_name}</span>}
                       {entrada.category_name && <span>{entrada.category_name}</span>}
                       {entrada.status === "PENDING" && <span>Pendente</span>}
                     </p>
                     {outroMes && entrada.used_in && (
-                      <p className="mt-1 text-xs font-medium text-fg-secondary">Conta em {mesDeAno(entrada.used_in)}</p>
+                      <p className="mt-1 text-[13px] font-medium text-fg-secondary">Conta em {mesDeAno(entrada.used_in)}</p>
                     )}
                   </div>
                 </li>

@@ -178,7 +178,7 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
             style={{ top: linhasDasOrigens[i].topo, height: linhasDasOrigens[i].altura }}
           >
             <span className="truncate text-[13px] font-semibold">{o.nome}</span>
-            <span className="font-mono text-xs tabular-nums text-fg-secondary">{formatarMoeda(deCentavos(o.centavos))}</span>
+            <span className="font-mono text-[13px] tabular-nums text-fg-secondary">{formatarMoeda(deCentavos(o.centavos))}</span>
           </div>
         ))}
       </div>

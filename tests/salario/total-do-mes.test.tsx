@@ -11,7 +11,10 @@ import { resposta } from "./dados"
 // PMES-07: o total pelas sugeridas com "Sugestão: confirme as entradas".
 // PMES-08: cada entrada do total com descrição, data e valor. PMES-11: sem
 // entradas, "Escolha as entradas que pagam {mês}." com as duas saídas.
-// PMES-12: o valor esperado ignorado. PMES-13: a média é só dica.
+// PMES-12: o valor esperado ignorado. PMES-13: a média é só dica. Fluxo da
+// Partilha, etapa 2: cada entrada numa linha com "Dividida em dd/mm" ou "A
+// dividir", com ícone além da cor. A escolha das entradas fica no cabeçalho
+// da etapa (fluxo.test.tsx).
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -34,6 +37,8 @@ function entrada(trocas: Partial<EntradaDoMes> = {}): EntradaDoMes {
     category_name: "Bolsa",
     amount: "4000.00",
     status: "COMPLETED",
+    division: null,
+    can_divide: true,
     ...trocas,
   }
 }
@@ -61,12 +66,11 @@ function planoDoMes(trocas: Partial<PlanoDoMes> = {}): PlanoDoMes {
   }
 }
 
-const onEscolherEntradas = vi.fn()
 const onPlano = vi.fn()
 
 function mostrar(plano: PlanoDoMes, { editavel = true }: { editavel?: boolean } = {}) {
   render(
-    <TotalDoMes plano={plano} mes={NOVEMBRO} editavel={editavel} onEscolherEntradas={onEscolherEntradas} onPlano={onPlano}>
+    <TotalDoMes plano={plano} mes={NOVEMBRO} editavel={editavel} onPlano={onPlano}>
       <p>Fluxo do salário</p>
     </TotalDoMes>,
   )
@@ -93,8 +97,34 @@ describe("Total do mês", () => {
     const bolsa = within(lista).getByRole("listitem", { name: "Bolsa IC" })
     expect(bolsa).toHaveTextContent("30/10")
     expect(bolsa).toHaveTextContent("R$ 4.000,00")
+    expect(bolsa).toHaveTextContent("Nubank")
     expect(within(lista).getByRole("listitem", { name: "Vale alimentação" })).toHaveTextContent("R$ 437,00")
     expect(bloco).not.toHaveTextContent("Sugestão: confirme as entradas")
+  })
+
+  it('cada entrada diz se já foi dividida ("Dividida em dd/mm") ou não ("A dividir"), com ícone', () => {
+    const bloco = mostrar(
+      planoDoMes({
+        total_origin: "entradas",
+        incomes: [
+          entrada({ division: { id: "div-1", date: "2026-11-01" } }),
+          entrada({ id: "t-vale", description: "Vale alimentação", amount: "437.00" }),
+          entrada({ id: "t-pix", description: "Pix da mãe", amount: "50.00", can_divide: false }),
+        ],
+      }),
+    )
+
+    const lista = within(bloco).getByRole("list", { name: "Entradas do total" })
+    const dividida = within(within(lista).getByRole("listitem", { name: "Bolsa IC" })).getByText("Dividida em 01/11")
+    expect(dividida).toHaveClass("text-inflow")
+    expect(dividida.querySelector("svg")).toBeInTheDocument()
+    const aDividir = within(within(lista).getByRole("listitem", { name: "Vale alimentação" })).getByText("A dividir")
+    expect(aDividir).toHaveClass("text-warn")
+    expect(aDividir.querySelector("svg")).toBeInTheDocument()
+    // Sem divisão e sem poder dividir, a linha não diz nada sobre a divisão
+    const pix = within(lista).getByRole("listitem", { name: "Pix da mãe" })
+    expect(pix).not.toHaveTextContent("A dividir")
+    expect(pix).not.toHaveTextContent("Dividida")
   })
 
   it("com o valor informado, mostra o valor e a origem", () => {
@@ -109,8 +139,6 @@ describe("Total do mês", () => {
 
     expect(within(bloco).getByText("Escolha as entradas que pagam novembro.")).toBeInTheDocument()
     expect(within(bloco).queryByText("Fluxo do salário")).not.toBeInTheDocument()
-    await userEvent.click(within(bloco).getByRole("button", { name: "Escolher entradas" }))
-    expect(onEscolherEntradas).toHaveBeenCalledTimes(1)
     expect(within(bloco).getByRole("button", { name: "Ainda não recebi: informar valor esperado" })).toBeInTheDocument()
   })
 
@@ -154,7 +182,7 @@ describe("Total do mês", () => {
   it("em mês passado, mostra as entradas sem o valor esperado", () => {
     const bloco = mostrar(planoDoMes({ total: null, total_origin: null, incomes: [] }), { editavel: false })
 
-    expect(within(bloco).getByRole("button", { name: "Ver entradas" })).toBeInTheDocument()
+    expect(within(bloco).getByText("Escolha as entradas que pagam novembro.")).toBeInTheDocument()
     expect(within(bloco).queryByRole("button", { name: /valor esperado/ })).not.toBeInTheDocument()
   })
 })
