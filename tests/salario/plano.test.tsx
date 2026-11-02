@@ -55,7 +55,7 @@ function comPlano(plano: PlanoDoSalario, { contas = CONTAS, metas = METAS }: { c
 }
 
 const parteNoEditor = (nome: string) =>
-  within(screen.getByRole("list", { name: "Partes do plano" })).getByRole("listitem", { name: nome })
+  within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: nome })
 
 const corpoDoPut = () => put.mock.calls[0][1] as { parts: Record<string, unknown>[]; salary_categories: string[] }
 
@@ -95,7 +95,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     expect(itens).toHaveLength(3)
     expect(itens[0]).toHaveTextContent("Etapa 1: Entradas do salário")
     expect(itens[1]).toHaveTextContent("Etapa 2: Modelo")
-    expect(itens[2]).toHaveTextContent("Etapa 3: Partes")
+    expect(itens[2]).toHaveTextContent("Etapa 3: Potes")
     expect(within(etapas).getAllByRole("listitem")[1]).toHaveAttribute("aria-current", "step")
     expect(await screen.findByText("Contam como salário: Salário.")).toBeInTheDocument()
 
@@ -121,7 +121,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     render(<SalarioPage />)
     await usarModelo("50/30/20")
 
-    const partes = within(screen.getByRole("list", { name: "Partes do plano" })).getAllByRole("listitem")
+    const partes = within(screen.getByRole("list", { name: "Potes do plano" })).getAllByRole("listitem")
     expect(partes.map((p) => p.getAttribute("aria-label"))).toEqual(["Essenciais", "Dispensáveis", "Guardar"])
     expect(screen.getByLabelText("Percentual de Essenciais")).toHaveValue("50")
     expect(within(parteNoEditor("Essenciais")).getByLabelText("Para onde vai Essenciais")).toHaveTextContent("Fica na conta do salário")
@@ -209,7 +209,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     const resultado = screen.getByRole("group", { name: "Resultado da simulação" })
     expect(within(resultado).getByText("Sai em transferências e aportes").parentElement).toHaveTextContent("R$ 600,00")
     expect(within(resultado).getByText("Fica na conta do salário").parentElement).toHaveTextContent("R$ 2.400,00")
-    expect(within(screen.getByRole("list", { name: "Partes do plano" })).queryByRole("listitem", { name: "Livre" })).not.toBeInTheDocument()
+    expect(within(screen.getByRole("list", { name: "Potes do plano" })).queryByRole("listitem", { name: "Livre" })).not.toBeInTheDocument()
     // Sem as partes, o backend simula pelo plano salvo, mesmo com um destino inativado depois
     expect(post).toHaveBeenCalledWith("/salary/simulate/", { amount: "3000.00" })
     expect(put).not.toHaveBeenCalled()
@@ -289,9 +289,9 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     render(<SalarioPage />)
     await usarModelo("Personalizado")
 
-    expect(screen.getByText(/Nenhuma parte ainda/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar parte" }))
-    await userEvent.type(screen.getByLabelText("Nome da parte 1"), "Aluguel")
+    expect(screen.getByText(/Nenhum pote ainda/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
+    await userEvent.type(screen.getByLabelText("Nome do pote 1"), "Aluguel")
     await userEvent.click(within(parteNoEditor("Aluguel")).getByRole("button", { name: "R$" }))
     await userEvent.type(screen.getByLabelText("Valor de Aluguel"), "1200")
     await userEvent.click(screen.getByLabelText("Para onde vai Aluguel"))

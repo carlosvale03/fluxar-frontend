@@ -391,7 +391,7 @@ export function EditorDoPlano({
     const enviadas = partes.map((parte) => {
       const valor = valorEnviado(parte)
       const erroDeValor = erroDoValor(parte)
-      if (!parte.name.trim()) locais[parte.chave] = { ...locais[parte.chave], name: "Dê um nome à parte." }
+      if (!parte.name.trim()) locais[parte.chave] = { ...locais[parte.chave], name: "Dê um nome ao pote." }
       if (erroDeValor) locais[parte.chave] = { ...locais[parte.chave], value: erroDeValor }
       return {
         // AD-059: a parte do plano salvo leva o id, para o mapa de categorias
@@ -491,7 +491,7 @@ export function EditorDoPlano({
     <div role="region" aria-label="Plano de divisão" className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          As partes são atendidas na ordem da lista. O que sobrar fica livre na conta do salário.
+          Os potes são atendidos na ordem da lista. O que sobrar fica livre na conta do salário.
         </p>
         <Button variant="ghost" className="h-10 shrink-0 rounded-md px-3 self-start" onClick={pedirTroca}>
           <Shuffle aria-hidden /> Trocar de modelo
@@ -503,10 +503,10 @@ export function EditorDoPlano({
         {baseDaBarra ? (
           <p className="text-xs text-muted-foreground tabular-nums">
             {textoDaBase(baseDaBarra, referencias?.month_salary)}
-            {temFixas && ". Os percentuais valem sobre o que sobra depois das partes em R$."}
+            {temFixas && ". Os percentuais valem sobre o que sobra depois dos potes em R$."}
           </p>
         ) : barra.fixasForaDaBarra > 0 ? (
-          <p className="text-xs text-muted-foreground">Partes em R$ entram na barra quando você simula um valor.</p>
+          <p className="text-xs text-muted-foreground">Potes em R$ entram na barra quando você simula um valor.</p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="valor-simulado-no-editor" className="text-sm text-muted-foreground">
@@ -525,12 +525,12 @@ export function EditorDoPlano({
 
       {partes.length === 0 ? (
         <p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          Nenhuma parte ainda. Adicione a primeira parte do seu plano.
+          Nenhum pote ainda. Adicione o primeiro pote do seu plano.
         </p>
       ) : (
-        <ol ref={listaDePartes} className="divide-y divide-border border-y border-border" aria-label="Partes do plano">
+        <ol ref={listaDePartes} className="divide-y divide-border border-y border-border" aria-label="Potes do plano">
           {partes.map((parte, indice) => {
-            const rotulo = parte.name.trim() || `parte ${indice + 1}`
+            const rotulo = parte.name.trim() || `pote ${indice + 1}`
             const historico = porcentagemNoHistorico(parte.reference, referencias)
             const pedido = pedidoDaMeta(parte, metas)
             const errosDaParte = erros[parte.chave] ?? {}
@@ -567,10 +567,10 @@ export function EditorDoPlano({
                     <PontoDaCor className={corDaParte(indice)} />
                     <Input
                       id={`nome-da-${parte.chave}`}
-                      aria-label={`Nome da parte ${indice + 1}`}
+                      aria-label={`Nome do pote ${indice + 1}`}
                       value={parte.name}
                       maxLength={60}
-                      placeholder="Nome da parte"
+                      placeholder="Nome do pote"
                       className="h-10 rounded-md font-medium"
                       onChange={(e) => alterar(parte.chave, { name: e.target.value })}
                     />
@@ -715,7 +715,7 @@ export function EditorDoPlano({
                     {fatia?.centavos != null &&
                       (fatia.reduzida ? (
                         <p className="font-medium text-warn tabular-nums">
-                          Reduzida para {formatarMoeda(deCentavos(fatia.centavos))}
+                          Reduzido para {formatarMoeda(deCentavos(fatia.centavos))}
                         </p>
                       ) : parte.rule_type === "PERCENT" && valorEnviado(parte) !== null ? (
                         <p className="font-medium text-foreground tabular-nums">Recebe {formatarMoeda(deCentavos(fatia.centavos))}</p>
@@ -742,7 +742,7 @@ export function EditorDoPlano({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" className="h-10 rounded-md px-4" onClick={adicionar}>
-          <Plus aria-hidden /> Adicionar parte
+          <Plus aria-hidden /> Adicionar pote
         </Button>
         <div className="space-y-1 text-right">
           <p aria-live="polite" className={cn("text-sm tabular-nums", acimaDe100 ? "font-medium text-destructive" : "text-muted-foreground")}>
@@ -774,7 +774,7 @@ export function EditorDoPlano({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Trocar de modelo?</AlertDialogTitle>
-            <AlertDialogDescription>As mudanças que você fez nas partes serão descartadas.</AlertDialogDescription>
+            <AlertDialogDescription>As mudanças que você fez nos potes serão descartadas.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Continuar editando</AlertDialogCancel>

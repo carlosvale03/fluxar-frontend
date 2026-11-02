@@ -64,7 +64,7 @@ const PLANO_COM_LIVRE: PlanoDoSalario = {
 }
 
 const regiaoDoPlano = () => screen.findByRole("region", { name: "Plano de divisão" })
-const partes = () => screen.getByRole("list", { name: "Partes do plano" })
+const partes = () => screen.getByRole("list", { name: "Potes do plano" })
 const legenda = (nome: string) => within(partes()).getByRole("listitem", { name: nome })
 const barra = () => screen.getByRole("img", { name: /^Divisão do salário/ })
 
@@ -165,7 +165,7 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
     expect(within(legenda("Guardar")).getByRole("button", { name: "Escolher para onde vai Guardar" })).toBeInTheDocument()
     expect(within(legenda("Essenciais")).queryByRole("button", { name: /Escolher para onde vai/ })).not.toBeInTheDocument()
     expect(legenda("Reserva")).toHaveTextContent("R$ 300,00")
-    expect(screen.getByText("Plano ativo: 3 partes")).toBeInTheDocument()
+    expect(screen.getByText("Plano ativo: 3 potes")).toBeInTheDocument()
   })
 
   it("\"Escolher destino\" abre o editor com o foco no destino da parte", async () => {
@@ -322,8 +322,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
   it("trocar de modelo com mudanças pede confirmação antes de descartar", async () => {
     render(<SalarioPage />)
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
-    await userEvent.clear(screen.getByLabelText("Nome da parte 3"))
-    await userEvent.type(screen.getByLabelText("Nome da parte 3"), "Viagem")
+    await userEvent.clear(screen.getByLabelText("Nome do pote 3"))
+    await userEvent.type(screen.getByLabelText("Nome do pote 3"), "Viagem")
 
     await userEvent.click(screen.getByRole("button", { name: "Trocar de modelo" }))
     let confirmacao = await screen.findByRole("alertdialog")
@@ -331,7 +331,7 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
     await userEvent.click(within(confirmacao).getByRole("button", { name: "Continuar editando" }))
 
     await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
-    expect(screen.getByLabelText("Nome da parte 3")).toHaveValue("Viagem")
+    expect(screen.getByLabelText("Nome do pote 3")).toHaveValue("Viagem")
 
     await userEvent.click(screen.getByRole("button", { name: "Trocar de modelo" }))
     confirmacao = await screen.findByRole("alertdialog")

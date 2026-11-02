@@ -252,7 +252,7 @@ export function GestaoDoSalario() {
   const status = !plano
     ? null
     : plano.has_plan
-      ? `Plano ativo: ${modeloDoPlanoSalvo?.name ?? `${plano.parts.length} ${plano.parts.length === 1 ? "parte" : "partes"}`}`
+      ? `Plano ativo: ${modeloDoPlanoSalvo?.name ?? `${plano.parts.length} ${plano.parts.length === 1 ? "pote" : "potes"}`}`
       : "Sem plano ainda"
 
   return (

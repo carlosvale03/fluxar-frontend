@@ -89,7 +89,7 @@ export function SobreAParte({
         <p className="font-medium">{parte.nome}</p>
         <p className="text-muted-foreground">{parte.significado}</p>
         <p className="text-xs text-muted-foreground">
-          Parte do modelo {modelo.nome}, com {parte.percentual}% do salário.
+          Pote do modelo {modelo.nome}, com {parte.percentual}% do salário.
         </p>
         {modelo.fonte && <Fonte fonte={modelo.fonte} />}
       </PopoverContent>

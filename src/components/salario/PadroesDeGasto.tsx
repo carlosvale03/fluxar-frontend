@@ -46,7 +46,7 @@ export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProp
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Padrões de gasto</SheetTitle>
-          <SheetDescription>A média dos 3 últimos meses de cada categoria. O previsto do mês parte destes valores.</SheetDescription>
+          <SheetDescription>A média dos 3 últimos meses de cada categoria. O previsto do mês começa por estes valores.</SheetDescription>
         </SheetHeader>
 
         {!dados ? (

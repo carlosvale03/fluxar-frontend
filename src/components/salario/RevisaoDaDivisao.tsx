@@ -37,7 +37,7 @@ const SAIDAS_VISIVEIS = 6
 // Espera entre a troca da parte de uma saída e o novo cálculo
 const ESPERA_DO_RECALCULO = 300
 // SALARIO-73: a divisão sem transferências, só com as saídas descontadas
-const SAIDAS_COBRIRAM = "Nenhuma transferência a fazer: as saídas já cobriram as partes."
+const SAIDAS_COBRIRAM = "Nenhuma transferência a fazer: as saídas já cobriram os potes."
 // SALARIO-74: a recusa do backend quando o total da revisão mudou
 const DIVISAO_MUDOU = "A divisão mudou desde a revisão. Confira de novo antes de gerar."
 
@@ -146,7 +146,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
       if (numero === sequencia.current) aplicar(descontada, { ajustes: {}, escolhas: sugeridas })
     } catch (erro) {
       if (numero !== sequencia.current) return
-      tratarErro(erro, { mensagemPadrao: "Não foi possível descontar as saídas da divisão. Escolha as partes de novo." })
+      tratarErro(erro, { mensagemPadrao: "Não foi possível descontar as saídas da divisão. Escolha os potes de novo." })
       // Fica a prévia sem desconto, com todas as saídas em "Não descontar"
       aplicar(primeira, { ajustes: {}, escolhas: Object.fromEntries(saidas.map((saida) => [saida.id, null])) })
     }
@@ -316,7 +316,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
             onValueChange={(valor) => escolherParte(saida.id, valor)}
             disabled={gerando}
           >
-            <SelectTrigger aria-label={`Parte de ${descricao}`} className="h-10 min-w-0 flex-1 rounded-md text-sm">
+            <SelectTrigger aria-label={`Pote de ${descricao}`} className="h-10 min-w-0 flex-1 rounded-md text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -395,7 +395,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
         {passou > 0 && (
           <p role="status" className="flex items-center gap-1.5 rounded-r-md border border-border border-l-[3px] border-l-warn bg-card px-3 py-2 text-xs font-medium text-warn">
             <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-            Passou {formatarMoeda(item.exceeded)} do valor da parte
+            Passou {formatarMoeda(item.exceeded)} do valor do pote
           </p>
         )}
         {id && (
@@ -418,7 +418,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
             {/* SALARIO-30 e SALARIO-66: o ajuste troca o valor da parte, e as saídas saem dele depois */}
             {saidas.length > 0 && (
               <p id={`ajuste-de-${id}`} className="text-xs text-muted-foreground">
-                Valor da parte antes de descontar as saídas
+                Valor do pote antes de descontar as saídas
               </p>
             )}
           </div>
@@ -471,7 +471,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                       Saídas desde o salário
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      O que já saiu da conta do salário desde que ele caiu. Escolha de qual parte saiu cada valor.
+                      O que já saiu da conta do salário desde que ele caiu. Escolha de qual pote saiu cada valor.
                     </p>
                   </div>
                   {saidas.length ? (
@@ -504,14 +504,14 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                       {transacoes.map((item) => linhaDoItem(item, true))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-muted-foreground">{soSaidas ? SAIDAS_COBRIRAM : "Nenhuma parte do plano gera lançamento."}</p>
+                    <p className="text-sm text-muted-foreground">{soSaidas ? SAIDAS_COBRIRAM : "Nenhum pote do plano gera lançamento."}</p>
                   )}
                 </div>
 
                 {ficam.length > 0 && (
                   <div className="space-y-2">
                     <h3 className="label text-muted-foreground">Ficam na conta do salário</h3>
-                    <ul className="space-y-2" aria-label="Partes que ficam na conta do salário">
+                    <ul className="space-y-2" aria-label="Potes que ficam na conta do salário">
                       {ficam.map((item) => linhaDoItem(item, false))}
                     </ul>
                   </div>
@@ -542,7 +542,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                 {semDestino && (
                   <p className="flex items-center gap-1.5 text-xs font-medium text-destructive">
                     <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                    Escolha para onde vai cada parte do plano antes de gerar.
+                    Escolha para onde vai cada pote do plano antes de gerar.
                   </p>
                 )}
 

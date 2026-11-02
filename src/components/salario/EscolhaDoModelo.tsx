@@ -24,7 +24,7 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar }
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-0.5">
           <h3 className="text-sm font-medium">Escolha um modelo</h3>
-          <p className="text-sm text-muted-foreground">Comece por um modelo conhecido e ajuste as partes depois.</p>
+          <p className="text-sm text-muted-foreground">Comece por um modelo conhecido e ajuste os potes depois.</p>
         </div>
         {onCancelar && (
           <Button variant="ghost" className="h-10 shrink-0 rounded-md px-3 self-start" onClick={onCancelar}>

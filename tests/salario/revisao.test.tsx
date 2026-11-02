@@ -120,7 +120,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
     expect(guardar).toHaveTextContent("Viagem")
     expect(guardar).toHaveTextContent("R$ 600,00")
     expect(guardar).toHaveTextContent("10/10/2026")
-    expect(within(janela).getByRole("list", { name: "Partes que ficam na conta do salário" })).toHaveTextContent("Essenciais")
+    expect(within(janela).getByRole("list", { name: "Potes que ficam na conta do salário" })).toHaveTextContent("Essenciais")
     expect(within(janela).getByTestId("total-da-divisao")).toHaveTextContent("R$ 600,00")
     expect(within(janela).getByTestId("livre-da-divisao")).toHaveTextContent("R$ 2.400,00")
     expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-1" })
@@ -205,9 +205,9 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
       }),
     })
     const janela = await abrirRevisao()
-    await within(janela).findByRole("list", { name: "Partes que ficam na conta do salário" })
+    await within(janela).findByRole("list", { name: "Potes que ficam na conta do salário" })
 
-    expect(within(janela).getByText("Nenhuma parte do plano gera lançamento.")).toBeInTheDocument()
+    expect(within(janela).getByText("Nenhum pote do plano gera lançamento.")).toBeInTheDocument()
     await userEvent.click(within(janela).getByRole("checkbox", { name: "Confirmo que fiz essas transferências no banco" }))
     expect(botaoGerar().textContent?.replace(/\s/g, " ")).toBe("Gerar 0 lançamentos de R$ 0,00")
     expect(botaoGerar()).toBeDisabled()
@@ -226,7 +226,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
 
     await userEvent.click(within(janela).getByRole("checkbox", { name: "Confirmo que fiz essas transferências no banco" }))
 
-    expect(within(janela).getByText("Escolha para onde vai cada parte do plano antes de gerar.")).toBeInTheDocument()
+    expect(within(janela).getByText("Escolha para onde vai cada pote do plano antes de gerar.")).toBeInTheDocument()
     expect(botaoGerar()).toBeDisabled()
   })
 

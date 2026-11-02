@@ -104,14 +104,14 @@ describe("Explicações na página", { timeout: 15000 }, () => {
 
     await userEvent.click(within(linhaDoModelo("Personalizado")).getByRole("button", { name: "Como funciona" }))
     expect(linhaDoModelo("Personalizado")).toHaveTextContent(
-      "Monte as partes do seu jeito. Comece pelo que precisa pagar e pelo que quer guardar.",
+      "Monte os potes do seu jeito. Comece pelo que precisa pagar e pelo que quer guardar.",
     )
   })
 
   it("no resumo, a parte conhecida tem o botão que explica o que ela é, com a obra", async () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
-    const partes = await screen.findByRole("list", { name: "Partes do plano" })
+    const partes = await screen.findByRole("list", { name: "Potes do plano" })
 
     await userEvent.click(within(partes).getByRole("button", { name: "O que é Dispensáveis" }))
 
@@ -130,7 +130,7 @@ describe("Explicações na página", { timeout: 15000 }, () => {
     expect(explicacao).toHaveTextContent("Fonte: T. Harv Eker, Os Segredos da Mente Milionária (2005)")
     await userEvent.keyboard("{Escape}")
 
-    const nome = screen.getByLabelText("Nome da parte 4")
+    const nome = screen.getByLabelText("Nome do pote 4")
     await userEvent.clear(nome)
     await userEvent.type(nome, "Curso de inglês")
     expect(screen.queryByRole("button", { name: /^O que é Curso/ })).not.toBeInTheDocument()

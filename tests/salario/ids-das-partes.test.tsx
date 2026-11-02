@@ -96,10 +96,10 @@ describe("Id das partes ao salvar o plano de divisão", { timeout: 15000 }, () =
   it("a parte nova adicionada no editor vai sem id, e as do plano salvo com o delas", async () => {
     render(<SalarioPage />)
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar parte" }))
-    await userEvent.type(screen.getByLabelText("Nome da parte 4"), "Lazer")
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
+    await userEvent.type(screen.getByLabelText("Nome do pote 4"), "Lazer")
     // Valor fixo: os percentuais do plano salvo já somam 100%
-    const lazer = within(screen.getByRole("list", { name: "Partes do plano" })).getByRole("listitem", { name: "Lazer" })
+    const lazer = within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: "Lazer" })
     await userEvent.click(within(lazer).getByRole("button", { name: "R$" }))
     await userEvent.type(screen.getByLabelText("Valor de Lazer"), "200")
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))

@@ -123,7 +123,7 @@ const saidaNaRevisao = (janela: HTMLElement, descricao: string) =>
   within(within(janela).getByRole("list", { name: "Saídas desde o salário" })).getByRole("listitem", { name: descricao })
 
 async function escolher(janela: HTMLElement, descricao: string, opcao: string) {
-  await userEvent.click(within(janela).getByRole("combobox", { name: `Parte de ${descricao}` }))
+  await userEvent.click(within(janela).getByRole("combobox", { name: `Pote de ${descricao}` }))
   await userEvent.click(await screen.findByRole("option", { name: opcao }))
 }
 
@@ -132,7 +132,7 @@ async function abrirRevisao() {
   await screen.findByRole("region", { name: "Plano de divisão" })
   await userEvent.click(await screen.findByRole("button", { name: /Dividir/ }))
   const janela = await dialogo()
-  await within(janela).findAllByRole("list", { name: /Transações que serão criadas|Partes que ficam/ })
+  await within(janela).findAllByRole("list", { name: /Transações que serão criadas|Potes que ficam/ })
   return janela
 }
 
@@ -187,11 +187,11 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     expect(chamadasDaPrevia()[0]).toEqual({ receipt: "rec-1" })
     expect(chamadasDaPrevia()[1]).toEqual({ receipt: "rec-1", outflows: SUGERIDAS })
 
-    expect(within(janela).getByText("O que já saiu da conta do salário desde que ele caiu. Escolha de qual parte saiu cada valor.")).toBeInTheDocument()
+    expect(within(janela).getByText("O que já saiu da conta do salário desde que ele caiu. Escolha de qual pote saiu cada valor.")).toBeInTheDocument()
     const mercado = saidaNaRevisao(janela, "Mercado")
     expect(mercado).toHaveTextContent("06/10 · Saída (Alimentação)")
     expect(mercado).toHaveTextContent("R$ 130,00")
-    expect(within(mercado).getByRole("combobox", { name: "Parte de Mercado" })).toHaveTextContent("Essenciais")
+    expect(within(mercado).getByRole("combobox", { name: "Pote de Mercado" })).toHaveTextContent("Essenciais")
     expect(mercado).toHaveTextContent("Sugerida")
     const aporte = saidaNaRevisao(janela, "Guardar para a viagem")
     expect(aporte).toHaveTextContent("07/10 · Aporte em Viagem")
@@ -208,7 +208,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     expect(parteNaRevisao(janela, "Essenciais")).toHaveTextContent("Já gasto R$ 130,00")
     expect(parteNaRevisao(janela, "Dispensáveis")).not.toHaveTextContent("Já gasto")
     // O ajuste troca o valor da parte antes de descontar as saídas
-    expect(within(guardar).getByLabelText("Ajustar Guardar")).toHaveAccessibleDescription("Valor da parte antes de descontar as saídas")
+    expect(within(guardar).getByLabelText("Ajustar Guardar")).toHaveAccessibleDescription("Valor do pote antes de descontar as saídas")
 
     expect(within(janela).getByTestId("recebido-da-divisao")).toHaveTextContent("R$ 3.000,00")
     expect(within(janela).getByTestId("gasto-da-divisao")).toHaveTextContent("R$ 230,00")
@@ -255,7 +255,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     try {
       const pessoa = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
       const escolherNaHora = async (descricao: string, opcao: string) => {
-        await pessoa.click(within(janela).getByRole("combobox", { name: `Parte de ${descricao}` }))
+        await pessoa.click(within(janela).getByRole("combobox", { name: `Pote de ${descricao}` }))
         await pessoa.click(await screen.findByRole("option", { name: opcao }))
       }
       await escolherNaHora("Mercado", "Dispensáveis")
@@ -285,16 +285,16 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     await escolher(janela, "Fatura de setembro", "Guardar")
 
     await vi.waitFor(() =>
-      expect(within(parteNaRevisao(janela, "Guardar")).getByRole("status")).toHaveTextContent("Passou R$ 150,00 do valor da parte"),
+      expect(within(parteNaRevisao(janela, "Guardar")).getByRole("status")).toHaveTextContent("Passou R$ 150,00 do valor do pote"),
     )
-    const ficam = within(janela).getByRole("list", { name: "Partes que ficam na conta do salário" })
+    const ficam = within(janela).getByRole("list", { name: "Potes que ficam na conta do salário" })
     // Sem transação, a parte não diz "Transferir": mostra o que resta dela
     expect(within(ficam).getByRole("listitem", { name: "Guardar" })).toHaveTextContent("Resta R$ 0,00")
     expect(within(ficam).getByRole("listitem", { name: "Guardar" })).not.toHaveTextContent("Transferir")
     expect(within(ficam).getByRole("listitem", { name: "Dispensáveis" })).toHaveTextContent("Fica na conta R$ 900,00")
     expect(within(janela).queryByRole("list", { name: "Lançamentos que serão criados" })).not.toBeInTheDocument()
     // SALARIO-73: sem transferência, mas com saídas descontadas, a divisão ainda pode ser gravada
-    expect(within(janela).getByText("Nenhuma transferência a fazer: as saídas já cobriram as partes.")).toBeInTheDocument()
+    expect(within(janela).getByText("Nenhuma transferência a fazer: as saídas já cobriram os potes.")).toBeInTheDocument()
     expect(botaoGerar()).toHaveTextContent("Gerar a divisão sem transferências")
     expect(botaoGerar()).toBeDisabled()
     await userEvent.click(within(janela).getByRole("checkbox", { name: "Confirmo a divisão com as saídas descontadas" }))
@@ -324,7 +324,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     await userEvent.click(botaoGerar())
 
     expect(await within(janela).findByRole("heading", { name: "Divisão gerada" })).toBeInTheDocument()
-    expect(janela).toHaveTextContent("Nenhuma transferência a fazer: as saídas já cobriram as partes.")
+    expect(janela).toHaveTextContent("Nenhuma transferência a fazer: as saídas já cobriram os potes.")
     expect(janela).toHaveTextContent("Descontou R$ 880,00 em 3 saídas.")
     expect(within(janela).queryByRole("list", { name: "Lançamentos criados" })).not.toBeInTheDocument()
 

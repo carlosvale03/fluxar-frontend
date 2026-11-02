@@ -60,7 +60,7 @@ function comReferencias(refs: ReferenciasDoSalario) {
 }
 
 const legenda = (nome: string) =>
-  within(screen.getByRole("list", { name: "Partes do plano" })).getByRole("listitem", { name: nome })
+  within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: nome })
 
 beforeEach(() => {
   vi.clearAllMocks()

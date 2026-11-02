@@ -150,9 +150,14 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
   // O coletor recebe as entradas empilhadas e solta os potes empilhados
   const somaEsquerda = faixasDasOrigens.reduce((s, f) => s + f, 0)
   const somaDireita = faixasDosDestinos.reduce((s, f) => s + f, 0)
-  let entrada = (altura - somaEsquerda) / 2
-  let saida = (altura - somaDireita) / 2
+  const entrada = (altura - somaEsquerda) / 2
+  const saida = (altura - somaDireita) / 2
   const topoDoColetor = Math.min(entrada, saida)
+  // Onde cada fita chega e sai do coletor, uma depois da outra
+  const noColetor = (inicio: number, faixas: number[]) =>
+    faixas.map((_, i) => inicio + faixas.slice(0, i).reduce((s, f) => s + f, 0))
+  const chegadas = noColetor(entrada, faixasDasOrigens)
+  const saidas = noColetor(saida, faixasDosDestinos)
   const alturaDoColetor = Math.max(somaEsquerda, somaDireita)
 
   const corDoDestino = (d: Destino) => (d.indice === null ? "var(--az-serie-outros)" : varDaParte(d.indice))
@@ -187,8 +192,7 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
       >
         {origens.map((o, i) => {
           const linha = linhasDasOrigens[i]
-          const d = fita(0, linha.topoDaFaixa, linha.faixa, COLETOR, entrada, linha.faixa)
-          entrada += linha.faixa
+          const d = fita(0, linha.topoDaFaixa, linha.faixa, COLETOR, chegadas[i], linha.faixa)
           return <path key={o.chave} d={d} style={{ fill: "var(--az-info)" }} fillOpacity={0.18} />
         })}
         <rect
@@ -200,8 +204,7 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
         />
         {destinos.map((destino, i) => {
           const linha = linhasDosDestinos[i]
-          const d = fita(COLETOR + LARGURA_DO_COLETOR, saida, linha.faixa, 100, linha.topoDaFaixa, linha.faixa)
-          saida += linha.faixa
+          const d = fita(COLETOR + LARGURA_DO_COLETOR, saidas[i], linha.faixa, 100, linha.topoDaFaixa, linha.faixa)
           return (
             <path
               key={destino.chave}

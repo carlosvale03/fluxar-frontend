@@ -14,7 +14,7 @@ interface EtapasDoPlanoProps {
   onEscolherReceitas: () => void
 }
 
-const ETAPAS = ["Entradas do salário", "Modelo", "Partes"] as const
+const ETAPAS = ["Entradas do salário", "Modelo", "Potes"] as const
 
 // O guia de quem ainda não tem plano: receitas de salário (no painel ao
 // lado), modelo e partes. AZ-28: o progresso fica à vista; a volta para o

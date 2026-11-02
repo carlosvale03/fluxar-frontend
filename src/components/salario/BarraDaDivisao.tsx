@@ -26,7 +26,7 @@ export function PontoDaCor({ className }: { className: string }) {
 export function BarraDaDivisao({ barra, className }: { barra: Barra; className?: string }) {
   const visiveis = barra.fatias.filter((f) => f.centesimos > 0)
   const descricao = [
-    ...visiveis.map((f) => `${f.nome || "Parte sem nome"} ${textoDoPercentual(f.centesimos)}`),
+    ...visiveis.map((f) => `${f.nome || "Pote sem nome"} ${textoDoPercentual(f.centesimos)}`),
     ...(barra.livre > 0 ? [`Livre ${textoDoPercentual(barra.livre)}`] : []),
   ].join(", ")
 

@@ -111,7 +111,7 @@ export function ResumoDoPlano({
     <div role="region" aria-label="Plano de divisão" className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          As partes são atendidas na ordem da lista. O que sobrar fica livre na conta do salário.
+          Os potes são atendidos na ordem da lista. O que sobrar fica livre na conta do salário.
         </p>
         <div className="flex shrink-0 flex-wrap gap-2 self-start">
           <Button variant="ghost" className="h-10 px-3" onClick={onTrocarModelo}>
@@ -128,14 +128,14 @@ export function ResumoDoPlano({
         {base ? (
           <p className="text-xs text-muted-foreground tabular-nums">
             {textoDaBase(base, referencias?.month_salary)}
-            {temFixas && ". Os percentuais valem sobre o que sobra depois das partes em R$."}
+            {temFixas && ". Os percentuais valem sobre o que sobra depois dos potes em R$."}
           </p>
         ) : barra.fixasForaDaBarra > 0 ? (
-          <p className="text-xs text-muted-foreground">Partes em R$ entram na barra quando você simula um valor.</p>
+          <p className="text-xs text-muted-foreground">Potes em R$ entram na barra quando você simula um valor.</p>
         ) : null}
       </div>
 
-      <ul className="divide-y divide-border" aria-label="Partes do plano">
+      <ul className="divide-y divide-border" aria-label="Potes do plano">
         {partes.map((parte, indice) => {
           const destino = destinoDaParte(parte)
           const historico = porcentagemNoHistorico(parte.reference, referencias)
@@ -185,7 +185,7 @@ export function ResumoDoPlano({
             <PontoDaCor className={`mt-1.5 ${COR_DO_LIVRE}`} />
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="text-sm font-medium">Livre</p>
-              <p className="text-xs text-muted-foreground">Não vai para nenhuma parte</p>
+              <p className="text-xs text-muted-foreground">Não vai para nenhum pote</p>
             </div>
             <div className="shrink-0 text-right">
               <p className="text-sm font-semibold tabular-nums">
