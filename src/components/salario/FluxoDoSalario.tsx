@@ -188,7 +188,9 @@ export function FluxoDoSalario({ total, entradas, potes }: FluxoDoSalarioProps) 
         aria-hidden
         viewBox={`0 0 100 ${altura}`}
         preserveAspectRatio="none"
-        className={cn("h-full w-full overflow-visible", !reduzido && "animate-az-draw")}
+        // A altura fixa impede o SVG de crescer pela proporção do viewBox
+        style={{ height: altura }}
+        className={cn("w-full overflow-visible", !reduzido && "animate-az-draw")}
       >
         {origens.map((o, i) => {
           const linha = linhasDasOrigens[i]
