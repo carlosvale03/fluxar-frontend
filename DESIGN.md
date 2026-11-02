@@ -359,13 +359,13 @@ Estados:
 | **Barra de rota** | Bullet chart: trilha de 6px em `elevated`; zona de tolerância em `tolerance`; preenchimento em `text-secondary`; marca vertical de 2px no limite. Acima do limite, preenchimento e valor em `warn` e ícone de alerta. | "R$ 1.416 / 1.200" e o desvio em %. | Rotas |
 
 | **Pote** | Recipiente de 44×52px com borda de 2px na cor do pote e um líquido que sobe até a razão previsto ÷ valor; o topo do líquido é uma onda lenta. Acima de 100%, borda e líquido em `warn`. | "Previsto R$ 1.365 · Livre R$ 1.075" ao lado; "Passa R$ 190" quando estoura. | Potes da Partilha; serve também para Destinos e Rotas. |
-| **Fluxo do dinheiro** | Fitas em SVG das entradas para os destinos, largura proporcional ao valor, cor de cada destino com opacidade de 30%, barra fina na chegada e o nome com o valor ao lado. | Rótulo para leitor de tela com cada origem e destino em reais. No celular vira a barra de 100% da divisão. | Topo do Plano do mês; candidato a bloco da Ponte de Comando. |
+| **Fluxo do dinheiro** | Fitas em SVG das entradas para os destinos, largura proporcional ao valor, cor de cada destino com opacidade de 30%, barra fina na chegada e o nome com o valor ao lado. | Rótulo para leitor de tela com cada origem e destino em reais. No celular vira a barra de 100% da divisão. | Etapa 2 (Entradas) da Partilha; candidato a bloco da Ponte de Comando. |
 
 Os cinco têm o valor em texto visível e um rótulo para leitor de tela com valor, limite e situação ("Mercado: R$ 1.416 de R$ 1.200, 18% acima do limite"). A cor nunca é a única informação.
 
 ### Quadrado de categoria
 
-Toda lista de categorias (Plano do mês, Rotas, Diário de Bordo, Cartas) mostra a categoria com um quadrado de 32 a 40px, cantos de 10px, fundo na cor da categoria com 15% de opacidade e o ícone dela na própria cor. Sem cor ou ícone cadastrados: cor neutra (`text-secondary`) e a inicial do nome. O nome da categoria usa `body-strong` com 15px, nunca menor que os valores da linha. As linhas têm 56px ou mais e se separam por divisória `border-subtle`.
+Toda lista de categorias (Partilha, Rotas, Diário de Bordo, Cartas) mostra a categoria com um quadrado de 32 a 40px, cantos de 10px, fundo na cor da categoria com 15% de opacidade e o ícone dela na própria cor. Sem cor ou ícone cadastrados: cor neutra (`text-secondary`) e a inicial do nome. O nome da categoria usa `body-strong` com 15px, nunca menor que os valores da linha. As linhas têm 56px ou mais e se separam por divisória `border-subtle`.
 
 ### Barra de ação fixa
 
@@ -492,56 +492,96 @@ O personalizador de blocos que já existe (`dashboard-customizer`) continua. O l
 
 ---
 
-## 7.1 Partilha: Plano do mês
+## 7.1 Partilha: o fluxo do mês
 
-O Plano do mês é a tela que o produto mais se propõe a entregar (D-18). Ela precisa responder, de cima para baixo e só de passar o olho: quanto entrou, para onde vai, o que falta decidir e o que fazer agora. Esboço navegável publicado em 01/11/2026.
+A Partilha (`/salario`) é a tela que o produto mais se propõe a entregar (D-18). É um caminho só, de cima para baixo, para um mês: **Plano → Entradas → Potes → Aplicação** (`fluxo.md` do backend, AD-064). Não existe outra seção que divida o salário. Ela precisa responder, só de passar o olho: como o salário se divide, quanto entrou, para onde vai, o que falta decidir e o que fazer agora.
 
-### Hierarquia
+### Estrutura
 
-1. **Mês e etapas:** "Novembro de 2026" com a troca de mês e, à direita, as três etapas (Entradas, Potes, Aplicar), cada uma com o seu estado. A etapa da vez fica marcada.
-2. **Salário e fluxo:** o total do mês em `display-xl`, as entradas que o formam e o fluxo do dinheiro das entradas para os potes.
-3. **A distribuir:** só quando há categorias sem pote. Faixa com borda tracejada e fundo `info` a 5%; cada categoria é uma pílula com o quadrado de categoria, o previsto e a sugestão de pote; "Aceitar sugestões" à direita.
-4. **Potes:** uma coluna, um cartão por pote: o pote (medição), nome em `display-s`, a regra (55%, R$ 500), a barra do previsto na cor do pote, o valor em `value-l` e o livre em `inflow` ou "Passa R$ X" em `warn`. Abre e fecha; pote estourado vem aberto. Dentro, as categorias em linhas com o quadrado de categoria, o nome, a origem do valor ("Média de ago a out", "Certos do mês"), o botão "Usar R$ X de outubro" e o previsto editável.
-5. **Barra de ação fixa:** previsto total, livre total, aviso de pote estourado e "Aplicar nas Rotas". Depois de aplicar, vira o selo "Aplicado nas Rotas em dd/mm".
+- **Coluna única** de até 1080px; todas as seções têm a mesma largura. 48px entre as etapas.
+- **Topo:** "Partilha" (`h1`, o único da página) com a linha de apoio, o seletor do mês (‹ Novembro de 2026 ›) e o indicador das 4 etapas: "Passo N de 4" e uma âncora por etapa, com o número num círculo e o estado em texto (Concluída, A da vez, Pendente). A da vez tem borda e fundo `info` e `aria-current="step"`; a concluída troca o número pelo check em `inflow`. Clicar rola suavemente até a seção e põe o foco nela (sem rolagem animada com movimento reduzido).
+- **Cada etapa** é uma `section` com o mesmo cabeçalho: número no círculo, título (`h2`) em Archivo 20px, uma linha de explicação em 15px `text-secondary`, à direita o selo do estado com ícone e o que falta ("Confirme as entradas", "2 categorias a distribuir", "Falta aplicar nas Rotas") e, abaixo do selo, as ações secundárias da etapa.
+- **Conteúdo numa superfície só:** `bg-card`, borda de 1px, cantos de 12px, 24px de respiro (16px no celular). Sem cartão dentro de cartão: listas internas usam divisórias `border-subtle`; destaques usam fundo tingido sem borda.
+
+### As etapas
+
+1. **Plano.** O modelo ("Modelo Seis potes", com a obra), a barra de 100% da divisão sobre o salário do mês e os potes numa grade de 1, 2 ou 3 colunas, em blocos da mesma altura a partir de 2 colunas. Cada bloco tem o fundo tingido com a cor do pote (9%), o ponto da cor, o nome em 15px/600, a regra em mono (55%, R$ 500,00), a explicação do pote em até 3 linhas com "Saber mais" e, no rodapé, o destino (conta, meta ou "Fica na conta do salário") ou "Escolher para onde vai" em `warn`. Ações: "Trocar de modelo" e "Editar plano"; o editor e a escolha do modelo abrem no mesmo lugar. Sem plano salvo, a etapa é a escolha do modelo, e as etapas 2 a 4 ficam pendentes com uma linha do que falta.
+2. **Entradas.** "Salário de novembro" com o total em `display-xl` (centavos em `text-muted`), a origem e a média como dica. Cada entrada é uma linha: data em mono, descrição sem truncar e conta, valor em `inflow` alinhado à direita, e o estado "Dividida em dd/mm" (`inflow`, check) ou "A dividir" (`warn`, relógio). No celular a linha quebra em duas. Abaixo, na mesma superfície, o fluxo do dinheiro das entradas para os potes. Ações: "Categorias de salário" (painel lateral) e "Escolher entradas" (painel lateral das receitas da janela do mês).
+3. **Potes.** "A distribuir" no topo, num bloco tingido com `info` a 5%, sem borda; depois a lista dos potes com divisórias e "Fora dos potes" por último. Cada pote é uma linha: o pote (medição) na cor dele, o nome em 16px/600, a regra, a barra do previsto, "Previsto R$ X · Já saiu R$ Y · N categorias", o valor em mono e o livre em `inflow` ou "Passa R$ X" em `warn` com ícone; abaixo, o botão de informação com a linha curta da explicação. Abre e fecha as categorias; o pote estourado vem aberto. Pote sem categoria vira uma linha compacta: ponto da cor, nome, regra, "Sem categorias · Adicionar" e o valor. Ações: "Padrões de gasto" e "Novo gasto planejado".
+4. **Aplicação.** Duas linhas de ação, nesta ordem, cada uma com ícone, título, explicação, o estado em texto e ícone e o botão à direita: **Limites nas Rotas** ("Vai criar N Rotas e atualizar M"; depois, o selo "Aplicado") e **Dinheiro nos potes** (cada entrada a dividir com "Dividir", que abre a revisão da divisão; as divididas com o estado; e as divisões recentes com "Desfazer").
+
+### Barra de ação fixa
+
+Fixa no rodapé da página (acima do menu inferior no celular), ocupando o próprio espaço no fim da página para não cobrir o conteúdo: previsto de total, livre, "N potes passam do valor" ou "Todos os potes cabem", e a **próxima ação pendente da etapa 4** como o único botão dourado da página: "Aplicar nas Rotas", depois "Dividir Bolsa IC" e, com tudo feito, o selo "Mês aplicado". Com o editor do plano aberto, pede para salvar o plano.
 
 ### Wireframe (desktop)
 
 ```
-PARTILHA · PLANO DO MÊS                     (✓ Entradas) (2 Potes) (3 Aplicar)
-‹  Novembro de 2026  ›
-┌────────────────────────────────────────────────────────────────────────┐
-│ SALÁRIO DE NOVEMBRO                                 [✎ Escolher entradas]│
-│ R$ 4.437,00   2 entradas · média dos últimos meses R$ 4.703,69          │
-│ [Bolsa IC 4.000] ═══════╗          ╔══ ▌ Necessidades      R$ 2.440,35  │
-│                         ║  ███  ═══╬══ ▌ Liberdade fin.    R$   443,70  │
-│ [Vale 437]     ═════════╝          ╚══ ▌ … Doações         R$   221,85  │
-└────────────────────────────────────────────────────────────────────────┘
-┌ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┐
-  ◇ A distribuir (3)                                   [Aceitar sugestões]
-  (▣ Lanche R$ 56 · Sugerido: Diversão) (▣ Saúde R$ 350 · …) (▣ Setup …)
-└ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
-Potes
-┌────────────────────────────────────────────────────────────────────────┐
-│ ▟▙ Necessidades 55%                                     R$ 2.440,35  ˅ │
-│ ██████████████░░░░░░░░░  Previsto R$ 1.365 · 3 categorias  Livre 1.075 │
-│   ▣ Casa        Certos do mês R$ 350                         [ 350,00 ] │
-│   ▣ Transporte  Média de ago a out (↺ Usar R$ 650 de outubro) [ 812,21 ] │
-└────────────────────────────────────────────────────────────────────────┘
-═══════════════════════════════════════════════════════════════════════════
- Previsto R$ 3.210,88 de R$ 4.437 · Livre R$ 1.226 · 1 pote passa  [Aplicar nas Rotas]
+PARTILHA                                                   ‹ Novembro de 2026 ›
+O salário do mês, do plano até o dinheiro em cada pote
+Passo 4 de 4
+[✓ Plano · Concluída] [✓ Entradas · Concluída] [✓ Potes · Concluída] [④ Aplicação · A da vez]
+
+(✓) Plano                                                        (✓ Concluída)
+    Como o salário se divide…                     ⇄ Trocar de modelo [✎ Editar plano]
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Modelo Seis potes · T. Harv Eker, Os Segredos da Mente Milionária (2005)       │
+│ ████████████████████████▌██████▌█████▌██████▌█████▌███                        │
+│ ┌ ● Necessidades   55% ┐ ┌ ● Liberdade fin.  10% ┐ ┌ ● Poupança …     10% ┐   │
+│ │ Saídas do dia a dia… │ │ Dinheiro para investir│ │ Guardar para compras│   │
+│ │ → Fica na conta      │ │ → Nubank Caixinha     │ │ ⚠ Escolher para onde│   │
+│ └──────────────────────┘ └───────────────────────┘ └─────────────────────┘   │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+(✓) Entradas                         ⚙ Categorias de salário [✎ Escolher entradas]
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Salário de novembro                                                          │
+│ R$ 4.437,00    2 entradas confirmadas · Média dos últimos meses R$ 4.703,69  │
+│ 30/10  Bolsa IC           Nubank            R$ 4.000,00      ◷ A dividir      │
+│ 30/10  Vale alimentação   Caju                R$ 437,00      ✓ Dividida em 01/11│
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ [fluxo das entradas para os potes]                                           │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+(3) Potes                            ⚙ Padrões de gasto  ≡+ Novo gasto planejado
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ░ A distribuir (2)  (▣ Lanche R$ 56 · Sugerido: Diversão [Aceitar]) [Aceitar…]│
+│ ▟▙ Necessidades 55%  ██████████░░░░░            R$ 2.440,35  Livre R$ 1.075 ˅ │
+│    Previsto R$ 1.365 · Já saiu R$ 300 · 2 categorias                         │
+│    ⓘ Saídas do dia a dia: moradia, alimentação…                              │
+│ ● Doações 5%  ⓘ  Sem categorias · + Adicionar                     R$ 221,85  │
+│ Fora dos potes · 1 categoria                       Total previsto R$ 150,00 ˅ │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+(4) Aplicação                                          (◉ Falta aplicar nas Rotas)
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ⛕ Limites nas Rotas · ◉ Vai criar 8 Rotas e atualizar 2    [Aplicar nas Rotas]│
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ ⑂ Dinheiro nos potes · ◉ 1 entrada a dividir                                  │
+│    Bolsa IC  30/10 · Nubank                     R$ 4.000,00        [Dividir]  │
+│    Divisões recentes · Vale: R$ 437,00, recebida em 30/10/2026   ↶ Desfazer   │
+└──────────────────────────────────────────────────────────────────────────────┘
+══════════════════════════════════════════════════════════════════════════════
+ Previsto R$ 2.118,90 de R$ 4.437 · Livre R$ 2.318 · ⚠ 1 pote passa  [Aplicar nas Rotas]
 ```
+
+### Tipografia, cor e alinhamento
+
+- Nada abaixo de 13px; corpo em 14 a 15px; nome de categoria e de pote em 15 a 16px com peso 600; valores em Plex Mono de 14 a 16px com `tabular-nums`, alinhados à direita; o total em `display-xl`; rótulos e valores na mesma linha de base.
+- Cor só por tokens. O mesmo pote tem a mesma cor (`--az-serie-N` pela posição no plano, `corDaParte`/`varDaParte`) no bloco da etapa 1, no fluxo, no nível e na barra do previsto da etapa 3. O ouro aparece só na próxima ação da barra fixa. Sem borda colorida só na lateral: avisos usam fundo tingido e ícone (AD-062).
+- Alvos de 40px ou mais; foco visível em todos os controles; todo estado tem ícone e texto, além da cor.
 
 ### Movimento da tela
 
-- Ao abrir: os blocos entram em sequência (`motion-enter`), o fluxo se desenha da esquerda para a direita (`motion-draw`) e o líquido de cada pote sobe (`motion-fill`), um pote depois do outro.
-- Aceitar uma sugestão: a pílula da categoria vai até o cartão do pote (transição de layout), e o nível e os números do pote se atualizam.
-- Editar um previsto: o nível e a barra do pote acompanham o novo valor; ao passar do valor do pote, a cor muda para `warn` na mesma transição.
-- Aplicar: o botão vira o selo de concluído (`motion-done`) e a etapa 3 ganha a marca de concluída.
+- Ao abrir: o topo e as quatro etapas entram em sequência (`motion-enter`, 50ms entre elas), o fluxo se desenha (`motion-draw`) e o líquido de cada pote sobe (`motion-fill`).
+- Abrir e fechar um pote: as categorias aparecem e saem por opacidade e transformação (`framer-motion`), sem animar a altura.
+- Aceitar uma sugestão: a pílula vai até o pote (transição de layout `layoutId`).
+- Aplicar: a ação vira o selo "Aplicado" com o pulso único (`motion-done`), e a barra passa para a próxima ação.
 - Com `prefers-reduced-motion`, tudo aparece pronto e a onda fica parada.
 
 ### Celular
 
-O fluxo vira a barra de 100% da divisão; os potes ficam fechados, menos os estourados; a linha da categoria quebra o previsto para baixo do nome; a barra de ação fica acima do menu inferior.
+Em 375px, sem rolagem horizontal: o indicador vira uma grade de 2 por 2; o cabeçalho da etapa põe o selo e as ações abaixo do título; a grade de potes vira 1 coluna (sem altura igualada); a linha da entrada quebra em duas; os potes ficam fechados, menos os estourados; as pílulas de "A distribuir" quebram a sugestão para baixo; a barra fixa fica acima do menu inferior e o fim da página reserva o espaço dela.
 
 ---
 
