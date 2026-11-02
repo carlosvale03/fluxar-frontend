@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { LayoutGroup } from "framer-motion"
-import { ChevronLeft, ChevronRight, Info, ListPlus, Lock, SlidersHorizontal } from "lucide-react"
+import { CheckCircle2, ChevronLeft, ChevronRight, Info, ListPlus, Lock, SlidersHorizontal } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ADistribuir } from "@/components/salario/ADistribuir"
+import { AssistenteDoPlano, CONFIGURACAO_SALVA } from "@/components/salario/AssistenteDoPlano"
 import { BarraDeAcaoDoMes } from "@/components/salario/BarraDeAcaoDoMes"
 import { EntradasDoMes } from "@/components/salario/EntradasDoMes"
 import { EtapasDoMes, type LugarDoMes } from "@/components/salario/EtapasDoMes"
@@ -136,6 +137,9 @@ export function PlanoDoMes({ temPlano, partesDoPlano, onIrParaPlano }: PlanoDoMe
   const [padroesAbertos, setPadroesAbertos] = useState(false)
   const [gastoAberto, setGastoAberto] = useState(false)
   const [gastoEmFoco, setGastoEmFoco] = useState<GastoPlanejado | null>(null)
+  // PMES-44 e PMES-45: o assistente fechado nesta visita, e se foi concluído
+  const [assistenteFechado, setAssistenteFechado] = useState(false)
+  const [configuracaoSalva, setConfiguracaoSalva] = useState(false)
   // Só a resposta do último mês pedido entra na tela
   const pedido = useRef(0)
   const blocoADistribuir = useRef<HTMLDivElement>(null)
@@ -226,10 +230,35 @@ export function PlanoDoMes({ temPlano, partesDoPlano, onIrParaPlano }: PlanoDoMe
     }
     if (!plano || !mes) return <Skeleton className="h-48 w-full rounded-lg" />
 
+    // PMES-40: na primeira vez, o assistente ocupa a seção
+    if (plano.first_time && plano.editable && !assistenteFechado) {
+      return (
+        <AssistenteDoPlano
+          plano={plano}
+          mes={mes}
+          onPlano={setPlano}
+          onRecarregar={recarregar}
+          reduzido={reduzido}
+          onFechar={(concluido) => {
+            setAssistenteFechado(true)
+            setConfiguracaoSalva(concluido)
+          }}
+        />
+      )
+    }
+
     return (
       // A transição de layout leva a categoria de "A distribuir" até o pote
       <LayoutGroup>
         <div className="flex flex-col gap-5">
+          {/* PMES-45 */}
+          {configuracaoSalva && (
+            <p role="status" className="flex items-center gap-2 rounded-md bg-inflow/10 px-3 py-2 text-sm text-fg">
+              <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-inflow" />
+              {CONFIGURACAO_SALVA}
+            </p>
+          )}
+
           <Bloco ordem={0} reduzido={reduzido} nome="etapas" className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-center gap-1">
