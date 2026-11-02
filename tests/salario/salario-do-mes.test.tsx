@@ -1,17 +1,20 @@
 import { render, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import SalarioPage from "@/app/(app)/salario/page"
 import type { User } from "@/contexts/auth-context"
 import { api } from "@/services/apiClient"
-import type { PlanoDoSalario, ReferenciasDoSalario } from "@/types/salario"
+import type { PlanoDoMes, PlanoDoSalario, ReferenciasDoSalario } from "@/types/salario"
 
 import { usuario } from "../permissoes/acesso"
-import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, parte, recebimento, referencias, resposta } from "./dados"
+import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, parte, planoDoMes, referencias, resposta } from "./dados"
 
-// PMES-50: com as entradas de novembro confirmadas, a prévia do "Seu plano"
-// usa o total do mês, com "Com o salário de novembro (R$ X)". PMES-51: sem
-// elas, continua com o salário recebido mais recente.
+// PMES-50 no fluxo da Partilha: a base da etapa 1 (a barra e o editor) é o
+// salário do mês na tela, com "Com o salário de novembro (R$ X)". Sem o
+// plano do mês, vale o salário do mês das referências e, sem ele, a média. O
+// salário recebido mais recente deixou de ser base, com a lista dos salários
+// a dividir (AD-064).
 
 const auth = vi.hoisted(() => ({ user: null as User | null }))
 const estadoDoAuth = () => ({ user: auth.user, isLoading: false, refreshUser: vi.fn() })
@@ -45,10 +48,9 @@ const PLANO: PlanoDoSalario = {
   salary_categories: ["cat-salario"],
 }
 
-// O salário recebido mais recente é o vale de R$ 437,00
-function comReferencias(refs: ReferenciasDoSalario) {
+function comDados(refs: ReferenciasDoSalario, mes: PlanoDoMes | null) {
   const dados: Record<string, unknown> = {
-    "/salary/pending/": [recebimento({ amount: "437.00", date: "2026-10-30" })],
+    "/salary/month-plan/": mes,
     "/salary/references/": refs,
     "/salary/plan/": PLANO,
     "/salary/models/": MODELOS,
@@ -59,33 +61,40 @@ function comReferencias(refs: ReferenciasDoSalario) {
   get.mockImplementation(((url: string) => resposta(dados[url] ?? [])) as typeof api.get)
 }
 
-const legenda = (nome: string) =>
-  within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: nome })
+// No editor, o quanto cada pote recebe sobre a base
+async function recebeNoEditor(nome: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
+  return within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: nome })
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
   auth.user = usuario()
 })
 
-describe("Salário do mês na prévia do Seu plano", { timeout: 15000 }, () => {
-  it("com as entradas de novembro confirmadas, a prévia usa o total do mês", async () => {
-    comReferencias({ ...referencias(), month_salary: { year: 2026, month: 11, amount: "4437.00" } })
+describe("Salário do mês na etapa 1", { timeout: 15000 }, () => {
+  it("com o plano do mês, a base é o total de novembro", async () => {
+    comDados(referencias(), planoDoMes({ total: "4437.00" }))
     render(<SalarioPage />)
 
-    expect(await screen.findByText(/^Com o salário de novembro \(R\$\s4\.437,00\)/)).toBeInTheDocument()
-    await vi.waitFor(() => expect(legenda("Necessidades")).toHaveTextContent("R$ 2.440,35"))
-    expect(legenda("Necessidades")).toHaveTextContent("55%")
-    expect(screen.queryByText(/^Com o salário recebido/)).not.toBeInTheDocument()
-    // O campo da simulação vem com o mesmo valor
-    expect((screen.getByLabelText("Valor do salário") as HTMLInputElement).value).toMatch(/4\.437,00/)
+    expect(await screen.findByText(/Com o salário de novembro \(R\$\s4\.437,00\)/)).toBeInTheDocument()
+    expect(await recebeNoEditor("Necessidades")).toHaveTextContent("Recebe R$ 2.440,35")
+    expect(screen.queryByText(/Com o salário recebido/)).not.toBeInTheDocument()
   })
 
-  it("sem entradas confirmadas no mês, mantém o salário recebido mais recente", async () => {
-    comReferencias(referencias())
+  it("sem o plano do mês, vale o salário do mês das referências", async () => {
+    comDados({ ...referencias(), month_salary: { year: 2026, month: 11, amount: "437.00" } }, null)
     render(<SalarioPage />)
 
-    expect(await screen.findByText(/^Com o salário recebido \(R\$\s437,00\)/)).toBeInTheDocument()
-    await vi.waitFor(() => expect(legenda("Necessidades")).toHaveTextContent("R$ 240,35"))
-    expect(screen.queryByText(/^Com o salário de novembro/)).not.toBeInTheDocument()
+    expect(await screen.findByText(/Com o salário de novembro \(R\$\s437,00\)/)).toBeInTheDocument()
+    expect(await recebeNoEditor("Necessidades")).toHaveTextContent("Recebe R$ 240,35")
+  })
+
+  it("sem salário no mês, a base é a média do histórico", async () => {
+    comDados(referencias(), null)
+    render(<SalarioPage />)
+
+    expect(await screen.findByText(/Com a média do seu salário \(R\$\s3\.000,00\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/Com o salário de novembro/)).not.toBeInTheDocument()
   })
 })

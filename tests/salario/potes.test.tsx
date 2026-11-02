@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -16,7 +16,6 @@ import {
   PLANO_SALVO,
   SEM_PLANO,
   categoriaDoMes,
-  recebimento,
   referencias,
   resposta,
 } from "./dados"
@@ -81,7 +80,6 @@ const PLANO_DO_MES: PlanoDoMes = {
 
 function comPlano(plano: PlanoDoSalario) {
   const dados: Record<string, unknown> = {
-    "/salary/pending/": [recebimento()],
     "/salary/references/": referencias(),
     "/salary/plan/": plano,
     "/salary/models/": MODELOS,
@@ -111,7 +109,9 @@ describe("Potes nos textos da Partilha", { timeout: 15000 }, () => {
     await screen.findByRole("list", { name: "Potes do plano" })
     await screen.findByRole("region", { name: "Salário de novembro" })
 
-    expect(screen.getByText("Os potes são atendidos na ordem da lista. O que sobrar fica livre na conta do salário.")).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Plano de divisão" })).toHaveTextContent(
+      "Os potes são atendidos na ordem; o que sobra fica livre na conta do salário.",
+    )
     expect(textoDe(document.body)).not.toMatch(PARTE)
   })
 
@@ -126,13 +126,12 @@ describe("Potes nos textos da Partilha", { timeout: 15000 }, () => {
     expect(textoDe(document.body)).not.toMatch(PARTE)
   })
 
-  it("sem plano, o guia de modelos fala em potes", async () => {
+  it("sem plano, a escolha de modelos fala em potes", async () => {
     comPlano(SEM_PLANO)
     render(<SalarioPage />)
 
-    const guia = await screen.findByRole("list", { name: "Etapas do plano" })
-    expect(within(guia).getAllByRole("listitem")[2]).toHaveTextContent("Etapa 3: Potes")
+    await screen.findByRole("region", { name: "Escolha do modelo" })
     expect(screen.getByText("Comece por um modelo conhecido e ajuste os potes depois.")).toBeInTheDocument()
-    expect(textoDe(screen.getByRole("region", { name: "Seu plano" }))).not.toMatch(PARTE)
+    expect(textoDe(screen.getByRole("region", { name: "Plano" }))).not.toMatch(PARTE)
   })
 })

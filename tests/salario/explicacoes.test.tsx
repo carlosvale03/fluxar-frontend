@@ -9,7 +9,7 @@ import { api } from "@/services/apiClient"
 import type { PlanoDoSalario } from "@/types/salario"
 
 import { usuario } from "../permissoes/acesso"
-import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, PLANO_SALVO, SEM_PLANO, referencias, resposta } from "./dados"
+import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, PLANO_SALVO, SEM_PLANO, categoriaDoMes, planoDoMes, referencias, resposta } from "./dados"
 
 // SALARIO-57: o que cada modelo e cada parte significam, com a obra de origem,
 // em "Como funciona" na escolha e no botão de informação ao lado da parte
@@ -38,8 +38,13 @@ const get = vi.mocked(api.get)
 
 function comPlano(plano: PlanoDoSalario) {
   const dados: Record<string, unknown> = {
-    "/salary/pending/": [],
     "/salary/references/": referencias(),
+    // Dispensáveis com Lazer, para a etapa 3 mostrar o pote com categorias
+    "/salary/month-plan/": planoDoMes({
+      parts: planoDoMes().parts!.map((p) =>
+        p.id === "p-dis" ? { ...p, categories: [categoriaDoMes({ category: "cat-lazer", category_name: "Lazer", part: "p-dis" })] } : p,
+      ),
+    }),
     "/salary/plan/": plano,
     "/salary/models/": MODELOS,
     "/accounts/": CONTAS,
@@ -108,16 +113,33 @@ describe("Explicações na página", { timeout: 15000 }, () => {
     )
   })
 
-  it("no resumo, a parte conhecida tem o botão que explica o que ela é, com a obra", async () => {
+  it("na etapa 1, cada pote do plano mostra a explicação dele, a mesma do \"Como funciona\"", async () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
     const partes = await screen.findByRole("list", { name: "Potes do plano" })
 
-    await userEvent.click(within(partes).getByRole("button", { name: "O que é Dispensáveis" }))
+    expect(within(partes).getByRole("listitem", { name: "Dispensáveis" })).toHaveTextContent(
+      "O que deixa a vida melhor mas pode ser cortado: lazer, restaurantes, assinaturas",
+    )
+    expect(within(partes).getByRole("listitem", { name: "Guardar" })).toHaveTextContent(
+      "Reserva de emergência, aposentadoria, investimentos e pagamento extra de dívidas.",
+    )
+  })
 
-    const explicacao = await screen.findByRole("dialog")
+  it("na etapa 3, o pote tem a linha curta da explicação e o botão que abre o texto inteiro, com a obra", async () => {
+    comPlano(PLANO_SALVO)
+    render(<SalarioPage />)
+    const potes = await screen.findByRole("group", { name: "Potes do mês" })
+    const dispensaveis = within(potes).getByRole("region", { name: "Dispensáveis" })
+
+    expect(dispensaveis).toHaveTextContent("O que deixa a vida melhor mas pode ser cortado")
+    await userEvent.click(within(dispensaveis).getByRole("button", { name: "O que é Dispensáveis" }))
+
+    const explicacao = await screen.findByRole("dialog", { name: "Sobre Dispensáveis" })
     expect(explicacao).toHaveTextContent("O que deixa a vida melhor mas pode ser cortado: lazer, restaurantes, assinaturas")
     expect(explicacao).toHaveTextContent("Fonte: Elizabeth Warren e Amelia Warren Tyagi, All Your Worth (2005)")
+    // O pote vazio, na linha compacta, também tem o botão
+    expect(within(within(potes).getByRole("region", { name: "Guardar" })).getByRole("button", { name: "O que é Guardar" })).toBeInTheDocument()
   })
 
   it("no editor, o botão segue o nome da parte enquanto ele é digitado", async () => {

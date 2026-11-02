@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 
 function Fonte({ fonte }: { fonte: FonteDoModelo }) {
   return (
-    <p className="text-xs text-muted-foreground">
+    <p className="text-[13px] text-muted-foreground">
       Fonte: {fonte.autores}, <em>{fonte.obra}</em> ({fonte.ano})
     </p>
   )
@@ -81,6 +81,7 @@ export function SobreAParte({
           size="icon"
           className={cn("h-10 w-10 shrink-0 rounded-md text-muted-foreground hover:text-foreground", className)}
           aria-label={`O que é ${nome.trim()}`}
+          title={`O que é ${nome.trim()}`}
         >
           <Info aria-hidden />
         </Button>
@@ -88,11 +89,62 @@ export function SobreAParte({
       <PopoverContent aria-label={`Sobre ${parte.nome}`} className="w-80 max-w-[calc(100vw-2rem)] space-y-2 rounded-md text-sm">
         <p className="font-medium">{parte.nome}</p>
         <p className="text-muted-foreground">{parte.significado}</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Pote do modelo {modelo.nome}, com {parte.percentual}% do salário.
         </p>
         {modelo.fonte && <Fonte fonte={modelo.fonte} />}
       </PopoverContent>
     </Popover>
+  )
+}
+
+// Acima disto, o texto fica em 3 linhas com "Saber mais"
+const LIMITE_DO_TEXTO = 110
+
+// Fluxo da Partilha, etapa 1: a explicação do pote visível no bloco dele, em
+// até 3 linhas, com "Saber mais" quando o texto é longo. A mesma do "Como
+// funciona" do modelo (SALARIO-57)
+export function ExplicacaoDoPote({ nome, codigoDoModelo }: { nome: string; codigoDoModelo?: string | null }) {
+  const [inteira, setInteira] = useState(false)
+  const id = useId()
+  const explicacao = explicacaoDaParte(nome, codigoDoModelo)
+  if (!explicacao) {
+    return <p className="text-[14px] leading-[21px] text-fg-secondary">Pote criado por você.</p>
+  }
+  const { parte, modelo } = explicacao
+  const longa = parte.significado.length > LIMITE_DO_TEXTO
+
+  return (
+    <div className="space-y-1">
+      <p id={id} className={cn("text-[14px] leading-[21px] text-fg-secondary", longa && !inteira && "line-clamp-3")}>
+        {parte.significado}
+      </p>
+      {inteira && modelo.fonte && <Fonte fonte={modelo.fonte} />}
+      {longa && (
+        <button
+          type="button"
+          aria-expanded={inteira}
+          aria-controls={id}
+          aria-label={`${inteira ? "Mostrar menos" : "Saber mais"} sobre ${nome.trim()}`}
+          onClick={() => setInteira((atual) => !atual)}
+          className="-ml-1 inline-flex min-h-10 items-center rounded-md px-1 text-[14px] font-medium text-fg underline underline-offset-4 hover:text-fg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {inteira ? "Mostrar menos" : "Saber mais"}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// Fluxo da Partilha, etapa 3: a linha curta da explicação, ao lado do botão
+// que abre o texto inteiro
+export function LinhaDaExplicacao({ nome, codigoDoModelo }: { nome: string; codigoDoModelo?: string | null }) {
+  const explicacao = explicacaoDaParte(nome, codigoDoModelo)
+  if (!explicacao) return null
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <SobreAParte nome={nome} codigoDoModelo={codigoDoModelo} className="-ml-2.5" />
+      <p className="min-w-0 truncate text-[14px] text-fg-secondary">{explicacao.parte.significado}</p>
+    </div>
   )
 }

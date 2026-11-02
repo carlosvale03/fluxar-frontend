@@ -61,7 +61,7 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, 
                 <div className="min-w-0 flex-1 space-y-2.5">
                   <div className="space-y-0.5">
                     <p className="text-sm font-medium">{modelo.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[13px] text-muted-foreground">
                       {modelo.book ? (
                         <>
                           {modelo.author}, <em>{modelo.book}</em>
@@ -81,7 +81,7 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, 
                           null,
                         )}
                       />
-                      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
                         {modelo.parts.map((parte, indice) => {
                           const historico = porcentagemNoHistorico(parte.reference, referencias)
                           return (

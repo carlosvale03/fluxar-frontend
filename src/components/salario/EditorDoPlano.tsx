@@ -184,11 +184,8 @@ interface EditorDoPlanoProps {
   contas: Account[]
   metas: Goal[]
   referencias: ReferenciasDoSalario | null
-  // SALARIO-63: o campo da simulação, o mesmo do resumo
-  valorSimulado: string
-  onValorSimulado: (valor: string) => void
-  // O salário recebido mais recente, base das prévias sem valor simulado
-  valorRecebido?: string
+  // O salário do mês na tela, base das prévias; sem ele, a média
+  salarioDoMes?: { month: number; amount: string } | null
   onSalvo: (plano: PlanoDoSalario) => void
   onTrocarModelo: () => void
   // Com plano salvo: volta ao plano como estava
@@ -208,9 +205,7 @@ export function EditorDoPlano({
   contas,
   metas,
   referencias,
-  valorSimulado,
-  onValorSimulado,
-  valorRecebido,
+  salarioDoMes = null,
   onSalvo,
   onTrocarModelo,
   onCancelar,
@@ -262,7 +257,7 @@ export function EditorDoPlano({
   // O cofrinho de cada meta, pelo nome da conta, quando a conta está na lista
   const cofrinhoDaMeta = (meta: Goal) => contas.find((c) => c.id === meta.account)?.name
 
-  const baseDaBarra = baseDaPrevia(valorSimulado, valorRecebido, referencias?.history.salary_average)
+  const baseDaBarra = baseDaPrevia(null, salarioDoMes?.amount, referencias?.history.salary_average)
   const base = baseDaBarra?.centavos ?? null
   const barra = montarBarra(
     partes.map((p) => ({ nome: p.name.trim(), regra: p.rule_type, valor: valorEnviado(p) })),
@@ -501,26 +496,13 @@ export function EditorDoPlano({
       <div className="space-y-2">
         <BarraDaDivisao barra={barra} />
         {baseDaBarra ? (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {textoDaBase(baseDaBarra, referencias?.month_salary)}
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            {textoDaBase(baseDaBarra, salarioDoMes)}
             {temFixas && ". Os percentuais valem sobre o que sobra depois dos potes em R$."}
           </p>
         ) : barra.fixasForaDaBarra > 0 ? (
-          <p className="text-xs text-muted-foreground">Potes em R$ entram na barra quando você simula um valor.</p>
+          <p className="text-[13px] text-muted-foreground">Potes em R$ entram na barra quando o mês tem salário.</p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="valor-simulado-no-editor" className="text-sm text-muted-foreground">
-            Simular com
-          </label>
-          <MoneyInput
-            id="valor-simulado-no-editor"
-            aria-label="Valor do salário"
-            value={valorSimulado}
-            placeholder="R$ 0,00"
-            className="h-10 w-40 rounded-md tabular-nums"
-            onValueChange={(valor) => onValorSimulado(valor ?? "")}
-          />
-        </div>
       </div>
 
       {partes.length === 0 ? (
@@ -676,7 +658,7 @@ export function EditorDoPlano({
                           <Fragment key={grupo.rotulo}>
                             <SelectSeparator />
                             <SelectGroup>
-                              <SelectLabel className="text-xs font-medium text-muted-foreground">{grupo.rotulo}</SelectLabel>
+                              <SelectLabel className="text-[13px] font-medium text-muted-foreground">{grupo.rotulo}</SelectLabel>
                               {grupo.contas.map((conta) => (
                                 <SelectItem key={conta.id} value={`ACCOUNT:${conta.id}`}>
                                   {conta.name}
@@ -689,7 +671,7 @@ export function EditorDoPlano({
                           <>
                             <SelectSeparator />
                             <SelectGroup>
-                              <SelectLabel className="text-xs font-medium text-muted-foreground">Destinos</SelectLabel>
+                              <SelectLabel className="text-[13px] font-medium text-muted-foreground">Destinos</SelectLabel>
                               {metasDeDestino.map((meta) => {
                                 const cofrinho = cofrinhoDaMeta(meta)
                                 return (
@@ -698,7 +680,7 @@ export function EditorDoPlano({
                                     {cofrinho && (
                                       <>
                                         {" "}
-                                        <span className="text-xs text-muted-foreground">no {cofrinho}</span>
+                                        <span className="text-[13px] text-muted-foreground">no {cofrinho}</span>
                                       </>
                                     )}
                                   </SelectItem>
@@ -711,7 +693,7 @@ export function EditorDoPlano({
                     </Select>
                   </div>
 
-                  <div className="space-y-0.5 pl-[18px] text-xs empty:hidden">
+                  <div className="space-y-0.5 pl-[18px] text-[13px] empty:hidden">
                     {fatia?.centavos != null &&
                       (fatia.reduzida ? (
                         <p className="font-medium text-warn tabular-nums">
