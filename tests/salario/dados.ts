@@ -179,6 +179,8 @@ export function saida(trocas: Partial<SaidaDoSalario> = {}): SaidaDoSalario {
     category_name: "Alimentação",
     suggested_part_id: null,
     part_id: null,
+    split: [],
+    after_transfer: null,
     ...trocas,
   }
 }

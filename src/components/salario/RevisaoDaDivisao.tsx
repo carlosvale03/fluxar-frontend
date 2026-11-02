@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { format } from "date-fns"
-import { AlertTriangle, ArrowRight, CheckCircle2, Scissors, Undo2 } from "lucide-react"
+import { AlertTriangle, ArrowRight, CheckCircle2, Plus, Scissors, Undo2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +23,7 @@ import type {
   AjustesDaDivisao,
   DivisaoDoSalario,
   ItemDaDivisaoCalculada,
+  PartilhaDaSaida,
   RevisaoDaDivisao as Revisao,
   SaidaDoSalario,
   SaidasDaDivisao,
@@ -40,6 +41,23 @@ const ESPERA_DO_RECALCULO = 300
 const SAIDAS_COBRIRAM = "Nenhuma transferência a fazer: as saídas já cobriram os potes."
 // SALARIO-74: a recusa do backend quando o total da revisão mudou
 const DIVISAO_MUDOU = "A divisão mudou desde a revisão. Confira de novo antes de gerar."
+// AD-065: a recusa da repartição que passa do valor da saída
+const SOMA_ACIMA = "A soma das partes passa do valor da saída."
+
+// AD-065: uma linha da repartição em edição; `amount` é o texto decimal do
+// MoneyInput ("400.00") ou vazio
+type LinhaDaReparticao = PartilhaDaSaida
+
+// As linhas completas, com pote e valor maior que zero, vão no pedido
+const partilhasDe = (linhas: LinhaDaReparticao[]): PartilhaDaSaida[] =>
+  linhas.filter((linha) => linha.part && paraCentavos(linha.amount || "0") > 0)
+
+const somaDe = (linhas: LinhaDaReparticao[]) =>
+  partilhasDe(linhas).reduce((soma, linha) => soma + paraCentavos(linha.amount), 0)
+
+// O que a saída desconta no pedido: o valor inteiro, a soma da repartição ou nada
+const descontadoDe = (saida: SaidaDoSalario) =>
+  saida.part_id ? paraCentavos(saida.amount) : (saida.split ?? []).reduce((soma, p) => soma + paraCentavos(p.amount), 0)
 
 interface Pedido {
   ajustes: AjustesDaDivisao
@@ -97,6 +115,8 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
   const [gerando, setGerando] = useState(false)
   const [resultado, setResultado] = useState<DivisaoDoSalario | null>(null)
   const [todasAsSaidas, setTodasAsSaidas] = useState(false)
+  // AD-065: as linhas de cada saída repartida, por id da saída
+  const [reparticoes, setReparticoes] = useState<Record<string, LinhaDaReparticao[]>>({})
 
   // SALARIO-37, SALARIO-79 e AD-007: uma chave nova a cada abertura da
   // revisão, reenviada em toda nova tentativa até o sucesso; fechar e abrir
@@ -111,6 +131,9 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // O recebimento aberto agora: a resposta da geração de outro não entra na tela
   const recebimentoAberto = useRef<string | null>(recebimentoId)
+  // As linhas da repartição de agora: o blur do valor chega antes de a troca
+  // do texto entrar no estado
+  const linhasAtuais = useRef<Record<string, LinhaDaReparticao[]>>({})
 
   const aplicar = (nova: Revisao, valores: Pedido) => {
     pedido.current = valores
@@ -166,6 +189,8 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     setRecalculando(false)
     setResultado(null)
     setTodasAsSaidas(false)
+    setReparticoes({})
+    linhasAtuais.current = {}
     void carregar(recebimentoId)
     // Só quando a revisão abre para um recebimento
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -246,6 +271,44 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     void recalcular({ escolhas: novas }, ESPERA_DO_RECALCULO)
   }
 
+  // AD-065: a repartição entra no pedido só com a soma até o valor da saída;
+  // acima dele, a mensagem fica junto da saída e a geração é bloqueada
+  const enviarReparticao = (saida: SaidaDoSalario, linhas: LinhaDaReparticao[]) => {
+    if (somaDe(linhas) > paraCentavos(saida.amount)) return
+    const novas = { ...pedido.current.escolhas, [saida.id]: partilhasDe(linhas) }
+    setEscolhas(novas)
+    void recalcular({ escolhas: novas }, ESPERA_DO_RECALCULO)
+  }
+
+  const trocarLinhas = (saida: SaidaDoSalario, linhas: LinhaDaReparticao[], enviar: boolean) => {
+    linhasAtuais.current = { ...linhasAtuais.current, [saida.id]: linhas }
+    setReparticoes((atuais) => ({ ...atuais, [saida.id]: linhas }))
+    if (enviar) enviarReparticao(saida, linhas)
+  }
+
+  // Começa com o pote escolhido (ou o sugerido) com a saída inteira
+  const repartir = (saida: SaidaDoSalario, potes: string[]) => {
+    const atual = escolhaDe(saida)
+    const pote = typeof atual === "string" ? atual : (saida.suggested_part_id ?? potes[0])
+    if (!pote) return
+    trocarLinhas(saida, [{ part: pote, amount: saida.amount }], true)
+  }
+
+  const voltarAUmPote = (saida: SaidaDoSalario) => {
+    const linhas = linhasAtuais.current[saida.id] ?? []
+    const { [saida.id]: _antigas, ...outras } = linhasAtuais.current
+    void _antigas
+    linhasAtuais.current = outras
+    setReparticoes(({ [saida.id]: _removida, ...resto }) => {
+      void _removida
+      return resto
+    })
+    const pote = linhas.find((linha) => linha.part)?.part ?? null
+    const novas = { ...pedido.current.escolhas, [saida.id]: pote }
+    setEscolhas(novas)
+    void recalcular({ escolhas: novas }, ESPERA_DO_RECALCULO)
+  }
+
   const gerar = async () => {
     if (!recebimentoId) return
     const id = recebimentoId
@@ -282,54 +345,203 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
   const semDestino = transacoes.some((item) => !item.destination_type)
   const saidas = revisao?.outflows ?? []
   const saidasVisiveis = todasAsSaidas ? saidas : saidas.slice(0, SAIDAS_VISIVEIS)
-  // SALARIO-72: o já gasto é a soma das saídas descontadas
-  const jaGasto = saidas.reduce((soma, saida) => soma + (saida.part_id ? paraCentavos(saida.amount) : 0), 0)
+  // SALARIO-72 e AD-065: o já gasto é a soma do que as saídas descontam
+  const jaGasto = saidas.reduce((soma, saida) => soma + descontadoDe(saida), 0)
   // SALARIO-73: sem transação, mas com saídas descontadas, a divisão ainda é
   // gravada, para registrar o desconto
-  const soSaidas = transacoes.length === 0 && saidas.some((saida) => saida.part_id)
+  const soSaidas = transacoes.length === 0 && saidas.some((saida) => descontadoDe(saida) > 0)
+  // AD-065: uma repartição acima do valor da saída bloqueia a geração
+  const reparticaoAcima = saidas.some(
+    (saida) => saida.id in reparticoes && somaDe(reparticoes[saida.id]) > paraCentavos(saida.amount),
+  )
   const confirmacao = soSaidas ? "Confirmo a divisão com as saídas descontadas" : "Confirmo que fiz essas transferências no banco"
 
   const escolhaDe = (saida: SaidaDoSalario) => (saida.id in escolhas ? escolhas[saida.id] : saida.part_id)
 
   const linhaDaSaida = (saida: SaidaDoSalario) => {
     const escolhida = escolhaDe(saida)
+    const inteira = typeof escolhida === "string" ? escolhida : null
     const descricao = saida.description || "Saída"
-    // As partes que recebem valor, mais a escolhida, para o Select mostrar o nome
+    const linhas = reparticoes[saida.id]
+    const usadas = new Set((linhas ?? []).map((linha) => linha.part))
+    // As partes que recebem valor, mais as escolhidas, para o Select mostrar o nome
     const partes = (revisao?.items ?? []).filter(
-      (item) => item.part_id && (paraCentavos(item.amount) > 0 || item.part_id === escolhida),
+      (item) => item.part_id && (paraCentavos(item.amount) > 0 || item.part_id === inteira || usadas.has(item.part_id)),
     )
-    const sugerida = escolhida !== null && escolhida === saida.suggested_part_id
+    const potes = partes.map((item) => item.part_id as string)
+    const sugerida = inteira !== null && inteira === saida.suggested_part_id
+    const valor = paraCentavos(saida.amount)
+    const repartido = linhas ? somaDe(linhas) : 0
+    const acima = repartido > valor
+    const idDoResumo = `reparticao-de-${saida.id}`
+    const ajuda = saida.after_transfer
     return (
-      <li key={saida.id} aria-label={descricao} className="p-3 space-y-2 sm:flex sm:items-center sm:gap-3 sm:space-y-0">
-        <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium" title={descricao}>{descricao}</p>
-            <p className="text-[13px] text-muted-foreground tabular-nums">
-              {format(lerData(saida.date), "dd/MM")} · {tipoDaSaida(saida, revisao?.items ?? [])}
-            </p>
+      <li key={saida.id} aria-label={descricao} className="space-y-3 p-3">
+        <div className="space-y-2 sm:flex sm:items-center sm:gap-3 sm:space-y-0">
+          <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium" title={descricao}>{descricao}</p>
+              <p className="text-[13px] text-muted-foreground tabular-nums">
+                {format(lerData(saida.date), "dd/MM")} · {tipoDaSaida(saida, revisao?.items ?? [])}
+              </p>
+            </div>
+            <p className="value-m">{formatarMoeda(saida.amount)}</p>
           </div>
-          <p className="value-m">{formatarMoeda(saida.amount)}</p>
+          {linhas ? (
+            <Button
+              variant="ghost"
+              className="h-10 px-3 sm:shrink-0"
+              disabled={gerando}
+              onClick={() => voltarAUmPote(saida)}
+            >
+              Voltar a um pote só
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2 sm:w-72 sm:shrink-0">
+              <Select
+                value={inteira ?? NAO_DESCONTAR}
+                onValueChange={(valor) => escolherParte(saida.id, valor)}
+                disabled={gerando}
+              >
+                <SelectTrigger aria-label={`Pote de ${descricao}`} className="h-10 min-w-0 flex-1 rounded-md text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {partes.map((item) => (
+                    <SelectItem key={item.part_id} value={item.part_id as string}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value={NAO_DESCONTAR}>Não descontar</SelectItem>
+                </SelectContent>
+              </Select>
+              {sugerida && <span className="text-[13px] font-medium text-muted-foreground">Sugerida</span>}
+              <Button
+                variant="ghost"
+                className="h-10 shrink-0 px-3"
+                aria-label={`Repartir ${descricao}`}
+                disabled={gerando || potes.length === 0}
+                onClick={() => repartir(saida, potes)}
+              >
+                Repartir
+              </Button>
+            </div>
+          )}
         </div>
-        <div className="flex items-center gap-2 sm:w-56 sm:shrink-0">
-          <Select
-            value={escolhida ?? NAO_DESCONTAR}
-            onValueChange={(valor) => escolherParte(saida.id, valor)}
-            disabled={gerando}
-          >
-            <SelectTrigger aria-label={`Pote de ${descricao}`} className="h-10 min-w-0 flex-1 rounded-md text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {partes.map((item) => (
-                <SelectItem key={item.part_id} value={item.part_id as string}>
-                  {item.name}
-                </SelectItem>
+        {linhas && (
+          <div className="space-y-2" role="group" aria-label={`Repartição de ${descricao}`}>
+            <ul className="space-y-2">
+              {linhas.map((linha, i) => {
+                const numero = i + 1
+                const opcoes = partes.filter(
+                  (item) => item.part_id === linha.part || !usadas.has(item.part_id as string),
+                )
+                const trocar = (troca: Partial<LinhaDaReparticao>, enviar: boolean) =>
+                  trocarLinhas(
+                    saida,
+                    (linhasAtuais.current[saida.id] ?? linhas).map((atual, j) => (j === i ? { ...atual, ...troca } : atual)),
+                    enviar,
+                  )
+                return (
+                  <li key={`${saida.id}-${numero}`} className="flex items-center gap-2">
+                    <Select value={linha.part} onValueChange={(pote) => trocar({ part: pote }, true)} disabled={gerando}>
+                      <SelectTrigger
+                        aria-label={`Pote ${numero} de ${descricao}`}
+                        className="h-10 min-w-0 flex-1 rounded-md text-sm"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {opcoes.map((item) => (
+                          <SelectItem key={item.part_id} value={item.part_id as string}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <MoneyInput
+                      aria-label={`Valor no pote ${numero} de ${descricao}`}
+                      aria-describedby={idDoResumo}
+                      aria-invalid={acima || undefined}
+                      value={linha.amount}
+                      className="h-10 w-32 shrink-0 text-sm"
+                      disabled={gerando}
+                      onValueChange={(texto) => trocar({ amount: texto ?? "" }, false)}
+                      onBlur={() => enviarReparticao(saida, linhasAtuais.current[saida.id] ?? linhas)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          e.currentTarget.blur()
+                        }
+                      }}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-10 w-10 shrink-0"
+                      aria-label={`Remover pote ${numero} de ${descricao}`}
+                      disabled={gerando || linhas.length === 1}
+                      onClick={() => trocarLinhas(saida, linhas.filter((_, j) => j !== i), true)}
+                    >
+                      <X aria-hidden="true" className="h-4 w-4" />
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                variant="ghost"
+                className="h-10 px-3"
+                disabled={gerando || potes.every((pote) => usadas.has(pote))}
+                onClick={() => {
+                  const livre = potes.find((pote) => !usadas.has(pote))
+                  if (livre) trocarLinhas(saida, [...linhas, { part: livre, amount: "" }], false)
+                }}
+              >
+                <Plus aria-hidden="true" /> Adicionar pote
+              </Button>
+              <p id={idDoResumo} className="text-right text-[13px] text-muted-foreground tabular-nums">
+                Repartido {formatarMoeda(deCentavos(repartido))} de {formatarMoeda(saida.amount)}
+                {!acima && (
+                  <>
+                    <span aria-hidden="true" className="mx-1">·</span>
+                    Não descontado {formatarMoeda(deCentavos(valor - repartido))}
+                  </>
+                )}
+              </p>
+            </div>
+            {acima && (
+              <p role="alert" className="flex items-center gap-1.5 text-[13px] font-medium text-destructive">
+                <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                {SOMA_ACIMA}
+              </p>
+            )}
+          </div>
+        )}
+        {/* AD-065: só ajuda; quanto daquilo veio da entrada quem decide é o usuário */}
+        {ajuda && ajuda.outflows.length > 0 && (
+          <div className="space-y-1 rounded-md bg-elevated px-3 py-2">
+            <p className="text-[13px] text-muted-foreground">
+              Na {ajuda.account_name}, depois de {format(lerData(saida.date), "dd/MM")}:
+            </p>
+            <ul aria-label={`Saídas de ${ajuda.account_name} depois da transferência`} className="space-y-0.5">
+              {ajuda.outflows.map((outra, i) => (
+                <li
+                  key={`${outra.date}-${outra.description}-${i}`}
+                  className="flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground"
+                >
+                  <span className="min-w-0 truncate">
+                    <span className="font-mono tabular-nums">{format(lerData(outra.date), "dd/MM")}</span>{" "}
+                    {outra.description}
+                    {outra.category_name && ` · ${outra.category_name}`}
+                  </span>
+                  <span className="shrink-0 font-mono tabular-nums">{formatarMoeda(outra.amount)}</span>
+                </li>
               ))}
-              <SelectItem value={NAO_DESCONTAR}>Não descontar</SelectItem>
-            </SelectContent>
-          </Select>
-          {sugerida && <span className="text-[13px] font-medium text-muted-foreground">Sugerida</span>}
-        </div>
+            </ul>
+          </div>
+        )}
       </li>
     )
   }
@@ -558,7 +770,9 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
 
                 <Button
                   className="h-11 w-full"
-                  disabled={!confirmado || (transacoes.length === 0 && !soSaidas) || semDestino || recalculando}
+                  disabled={
+                    !confirmado || (transacoes.length === 0 && !soSaidas) || semDestino || recalculando || reparticaoAcima
+                  }
                   loading={gerando}
                   onClick={gerar}
                 >

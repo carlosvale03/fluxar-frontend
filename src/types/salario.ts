@@ -107,8 +107,18 @@ export interface SaidaDoSalario {
   destination_name: string | null
   category_name: string | null
   suggested_part_id: string | null
-  // A parte escolhida no pedido, ecoada pela API
+  // A parte escolhida no pedido para a saída inteira, ecoada pela API
   part_id: string | null
+  // AD-065: a repartição do pedido entre os potes, ou [] quando não foi repartida
+  split: { part_id: string; amount: string }[]
+  // AD-065: na transferência para outra conta do usuário, as saídas dessa
+  // conta desde a transferência, só como ajuda para repartir; senão, null
+  after_transfer: SaidasDepoisDaTransferencia | null
+}
+
+export interface SaidasDepoisDaTransferencia {
+  account_name: string
+  outflows: { date: string; description: string; amount: string; category_name: string | null }[]
 }
 
 // SALARIO-29 e SALARIO-30: a revisão, sem gravar nada. Com saídas
@@ -125,8 +135,15 @@ export interface RevisaoDaDivisao {
 // Ajustes da revisão: id da parte para o valor ("450.00")
 export type AjustesDaDivisao = Record<string, string>
 
-// SALARIO-71: id da saída para o id da parte, ou null para não descontar
-export type SaidasDaDivisao = Record<string, string | null>
+// AD-065: quanto de uma saída sai de um pote ("400.00")
+export interface PartilhaDaSaida {
+  part: string
+  amount: string
+}
+
+// SALARIO-71 e AD-065: id da saída para o id da parte (a saída inteira), a
+// lista de potes com valores (a saída repartida) ou null para não descontar
+export type SaidasDaDivisao = Record<string, string | null | PartilhaDaSaida[]>
 
 // SALARIO-68: uma saída descontada na divisão (campos nulos se ela foi
 // apagada depois)
@@ -137,6 +154,8 @@ export interface SaidaDescontada {
   amount: string | null
   type: TipoDeSaida | null
   part_name: string | null
+  // AD-065: quanto saiu de cada pote; ausente nas divisões antigas
+  parts?: { part_name: string | null; amount: string }[]
 }
 
 // SALARIO-44: uma transação criada pela divisão
