@@ -299,7 +299,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     await vi.waitFor(() =>
       expect(within(parteNaRevisao(janela, "Guardar")).getByRole("status")).toHaveTextContent("Passou R$ 150,00 do valor do pote"),
     )
-    const ficam = within(janela).getByRole("list", { name: "Potes que ficam na conta do salário" })
+    const ficam = within(janela).getByRole("list", { name: "Potes que ficam na conta da entrada" })
     // Sem transação, a parte não diz "Transferir": mostra o que resta dela
     expect(within(ficam).getByRole("listitem", { name: "Guardar" })).toHaveTextContent("Resta R$ 0,00")
     expect(within(ficam).getByRole("listitem", { name: "Guardar" })).not.toHaveTextContent("Transferir")

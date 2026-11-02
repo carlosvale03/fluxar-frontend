@@ -149,4 +149,35 @@ describe("Aplicação do mês", () => {
     expect(rotas()).toHaveTextContent("Mês passado: só leitura.")
     expect(within(rotas()).queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
   })
+
+  // AD-066
+  it('"Limites nas Rotas" usa a prévia nova e diz que só as categorias em potes viram Rota', async () => {
+    mostrar(planoDoMes({ apply_preview: { create: 17, update: 2 } }))
+
+    expect(rotas()).toHaveTextContent("Vai criar 17 Rotas e atualizar 2")
+    expect(rotas()).toHaveTextContent("Só as categorias que estão em potes viram Rota.")
+    await userEvent.click(within(rotas()).getByRole("button", { name: "Aplicar nas Rotas" }))
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Só as categorias que estão em potes viram Rota.")
+  })
+
+  it('a entrada que já está numa conta do pote aparece "Já está em Necessidades", sem "Dividir"', () => {
+    const vale = { ...VALE, state: "ja_no_pote" as const, destination: { id: "p-ess", name: "Necessidades" } }
+    mostrar(planoDoMes({ applied: true, incomes: [BOLSA, vale] }))
+
+    const lista = within(dinheiro()).getByRole("list", { name: "Entradas para dividir" })
+    const linha = within(lista).getByRole("listitem", { name: "Vale" })
+    expect(linha).toHaveTextContent("Já está em Necessidades")
+    expect(within(linha).queryByRole("button")).not.toBeInTheDocument()
+    expect(within(lista).getByRole("button", { name: "Dividir Bolsa IC" })).toBeInTheDocument()
+    expect(dinheiro()).toHaveTextContent("1 entrada a dividir")
+  })
+
+  it("só com entradas que já estão nos potes, não há nada a dividir", () => {
+    const vale = { ...VALE, state: "ja_no_pote" as const, destination: { id: "p-ess", name: "Necessidades" } }
+    mostrar(planoDoMes({ applied: true, incomes: [vale] }))
+
+    expect(dinheiro()).toHaveTextContent("Nada a dividir: as entradas que faltam já estão nos potes.")
+    expect(dinheiro()).toHaveAttribute("data-acao-estado", "feita")
+    expect(within(dinheiro()).queryByRole("button", { name: /^Dividir/ })).not.toBeInTheDocument()
+  })
 })

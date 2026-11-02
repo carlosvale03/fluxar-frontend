@@ -121,7 +121,10 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
     expect(guardar).toHaveTextContent("Viagem")
     expect(guardar).toHaveTextContent("R$ 600,00")
     expect(guardar).toHaveTextContent("10/10/2026")
-    expect(within(janela).getByRole("list", { name: "Potes que ficam na conta do salário" })).toHaveTextContent("Essenciais")
+    // AD-066: o pote sem transferência fica na conta onde a entrada caiu
+    const ficam = within(janela).getByRole("list", { name: "Potes que ficam na conta da entrada" })
+    expect(within(ficam).getByRole("listitem", { name: "Essenciais" })).toHaveTextContent("Fica em Banco Azul")
+    expect(ficam).not.toHaveTextContent("conta do salário")
     expect(within(janela).getByTestId("total-da-divisao")).toHaveTextContent("R$ 600,00")
     expect(within(janela).getByTestId("livre-da-divisao")).toHaveTextContent("R$ 2.400,00")
     expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-1" })
@@ -206,7 +209,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
       }),
     })
     const janela = await abrirRevisao()
-    await within(janela).findByRole("list", { name: "Potes que ficam na conta do salário" })
+    await within(janela).findByRole("list", { name: "Potes que ficam na conta da entrada" })
 
     expect(within(janela).getByText("Nenhum pote do plano gera lançamento.")).toBeInTheDocument()
     await userEvent.click(within(janela).getByRole("checkbox", { name: "Confirmo que fiz essas transferências no banco" }))

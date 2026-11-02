@@ -17,6 +17,10 @@ import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
 import type { DivisaoDoSalario, MesDoPlano, PlanoDoMes } from "@/types/salario"
 
+// AD-066: só as categorias que estão em potes viram Rota
+export const SO_EM_POTES = "Só as categorias que estão em potes viram Rota."
+const EXPLICACAO_DAS_ROTAS = `O previsto de cada categoria vira a Rota dela no mês. ${SO_EM_POTES}`
+
 // PMES-48: "Vai criar 2 Rotas e atualizar 1"
 export function textoDaPrevia({ create, update }: { create: number; update: number }): string {
   return `Vai criar ${create} ${create === 1 ? "Rota" : "Rotas"} e atualizar ${update}`
@@ -61,7 +65,7 @@ export function AplicarNasRotas({ plano, mes, onPlano, onAplicado, destaque = fa
       </PopoverTrigger>
       <PopoverContent align="end" side={destaque ? "top" : "bottom"} className="w-72 space-y-3">
         <p className="text-[15px] font-semibold">{textoDaPrevia(previa)}</p>
-        <p className="text-[14px] text-fg-secondary">O previsto de cada categoria vira a Rota dela no mês.</p>
+        <p className="text-[14px] text-fg-secondary">{EXPLICACAO_DAS_ROTAS}</p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" className="h-10" onClick={() => setAberta(false)}>
             Cancelar
@@ -158,7 +162,9 @@ export function AplicacaoDoMes({
   const previa = plano.apply_preview ?? { create: 0, update: 0 }
   const entradas = plano.incomes ?? []
   const pendentes = entradas.filter(aDividir)
-  const divisiveis = entradas.filter((e) => e.division || e.can_divide)
+  // AD-066: a entrada que já está numa conta do pote dela aparece como "Já
+  // está em {pote}", sem "Dividir"
+  const divisiveis = entradas.filter((e) => e.division || e.can_divide || e.state === "ja_no_pote")
 
   const estadoDasRotas: EstadoDaAcao = plano.applied ? "feita" : plano.editable ? "a-fazer" : "esperando"
   const textoDasRotas = plano.applied
@@ -176,13 +182,15 @@ export function AplicacaoDoMes({
       ? "Nenhuma entrada do mês pode ser dividida agora."
       : pendentes.length
         ? `${pendentes.length} ${pendentes.length === 1 ? "entrada a dividir" : "entradas a dividir"}`
-        : "Todas as entradas foram divididas."
+        : divisiveis.every((e) => e.division)
+          ? "Todas as entradas foram divididas."
+          : "Nada a dividir: as entradas que faltam já estão nos potes."
 
   return (
     <div className="divide-y divide-border-subtle">
       <LinhaDeAcao
         titulo="Limites nas Rotas"
-        explicacao="O previsto de cada categoria vira a Rota dela no mês."
+        explicacao={EXPLICACAO_DAS_ROTAS}
         estado={estadoDasRotas}
         textoDoEstado={textoDasRotas}
         icone={<Route className="h-5 w-5" />}
@@ -210,7 +218,7 @@ export function AplicacaoDoMes({
 
       <LinhaDeAcao
         titulo="Dinheiro nos potes"
-        explicacao="Transfere para a conta de cada pote o valor dele, descontando o que já saiu da conta da entrada desde que ela caiu."
+        explicacao="Transfere para a primeira conta de cada pote o valor dele, descontando o que já saiu da conta da entrada desde que ela caiu."
         estado={estadoDoDinheiro}
         textoDoEstado={textoDoDinheiro}
         icone={<Split className="h-5 w-5" />}

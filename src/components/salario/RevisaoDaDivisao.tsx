@@ -340,6 +340,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     }
   }
 
+  const contaDaEntrada = revisao?.receipt.account_name ? `Fica em ${revisao.receipt.account_name}` : "Fica na conta da entrada"
   const transacoes = revisao?.items.filter((item) => item.generates_transaction) ?? []
   const ficam = revisao?.items.filter((item) => !item.generates_transaction) ?? []
   const semDestino = transacoes.some((item) => !item.destination_type)
@@ -582,9 +583,8 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
               </p>
             ) : (
               <p className="text-[13px] text-muted-foreground">
-                {item.destination_type === "SALARY_ACCOUNT" || !item.destination_type
-                  ? "Fica na conta do salário"
-                  : `${item.destination_name ?? ""}: não gera lançamento`}
+                {/* AD-066: o pote sem transferência fica na conta onde a entrada caiu */}
+                {contaDaEntrada}
               </p>
             )}
             {(transfere || gasto > 0) && (
@@ -722,8 +722,8 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
 
                 {ficam.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="label text-muted-foreground">Ficam na conta do salário</h3>
-                    <ul className="space-y-2" aria-label="Potes que ficam na conta do salário">
+                    <h3 className="label text-muted-foreground">Ficam na conta da entrada</h3>
+                    <ul className="space-y-2" aria-label="Potes que ficam na conta da entrada">
                       {ficam.map((item) => linhaDoItem(item, false))}
                     </ul>
                   </div>
@@ -743,7 +743,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                     <span className="value-m" data-testid="total-da-divisao">{formatarMoeda(revisao.total)}</span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Fica livre na conta do salário</span>
+                    <span className="text-muted-foreground">Fica livre na conta da entrada</span>
                     {/* O livre fica negativo quando as saídas passam do que sobra; mostrado como vem */}
                     <span className={cn("value-m", paraCentavos(revisao.free) < 0 && "text-destructive")} data-testid="livre-da-divisao">
                       {formatarMoeda(revisao.free)}
@@ -831,7 +831,7 @@ function ResultadoDaDivisao({
       )}
       {desconto && <p className="text-sm text-muted-foreground tabular-nums">{desconto}.</p>}
       <p className="text-sm text-muted-foreground">
-        Ficou livre na conta do salário:{" "}
+        Ficou livre na conta da entrada:{" "}
         <span className={cn("value-m", paraCentavos(divisao.free) < 0 ? "text-destructive" : "text-foreground")}>
           {formatarMoeda(divisao.free)}
         </span>
