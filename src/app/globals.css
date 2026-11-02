@@ -343,6 +343,24 @@ body {
   }
 }
 
+/* Movimento do Plano do mês (DESIGN.md §5 e §7.1): só transform, opacity e
+   clip-path. Os componentes só aplicam estas classes sem movimento reduzido. */
+/* motion-fill: o líquido do pote sobe até o nível */
+@utility animate-az-fill {
+  animation: az-encher 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes az-encher {
+  from { transform: translateY(100%); }
+}
+/* A onda no topo do líquido, o único movimento contínuo */
+@utility animate-az-onda {
+  animation: az-onda 3.2s linear infinite;
+}
+@keyframes az-onda {
+  from { transform: translateX(0); }
+  to { transform: translateX(-22px); }
+}
+
 @utility animate-spin-slow {
   animation: spin 3s linear infinite;
 }

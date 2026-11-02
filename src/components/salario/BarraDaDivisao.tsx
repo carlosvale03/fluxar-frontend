@@ -14,6 +14,9 @@ export const COR_DO_LIVRE = "bg-muted-foreground/30"
 
 export const corDaParte = (indice: number) => CORES[indice % CORES.length]
 
+// A mesma cor como valor de CSS, para borda, fill de SVG e fundos tingidos
+export const varDaParte = (indice: number) => `var(--az-serie-${(indice % CORES.length) + 1})`
+
 export function PontoDaCor({ className }: { className: string }) {
   return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full", className)} />
 }
