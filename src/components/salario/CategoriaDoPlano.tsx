@@ -61,6 +61,11 @@ export function origemDoPrevisto(categoria: CategoriaDoPlanoDoMes): string {
     case "sem_media":
       return "Sem média: gasto em menos de 2 dos 3 meses"
     case "media": {
+      // AD-066: o mês atípico ficou fora da média
+      const atipico = categoria.atypical
+      if (atipico) {
+        return `Média sem ${nomeDoMes(atipico.month)}: gasto atípico (${atipico.description} ${formatarMoeda(atipico.amount)})`
+      }
       const meses = categoria.average_months
       if (!meses.length) return "Média do mês"
       const primeiro = mesCurto(meses[0].month)

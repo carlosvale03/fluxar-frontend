@@ -77,7 +77,50 @@ beforeEach(() => {
   get.mockImplementation((() => resposta(CONSULTA)) as typeof api.get)
 })
 
-describe("Padrões de gasto", () => {
+describe("Médias de gasto", () => {
+  // Antes "Padrões de gasto"
+  it('o painel se chama "Médias de gasto"', async () => {
+    abrir()
+
+    await screen.findByRole("list", { name: "Médias por categoria" })
+    expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "Médias de gasto" })).toBeInTheDocument()
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("Padrões")
+  })
+
+  // AD-066: o mês com gasto acima de 3 vezes a mediana fica fora da média
+  it('o mês atípico aparece marcado "fora da média", com ícone', async () => {
+    get.mockImplementation((() =>
+      resposta({
+        months: [],
+        categories: [
+          {
+            category: "cat-transporte",
+            category_name: "Transporte",
+            part: null,
+            outside: false,
+            average: "310.00",
+            months: [
+              { year: 2026, month: 8, spent: "300.00", excluded: false },
+              { year: 2026, month: 9, spent: "320.00", excluded: false },
+              { year: 2026, month: 10, spent: "23523.00", excluded: true },
+            ],
+          },
+        ],
+      })) as typeof api.get)
+    abrir()
+
+    const meses = await screen.findByRole("list", { name: "Meses de Transporte" })
+    const itens = within(meses).getAllByRole("listitem")
+    expect(itens.map((m) => m.textContent?.replace(/\s/g, " "))).toEqual([
+      "agosto: R$ 300,00",
+      "setembro: R$ 320,00",
+      "outubro: R$ 23.523,00 fora da média",
+    ])
+    expect(itens[2]).toHaveAttribute("data-fora-da-media")
+    expect(itens[2].querySelector("svg")).toBeInTheDocument()
+    expect(itens[0]).not.toHaveAttribute("data-fora-da-media")
+  })
+
   it("pede a consulta do mês planejado", async () => {
     abrir()
 

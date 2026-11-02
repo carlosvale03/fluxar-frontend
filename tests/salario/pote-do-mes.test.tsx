@@ -14,8 +14,10 @@ import { categoriaDoMes, resposta } from "./dados"
 // do pote na cor dele. PMES-26 e PMES-34: "Passa R$ X" com fundo tingido e
 // ícone, aberto, sem borda lateral (PLANO-22). PMES-27: abre e fecha.
 // PMES-30: "Já saiu" e barra só com gasto (PLANO-33). PMES-21 e PMES-31: pote
-// vazio numa linha compacta, "Sem categorias · Adicionar". Fluxo da Partilha,
-// etapa 3: a explicação do pote, com o botão que abre o texto inteiro.
+// vazio numa linha compacta. Fluxo da Partilha, etapa 3: a explicação do
+// pote, com o botão que abre o texto inteiro. AD-066: o pote de guardar diz
+// "Guardado em {conta}", cada pote mostra as contas e quanto já foi
+// transferido para ele.
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -83,6 +85,7 @@ const props = {
 }
 
 const regiao = (nome: string) => screen.getByRole("region", { name: nome })
+const semNbsp = (texto: string | null) => (texto ?? "").replace(/ /g, " ")
 const resumo = (nome: string) => within(regiao(nome)).getByRole("button", { name: new RegExp(`^${nome}:`) })
 // O Intl separa "R$" do valor com espaço sem quebra
 const nomeAcessivel = (elemento: HTMLElement) =>
@@ -192,13 +195,21 @@ describe("Pote do mês", () => {
     expect(within(regiao("Necessidades")).queryByRole("img")).not.toBeInTheDocument()
   })
 
-  it('pote vazio é uma linha compacta, "Sem categorias · Adicionar", e "Adicionar" move a escolhida', async () => {
+  it('pote de guardar é uma linha compacta, "Guardado em Mercado Pago", e "Adicionar categorias" move a escolhida', async () => {
     put.mockImplementation((() => resposta({ category: "cat-lanche", part: "p-div" })) as typeof api.put)
-    render(<PoteDoMes parte={pote({ id: "p-div", name: "Diversão", forecast_total: "0.00", categories: [] })} {...props} />)
+    const mercadoPago = [{ id: "c-mp", name: "Mercado Pago", primary: true }]
+    render(
+      <PoteDoMes
+        parte={pote({ id: "p-div", name: "Diversão", forecast_total: "0.00", categories: [], accounts: mercadoPago })}
+        {...props}
+      />,
+    )
 
     const linha = regiao("Diversão")
     expect(linha).toHaveAttribute("data-pote-vazio")
-    expect(linha).toHaveTextContent("Sem categorias· Adicionar")
+    expect(linha).toHaveTextContent("Guardado em Mercado Pago")
+    expect(linha).not.toHaveTextContent("Sem categorias")
+    expect(within(linha).getByRole("button", { name: "Adicionar categorias a Diversão" })).toHaveTextContent("Adicionar categorias")
     expect(linha).toHaveTextContent("R$ 2.000,00")
     // Sem linha-resumo que abre, sem o nível do pote e sem "0 categorias"
     expect(within(linha).queryByRole("button", { name: /^Diversão:/ })).not.toBeInTheDocument()
@@ -222,5 +233,40 @@ describe("Pote do mês", () => {
     await userEvent.click(resumo("Necessidades"))
     expect(within(regiao("Necessidades")).queryByRole("button", { name: "Adicionar categorias" })).not.toBeInTheDocument()
     expect(within(regiao("Necessidades")).queryByRole("textbox")).not.toBeInTheDocument()
+  })
+
+  it('o pote de guardar na meta diz "Guardado na meta Viagem", e sem conta, onde a entrada caiu', () => {
+    const guardar = pote({ id: "p-gua", name: "Guardar", forecast_total: "0.00", categories: [] })
+    const { unmount } = render(
+      <PoteDoMes parte={guardar} {...props} destino={{ destination_type: "GOAL", destination_name: "Viagem" }} />,
+    )
+    expect(regiao("Guardar")).toHaveTextContent("Guardado na meta Viagem")
+    unmount()
+
+    render(<PoteDoMes parte={guardar} {...props} destino={{ destination_type: "SALARY_ACCOUNT", destination_name: null }} />)
+    expect(regiao("Guardar")).toHaveTextContent("Fica na conta onde a entrada caiu")
+  })
+
+  it("mostra as contas do pote, a primeira recebe as transferências e as outras também guardam", () => {
+    const contas = [
+      { id: "c-inter", name: "Banco Inter", primary: true },
+      { id: "c-va", name: "Conta do vale alimentação", primary: false },
+    ]
+    render(<PoteDoMes parte={pote({ accounts: contas })} {...props} />)
+
+    const lista = within(regiao("Necessidades")).getByRole("list", { name: "Contas de Necessidades" })
+    expect(within(lista).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Banco Interrecebe as transferências",
+      "Conta do vale alimentaçãotambém guarda",
+    ])
+  })
+
+  it('com alguma divisão no mês, mostra "R$ X já transferidos de R$ Y"; sem divisão, não', () => {
+    const { unmount } = render(<PoteDoMes parte={pote({ transferred: "1200.00" })} {...props} comDivisao />)
+    expect(semNbsp(regiao("Necessidades").textContent)).toContain("R$ 1.200,00 já transferidos de R$ 2.000,00")
+    unmount()
+
+    render(<PoteDoMes parte={pote({ transferred: "0.00" })} {...props} />)
+    expect(regiao("Necessidades")).not.toHaveTextContent("já transferidos")
   })
 })

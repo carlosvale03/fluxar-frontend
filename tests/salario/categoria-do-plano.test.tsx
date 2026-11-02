@@ -116,6 +116,26 @@ describe("Linha da categoria no plano do mês", () => {
     expect(within(linha).getByText("Média de set a out")).toBeInTheDocument()
   })
 
+  // AD-066: o mês com gasto acima de 3 vezes a mediana fica fora da média
+  it('com mês atípico, a origem diz "Média sem outubro: gasto atípico (Moto R$ 23.223,00)"', () => {
+    const linha = mostrar(
+      categoriaDoMes({
+        category_name: "Transporte",
+        average: "310.00",
+        average_months: [
+          { year: 2026, month: 8, spent: "300.00" },
+          { year: 2026, month: 9, spent: "320.00" },
+          { year: 2026, month: 10, spent: "23523.00", excluded: true },
+        ],
+        atypical: { year: 2026, month: 10, description: "Moto", amount: "23223.00" },
+      }),
+    )
+
+    const origem = within(linha).getByText(/^Média sem outubro/)
+    expect((origem.textContent ?? "").replace(/ /g, " ")).toBe("Média sem outubro: gasto atípico (Moto R$ 23.223,00)")
+    expect(linha).not.toHaveTextContent("Média de ago a out")
+  })
+
   it("\"Usar R$ 250,00 de outubro\" grava o limite do mês passado como ajuste do mês", async () => {
     const linha = mostrar(categoriaDoMes({ forecast: "234.00", last_month: { year: 2026, month: 10, amount: "250.00" } }))
 

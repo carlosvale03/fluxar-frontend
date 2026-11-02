@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { CircleSlash } from "lucide-react"
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -22,8 +23,10 @@ interface PadroesDeGastoProps {
   mes: MesDoPlano
 }
 
-// PMES-54 e PMES-55: só consulta. Cada categoria com a média do mês, o gasto
-// de cada mês que a forma e o pote dela, sem nada para gravar
+// PMES-54 e PMES-55: o painel "Médias de gasto" (antes "Padrões de gasto")
+// só consulta. Cada categoria com a média do mês, o gasto de cada mês que a
+// forma e o pote dela, sem nada para gravar; o mês atípico vem marcado como
+// fora da média (AD-066)
 export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProps) {
   const [dados, setDados] = useState<Padroes | null>(null)
 
@@ -31,7 +34,7 @@ export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProp
     try {
       setDados(await salarioService.getPadroes(mes))
     } catch (erro) {
-      tratarErro(erro, { mensagemPadrao: "Não foi possível carregar os padrões de gasto. Tente de novo.", tentarDeNovo: carregar })
+      tratarErro(erro, { mensagemPadrao: "Não foi possível carregar as médias de gasto. Tente de novo.", tentarDeNovo: carregar })
     }
   }
 
@@ -45,8 +48,11 @@ export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProp
     <Sheet open={aberto} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Padrões de gasto</SheetTitle>
-          <SheetDescription>A média dos 3 últimos meses de cada categoria. O previsto do mês começa por estes valores.</SheetDescription>
+          <SheetTitle>Médias de gasto</SheetTitle>
+          <SheetDescription>
+            A média dos 3 últimos meses de cada categoria. Um mês com gasto acima de 3 vezes a mediana fica fora da média. O
+            previsto do mês começa por estes valores.
+          </SheetDescription>
         </SheetHeader>
 
         {!dados ? (
@@ -68,11 +74,20 @@ export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProp
                 </div>
                 <p className="text-[13px] text-muted-foreground">{poteDe(c)}</p>
                 <ul aria-label={`Meses de ${c.category_name}`} className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-                  {c.months.map((m) => (
-                    <li key={`${m.year}-${m.month}`}>
-                      {nomeDoMes(m.month)}: <span className="value-m">{formatarMoeda(m.spent)}</span>
-                    </li>
-                  ))}
+                  {c.months.map((m) =>
+                    m.excluded ? (
+                      <li key={`${m.year}-${m.month}`} data-fora-da-media="" className="inline-flex items-center gap-1 text-warn">
+                        <CircleSlash aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {nomeDoMes(m.month)}: <span className="value-m line-through">{formatarMoeda(m.spent)}</span> fora da média
+                        </span>
+                      </li>
+                    ) : (
+                      <li key={`${m.year}-${m.month}`}>
+                        {nomeDoMes(m.month)}: <span className="value-m">{formatarMoeda(m.spent)}</span>
+                      </li>
+                    ),
+                  )}
                 </ul>
               </li>
             ))}
