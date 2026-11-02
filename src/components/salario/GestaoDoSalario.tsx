@@ -320,6 +320,7 @@ export function GestaoDoSalario() {
               referencias={referencias}
               onEscolher={escolherModelo}
               onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+              temPlanoSalvo={plano.has_plan}
             />
           ) : (
             <EditorDoPlano

@@ -12,13 +12,16 @@ interface EscolhaDoModeloProps {
   referencias: ReferenciasDoSalario | null
   onEscolher: (modelo: ModeloDeDivisao) => void
   onCancelar?: () => void
+  // Já existe um plano salvo: trocar de modelo zera o mapa de categorias (AD-059, AD-061)
+  temPlanoSalvo?: boolean
 }
 
 // SALARIO-01 e SALARIO-57: os três modelos da literatura, cada um com a obra
 // de origem, a proporção das partes e "Como funciona", e o Personalizado.
 // SALARIO-54: ao lado das partes que correspondem a uma classe, quanto essa
 // classe ocupou do salário no histórico. A linha inteira escolhe o modelo.
-export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar }: EscolhaDoModeloProps) {
+// PMES-22: com um plano salvo, avisa antes que as categorias voltam para "A distribuir".
+export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, temPlanoSalvo }: EscolhaDoModeloProps) {
   return (
     <div role="region" aria-label="Escolha do modelo" className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -32,6 +35,12 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar }
           </Button>
         )}
       </div>
+
+      {temPlanoSalvo && (
+        <p role="note" className="rounded-md bg-warn/10 px-3 py-2 text-sm text-warn">
+          As categorias voltam para A distribuir com as sugestões do novo modelo.
+        </p>
+      )}
 
       {modelos === null ? (
         <div className="space-y-2">
