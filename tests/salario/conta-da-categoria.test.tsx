@@ -150,7 +150,11 @@ describe("Quanto cabe em cada conta do pote", () => {
     const regiao = mostrarPote(pote())
 
     const lista = within(regiao).getByRole("list", { name: "Quanto cabe em cada conta de Necessidades" })
-    expect(semNbsp(lista.textContent)).toBe("Banco InterR$ 1.940,35·Conta do vale alimentaçãoR$ 500,00")
+    expect(semNbsp(lista.textContent)).toBe(
+      "Banco Inter· recebe as transferências ·R$ 1.940,35Conta do vale alimentação· também guarda ·R$ 500,00",
+    )
+    // Uma lista só: as contas não aparecem de novo em "Contas de Necessidades"
+    expect(within(regiao).queryByRole("list", { name: "Contas de Necessidades" })).not.toBeInTheDocument()
   })
 
   it("com dinheiro já na conta, mostra quanto dela já está lá", () => {

@@ -93,7 +93,7 @@ function ContaDaCategoria({
         Conta
       </span>
       <Select value={atual} onValueChange={(conta) => void trocar(conta)} disabled={gravando}>
-        <SelectTrigger aria-label={`Conta de ${nome}`} className="h-10 w-40 min-w-0 rounded-md text-[13px] sm:w-44">
+        <SelectTrigger aria-label={`Conta de ${nome}`} className="h-10 w-48 min-w-0 rounded-md text-[13px] sm:w-56">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

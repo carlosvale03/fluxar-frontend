@@ -83,22 +83,22 @@ function JaTransferido({ parte, comDivisao }: { parte: ParteDoPlanoDoMes; comDiv
   )
 }
 
-// AD-068: num pote com mais de uma conta, quanto cabe em cada uma no mês,
-// "Banco Inter R$ 1.940,35 · Vale alimentação R$ 500,00", e, quando já chegou
-// dinheiro nela, "R$ X de R$ Y já está nela"
+// AD-066 e AD-068: num pote com mais de uma conta, uma linha por conta com o
+// papel dela e quanto cabe nela no mês ("Banco Inter · recebe as
+// transferências · R$ 1.940,35") e, quando já chegou dinheiro nela, "R$ X de
+// R$ Y já está nela". Substitui a lista das contas do pote
 function DivisaoNasContas({ parte }: { parte: ParteDoPlanoDoMes }) {
   const contas = parte.accounts_split ?? []
   if (contas.length < 2) return null
   return (
-    <ul aria-label={`Quanto cabe em cada conta de ${parte.name}`} className="flex flex-wrap gap-x-3 gap-y-0.5 text-[14px]">
-      {contas.map((conta, i) => (
-        <li key={conta.id} className="flex flex-wrap items-baseline gap-x-1.5">
-          {i > 0 && (
-            <span aria-hidden className="text-fg-muted">
-              ·
-            </span>
-          )}
-          <span className="text-fg-secondary">{conta.name}</span>
+    <ul aria-label={`Quanto cabe em cada conta de ${parte.name}`} className="space-y-0.5 text-[14px]">
+      {contas.map((conta) => (
+        <li key={conta.id} className="flex flex-wrap items-center gap-x-1.5">
+          <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+          <span className="font-medium">{conta.name}</span>
+          <span className="text-[13px] text-fg-secondary">
+            · {conta.primary ? "recebe as transferências" : "também guarda"} ·
+          </span>
           <span className="font-mono font-medium tabular-nums">{formatarMoeda(conta.amount)}</span>
           {paraCentavos(conta.received) > 0 && (
             <span className="text-[13px] text-fg-secondary">
@@ -429,8 +429,11 @@ function PoteComCategorias({
       </h3>
 
       <div className="space-y-1 pl-[60px] sm:pl-[64px]">
-        <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
-        <DivisaoNasContas parte={parte} />
+        {(parte.accounts_split?.length ?? 0) > 1 ? (
+          <DivisaoNasContas parte={parte} />
+        ) : (
+          <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
+        )}
         <JaTransferido parte={parte} comDivisao={comDivisao} />
         <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
         {comGasto && previsto > 0 && (
