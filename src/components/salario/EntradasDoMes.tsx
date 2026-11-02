@@ -74,9 +74,7 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano }: 
   }
 
   useEffect(() => {
-    if (!aberto) return
-    setEntradas(null)
-    void carregar()
+    if (aberto) void carregar()
     // Relê a cada abertura e a cada mês
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, mes.year, mes.month])

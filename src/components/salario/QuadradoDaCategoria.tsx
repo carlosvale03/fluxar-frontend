@@ -1,6 +1,6 @@
 import * as LucideIcons from "lucide-react"
-import type { LucideIcon } from "lucide-react"
 
+import { LucideIcon } from "@/components/ui/icon-picker"
 import { cn } from "@/lib/utils"
 
 interface QuadradoDaCategoriaProps {
@@ -12,19 +12,15 @@ interface QuadradoDaCategoriaProps {
   pequeno?: boolean
 }
 
-// O ícone cadastrado, se ele existe no lucide
-function iconeDe(nome: string | null): LucideIcon | null {
-  if (!nome) return null
-  const icone = (LucideIcons as unknown as Record<string, LucideIcon | undefined>)[nome]
-  return icone ?? null
-}
+// Se o ícone cadastrado existe no lucide
+const existeIcone = (nome: string | null): nome is string =>
+  Boolean(nome && (LucideIcons as unknown as Record<string, unknown>)[nome])
 
 // PMES-59 e o "Quadrado de categoria" do DESIGN.md: o ícone na cor da
 // categoria sobre a mesma cor a 15%. Sem cor ou ícone, a cor neutra e a
 // inicial do nome. A cor vem do cadastro do usuário, por isso fica no style.
 export function QuadradoDaCategoria({ nome, icone, cor, pequeno = false }: QuadradoDaCategoriaProps) {
-  const Icone = iconeDe(icone)
-  const comCor = Boolean(cor && Icone)
+  const comCor = Boolean(cor) && existeIcone(icone)
 
   return (
     <span
@@ -37,8 +33,8 @@ export function QuadradoDaCategoria({ nome, icone, cor, pequeno = false }: Quadr
       )}
       style={comCor ? { color: cor!, backgroundColor: `color-mix(in srgb, ${cor} 15%, transparent)` } : undefined}
     >
-      {comCor && Icone ? (
-        <Icone className={pequeno ? "h-4 w-4" : "h-[18px] w-[18px]"} data-icone={icone ?? undefined} />
+      {comCor ? (
+        <LucideIcon name={icone} className={pequeno ? "h-4 w-4" : "h-[18px] w-[18px]"} data-icone={icone} />
       ) : (
         nome.trim().charAt(0).toUpperCase()
       )}
