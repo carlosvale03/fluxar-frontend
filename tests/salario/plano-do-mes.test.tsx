@@ -1,22 +1,24 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import SalarioPage from "@/app/(app)/salario/page"
 import { PlanoDoMes } from "@/components/salario/PlanoDoMes"
 import type { User } from "@/contexts/auth-context"
 import { api } from "@/services/apiClient"
-import type { PlanoDoMes as Plano } from "@/types/salario"
+import type { CategoriaADistribuir, PlanoDoMes as Plano } from "@/types/salario"
 
 import { usuario } from "../permissoes/acesso"
-import { CATEGORIAS_DE_RECEITA, MODELOS, SEM_PLANO, categoriaDoMes, referencias, resposta } from "./dados"
+import { CATEGORIAS_DE_RECEITA, MODELOS, SEM_PLANO, categoriaDoMes, parte, referencias, resposta } from "./dados"
 
-// PLANO-14: o plano do mês com o total e as partes. PMES-07: total pelas
-// entradas sugeridas. PLANO-17: sem total, pede o valor esperado. PLANO-25: o mês
-// atual e o seguinte se planejam; os anteriores ficam só para leitura.
-// PLANO-26: "Aplicar nas Rotas". PLANO-31: travado, diz o recurso que falta.
-// Edge Case: sem plano de divisão salvo.
+// PMES-25: o plano numa coluna, na ordem etapas, total com fluxo, a
+// distribuir, potes, fora dos potes e barra de ação. PMES-62: sem animação de
+// entrada com movimento reduzido. PMES-07: total pelas entradas sugeridas.
+// PLANO-17: sem total, pede o valor esperado. PLANO-25 e PMES-14: o mês atual
+// e o seguinte se planejam; os anteriores ficam só para leitura. PLANO-26 e
+// PMES-48: "Aplicar nas Rotas" com a prévia. PLANO-31: travado, diz o recurso
+// que falta. Edge Case: sem plano de divisão salvo.
 
 const auth = vi.hoisted(() => ({ user: null as User | null }))
 const estadoDoAuth = () => ({ user: auth.user, isLoading: false, refreshUser: vi.fn() })
@@ -55,7 +57,23 @@ function planoDoMes(trocas: Partial<Plano> = {}): Plano {
     first_time: false,
     total: "4000.00",
     total_origin: "entradas",
+    incomes: [
+      {
+        id: "e-bolsa",
+        date: "2026-10-30",
+        description: "Bolsa IC",
+        account: "c-nubank",
+        account_name: "Nubank",
+        category: "cat-bolsa",
+        category_name: "Bolsa",
+        amount: "4000.00",
+        status: "COMPLETED",
+      },
+    ],
+    incomes_confirmed: true,
     expected_amount: null,
+    to_distribute: [],
+    apply_preview: { create: 1, update: 0 },
     parts: [
       {
         id: "p-nec",
@@ -87,9 +105,24 @@ const chamadasDoMes = () => get.mock.calls.filter(([url]) => url === "/salary/mo
 
 const onIrParaPlano = vi.fn()
 
+// O plano de divisão salvo, para a regra de cada pote
+const PARTES_DO_PLANO = [parte({ id: "p-nec", name: "Necessidades", value: "55.00" })]
+
 function mostrar() {
-  render(<PlanoDoMes temPlano onIrParaPlano={onIrParaPlano} />)
+  return render(<PlanoDoMes temPlano partesDoPlano={PARTES_DO_PLANO} onIrParaPlano={onIrParaPlano} />)
 }
+
+// O jsdom não tem matchMedia: cada teste diz quais consultas valem
+function comMidia(...valem: string[]) {
+  window.matchMedia = ((consulta: string) => ({
+    matches: valem.includes(consulta),
+    media: consulta,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+}
+
+const salario = () => screen.getByRole("region", { name: "Salário de novembro" })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -97,16 +130,91 @@ beforeEach(() => {
   comMeses({ "2026-11": planoDoMes() })
 })
 
+afterEach(() => {
+  // @ts-expect-error: volta ao jsdom sem matchMedia
+  delete window.matchMedia
+})
+
 describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
-  it("mostra o total do mês, a origem e as partes com o previsto e o livre", async () => {
+  it("mostra o total do mês e os potes com a regra, o valor, o previsto e o livre", async () => {
     mostrar()
 
     const secao = await screen.findByRole("region", { name: "Plano do mês" })
     expect(await within(secao).findByText("Novembro de 2026")).toBeInTheDocument()
-    expect(within(secao).getByText("Total do mês").parentElement).toHaveTextContent("R$ 4.000,00")
-    const parte = within(secao).getByRole("region", { name: "Necessidades" })
-    expect(within(parte).getByText("Valor da parte").parentElement).toHaveTextContent("R$ 2.200,00")
-    expect(within(parte).getByText("Livre").parentElement).toHaveTextContent("R$ 1.800,00")
+    expect(salario()).toHaveTextContent("R$ 4.000,00")
+    const pote = within(secao).getByRole("region", { name: "Necessidades" })
+    const resumo = within(pote).getByRole("button", { name: /^Necessidades:/ })
+    expect(resumo).toHaveTextContent("55%")
+    expect(resumo).toHaveTextContent("R$ 2.200,00")
+    expect(resumo).toHaveTextContent("Previsto R$ 400,00")
+    expect(resumo).toHaveTextContent("Livre R$ 1.800,00")
+    // No desktop, o pote com categorias vem aberto
+    expect(within(pote).getByRole("listitem", { name: "Mercado" })).toBeInTheDocument()
+  })
+
+  it("monta numa coluna: etapas, total com fluxo, a distribuir, potes, fora dos potes e barra de ação", async () => {
+    const lanche: CategoriaADistribuir = {
+      ...categoriaDoMes({ category: "cat-lanche", category_name: "Lanche", part: null, forecast: "56.00" }),
+      suggested_part: null,
+      is_new: false,
+    }
+    const pet = categoriaDoMes({ category: "cat-pet", category_name: "Pet", part: null, forecast: "150.00" })
+    comMeses({
+      "2026-11": planoDoMes({
+        to_distribute: [lanche],
+        unassigned: { forecast_total: "150.00", spent: null, deviation: null, categories: [pet], without_forecast: [] },
+      }),
+    })
+    const { container } = mostrar()
+
+    await screen.findByText("Novembro de 2026")
+    const blocos = Array.from(container.querySelectorAll("[data-bloco]")).map((b) => b.getAttribute("data-bloco"))
+    expect(blocos).toEqual(["etapas", "total", "a-distribuir", "potes", "fora-dos-potes"])
+    // Todos na mesma coluna, com a barra de ação no fim
+    const coluna = container.querySelector("[data-bloco]")!.parentElement!
+    expect(coluna).toHaveClass("flex-col")
+    expect(coluna.lastElementChild).toBe(screen.getByRole("region", { name: "Resumo do mês" }))
+
+    expect(within(screen.getByRole("list", { name: "Etapas do mês" })).getAllByRole("listitem")).toHaveLength(3)
+    expect(within(salario()).getByRole("img", { name: /^O salário de R\$\s4\.000,00 vem de Bolsa IC/ })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "A distribuir (1)" })).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Fora dos potes" })).toBeInTheDocument()
+    // Os blocos entram em sequência, 50ms um depois do outro
+    expect(container.querySelector('[data-bloco="total"]')).toHaveClass("animate-az-enter")
+    expect(container.querySelector<HTMLElement>('[data-bloco="potes"]')!.style.animationDelay).toBe("150ms")
+  })
+
+  it("com movimento reduzido, nenhum bloco tem animação de entrada", async () => {
+    comMidia("(prefers-reduced-motion: reduce)")
+    const { container } = mostrar()
+
+    await screen.findByText("Novembro de 2026")
+    expect(container.querySelectorAll("[data-bloco]").length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('[class*="animate-az-"]')).toHaveLength(0)
+    expect(container.querySelectorAll('[style*="animation-delay"]')).toHaveLength(0)
+  })
+
+  it('"Escolher entradas" abre a lista de entradas do mês', async () => {
+    get.mockImplementation(((url: string) => {
+      if (url === "/salary/month-plan/incomes/") return resposta({ window: { start: "2026-10-01", end: "2026-11-30" }, incomes: [] })
+      if (url === "/salary/month-plan/") return resposta(planoDoMes())
+      return resposta([])
+    }) as typeof api.get)
+    mostrar()
+
+    await screen.findByText("Novembro de 2026")
+    await userEvent.click(within(salario()).getByRole("button", { name: "Escolher entradas" }))
+
+    expect(await screen.findByRole("dialog", { name: "Entradas de novembro" })).toBeInTheDocument()
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/salary/month-plan/incomes/", { params: { year: 2026, month: 11 } }))
+  })
+
+  it('"Confirme as entradas" das etapas também abre a lista', async () => {
+    comMeses({ "2026-11": planoDoMes({ total_origin: "sugestao", incomes_confirmed: false }) })
+    mostrar()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Confirme as entradas" }))
+    expect(await screen.findByRole("dialog", { name: "Entradas de novembro" })).toBeInTheDocument()
   })
 
   it("sem plano de divisão salvo, pede o plano e leva até ele, sem buscar o mês", async () => {
@@ -187,22 +295,26 @@ describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
     mostrar()
 
     expect(await screen.findByText("Sugestão: confirme as entradas")).toBeInTheDocument()
-    expect(screen.getByText("Total do mês").parentElement).toHaveTextContent("R$ 3.000,00")
+    expect(salario()).toHaveTextContent("R$ 3.000,00")
   })
 
-  it("sem salário nem histórico, pede o valor esperado do mês e o envia", async () => {
-    comMeses({ "2026-11": planoDoMes({ total: null, total_origin: null }) })
+  it("sem entradas nem valor esperado, pede o valor esperado do mês e o envia", async () => {
+    comMeses({ "2026-11": planoDoMes({ total: null, total_origin: null, incomes: [], incomes_confirmed: false }) })
     put.mockImplementation((() =>
-      resposta(planoDoMes({ total: "3500.00", total_origin: "informado", expected_amount: "3500.00" }))) as typeof api.put)
+      resposta(planoDoMes({ total: "3500.00", total_origin: "informado", incomes: [], expected_amount: "3500.00" }))) as typeof api.put)
     mostrar()
 
-    await userEvent.type(await screen.findByLabelText("Quanto você espera receber neste mês"), "3500")
+    expect(await screen.findByText("Escolha as entradas que pagam novembro.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Ainda não recebi: informar valor esperado" }))
+    await userEvent.type(screen.getByLabelText("Quanto você espera receber em novembro"), "3500")
     await userEvent.click(screen.getByRole("button", { name: "Salvar valor esperado" }))
 
     await vi.waitFor(() =>
       expect(put).toHaveBeenCalledWith("/salary/month-plan/", { year: 2026, month: 11, expected_amount: "3500.00" }),
     )
-    await vi.waitFor(() => expect(screen.getByText("Total do mês").parentElement).toHaveTextContent("R$ 3.500,00"))
+    await vi.waitFor(() => expect(salario()).toHaveTextContent("R$ 3.500,00"))
+    // Com o total informado, o fluxo parte do valor esperado
+    expect(within(salario()).getByRole("img", { name: /vem de Valor esperado/ })).toBeInTheDocument()
   })
 
   it("troca entre o mês atual e o seguinte, e não passa do seguinte", async () => {
@@ -238,23 +350,34 @@ describe("Plano do mês na Partilha", { timeout: 15000 }, () => {
     expect(get).toHaveBeenLastCalledWith("/salary/month-plan/", { params: { year: 2026, month: 10 } })
     expect(screen.getByText("Mês passado: só leitura.")).toBeInTheDocument()
     const secao = screen.getByRole("region", { name: "Plano do mês" })
+    expect(within(secao).getByRole("listitem", { name: "Mercado" })).toBeInTheDocument()
     expect(within(secao).queryByRole("textbox")).not.toBeInTheDocument()
     expect(within(secao).queryByRole("combobox")).not.toBeInTheDocument()
+    expect(within(secao).queryByRole("button", { name: "Mudar de pote" })).not.toBeInTheDocument()
+    expect(within(secao).queryByRole("button", { name: "Adicionar categorias" })).not.toBeInTheDocument()
     expect(within(secao).queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
     expect(within(secao).queryByRole("button", { name: "Novo gasto planejado" })).not.toBeInTheDocument()
+    expect(within(secao).getByRole("button", { name: "Ver entradas" })).toBeInTheDocument()
   })
 
-  it('"Aplicar nas Rotas" chama a API e mostra o plano aplicado', async () => {
+  it('"Aplicar nas Rotas" mostra a prévia, chama a API e mostra o plano aplicado', async () => {
     post.mockImplementation((() =>
       resposta(planoDoMes({ applied: true, applied_at: "2026-11-02T10:00:00-03:00" }))) as typeof api.post)
     mostrar()
 
     await userEvent.click(await screen.findByRole("button", { name: "Aplicar nas Rotas" }))
+    const previa = await screen.findByRole("dialog")
+    expect(previa).toHaveTextContent("Vai criar 1 Rota e atualizar 0")
+    await userEvent.click(within(previa).getByRole("button", { name: "Confirmar" }))
 
     await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/month-plan/apply/", { year: 2026, month: 11 }))
-    expect(await screen.findByText("Plano aplicado nas Rotas em 02/11/2026.")).toBeInTheDocument()
+    expect(
+      await screen.findByText("Aplicado nas Rotas em 02/11/2026. As mudanças vão direto para as Rotas."),
+    ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledWith("Plano aplicado nas Rotas.")
+    // A etapa Aplicar ganha a marca de concluída
+    expect(screen.getByText("Aplicar").closest("li")).toHaveAttribute("data-estado", "concluida")
   })
 
   it("com as Rotas travadas no plano de assinatura, diz o recurso que falta e não chama a API", async () => {

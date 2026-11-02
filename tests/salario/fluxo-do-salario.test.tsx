@@ -71,8 +71,8 @@ describe("Fluxo do salário", () => {
   it("a fita maior é a do pote de maior valor, e as iguais têm a mesma largura", () => {
     const { container } = mostrar()
 
-    const larguras = Object.fromEntries(
-      Array.from(container.querySelectorAll("[data-fita]")).map((f) => [f.getAttribute("data-fita"), Number(f.getAttribute("data-largura"))]),
+    const larguras: Record<string, number> = Object.fromEntries(
+      Array.from(container.querySelectorAll("[data-fita]")).map((f) => [f.getAttribute("data-fita")!, Number(f.getAttribute("data-largura"))]),
     )
     const maior = Object.entries(larguras).sort((a, b) => b[1] - a[1])[0][0]
     expect(maior).toBe("p-nec")

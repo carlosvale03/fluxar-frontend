@@ -356,6 +356,7 @@ export function GestaoDoSalario() {
         <PlanoDoMes
           key={plano.parts.map((p) => p.id).join(",")}
           temPlano={plano.has_plan}
+          partesDoPlano={plano.parts}
           onIrParaPlano={() => {
             if (!plano.has_plan) setTelaDoPlano("escolha")
             mostrar(secaoDoPlano.current)

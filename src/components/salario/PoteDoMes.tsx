@@ -42,6 +42,9 @@ interface PoteDoMesProps {
   // Uma categoria mudou de pote: o plano do mês é relido
   onMovida: () => void
   onAbrirGasto?: (gasto: GastoPlanejado) => void
+  // Abre já na montagem (no desktop, os potes com categorias); o pote que
+  // passa do valor vem aberto sempre
+  abertoDeInicio?: boolean
 }
 
 const quantidadeDeCategorias = (n: number) => `${n} ${n === 1 ? "categoria" : "categorias"}`
@@ -178,11 +181,12 @@ export function PoteDoMes({
   onPlano,
   onMovida,
   onAbrirGasto,
+  abertoDeInicio = false,
 }: PoteDoMesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
   const passa = parte.excess !== null && paraCentavos(parte.excess) > 0
-  const [aberto, setAberto] = useState(passa)
+  const [aberto, setAberto] = useState(passa || abertoDeInicio)
   const [passavaAntes, setPassavaAntes] = useState(passa)
 
   // PMES-26: o pote que passa a estourar depois de um ajuste se abre

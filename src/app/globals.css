@@ -345,6 +345,14 @@ body {
 
 /* Movimento do Plano do mês (DESIGN.md §5 e §7.1): só transform, opacity e
    clip-path. Os componentes só aplicam estas classes sem movimento reduzido. */
+/* motion-enter: os blocos entram em sequência, subindo 10px; o atraso de
+   cada bloco vem no style */
+@utility animate-az-enter {
+  animation: az-subir 500ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes az-subir {
+  from { opacity: 0; transform: translateY(10px); }
+}
 /* motion-fill: o líquido do pote sobe até o nível */
 @utility animate-az-fill {
   animation: az-encher 800ms cubic-bezier(0.16, 1, 0.3, 1) both;

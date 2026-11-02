@@ -1,24 +1,32 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { format } from "date-fns"
-import { CheckCircle2, ChevronLeft, ChevronRight, Info, ListPlus, Lock, SlidersHorizontal } from "lucide-react"
-import { toast } from "sonner"
+import { LayoutGroup } from "framer-motion"
+import { ChevronLeft, ChevronRight, Info, ListPlus, Lock, SlidersHorizontal } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { MoneyInput } from "@/components/ui/money-input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ADistribuir } from "@/components/salario/ADistribuir"
+import { BarraDeAcaoDoMes } from "@/components/salario/BarraDeAcaoDoMes"
+import { EntradasDoMes } from "@/components/salario/EntradasDoMes"
+import { EtapasDoMes, type LugarDoMes } from "@/components/salario/EtapasDoMes"
+import { FluxoDoSalario } from "@/components/salario/FluxoDoSalario"
+import { ForaDosPotes } from "@/components/salario/ForaDosPotes"
 import { GastoPlanejadoForm } from "@/components/salario/GastoPlanejadoForm"
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
-import { ParteDoMes, SemParte } from "@/components/salario/ParteDoMes"
+import { PoteDoMes, type CategoriaParaOPote } from "@/components/salario/PoteDoMes"
+import { TotalDoMes } from "@/components/salario/TotalDoMes"
 import { usePlan } from "@/hooks/use-plan"
+import { useMovimentoReduzido, useTelaEstreita } from "@/hooks/use-midia"
 import { nomeDoMes } from "@/lib/datas"
-import { formatarMoeda } from "@/lib/dinheiro"
+import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
+import { textoDoPercentual } from "@/lib/salario"
+import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
 import type { ChaveDeRecurso } from "@/types/planos"
-import type { GastoPlanejado, MesDoPlano, OrigemDoTotal, PlanoDoMes as Plano } from "@/types/salario"
+import type { GastoPlanejado, MesDoPlano, ParteDoPlano, PlanoDoMes as Plano } from "@/types/salario"
 
 export const SEM_PLANO_DE_DIVISAO = "Salve um plano de divisão para planejar as partes."
 
@@ -27,13 +35,6 @@ const RECURSOS: { chave: ChaveDeRecurso; nome: string }[] = [
   { chave: "gestao_do_salario", nome: "Partilha" },
   { chave: "orcamentos", nome: "Rotas" },
 ]
-
-// PMES-03, PMES-07 e PLANO-17: de onde vem o total do mês (AD-060)
-const ORIGENS: Record<OrigemDoTotal, string> = {
-  entradas: "Soma das entradas escolhidas",
-  sugestao: "Sugestão: confirme as entradas",
-  informado: "Valor que você informou",
-}
 
 const ID_DO_TITULO = "plano-do-mes-titulo"
 
@@ -48,6 +49,12 @@ function somarMeses({ year, month }: MesDoPlano, quantos: number): MesDoPlano {
 }
 
 const depoisDe = (a: MesDoPlano, b: MesDoPlano) => a.year * 12 + a.month > b.year * 12 + b.month
+
+// A regra do pote no plano de divisão: "55%" ou "R$ 500,00"
+function regraDaParte(parte: ParteDoPlano | undefined): string | null {
+  if (!parte) return null
+  return parte.rule_type === "PERCENT" ? textoDoPercentual(paraCentavos(parte.value)) : formatarMoeda(parte.value)
+}
 
 // O recurso do 403 de trava (`plan_locked`), ou null quando o erro é outro
 function recursoTravado(erro: unknown): ChaveDeRecurso | null {
@@ -73,34 +80,66 @@ function Travado({ recurso }: { recurso: ChaveDeRecurso }) {
   )
 }
 
+// PMES-62 (motion-enter): cada bloco entra subindo 10px, 50ms depois do
+// anterior; com movimento reduzido, já aparece pronto
+function Bloco({
+  ordem,
+  reduzido,
+  nome,
+  children,
+  className,
+}: {
+  ordem: number
+  reduzido: boolean
+  nome: string
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      data-bloco={nome}
+      className={cn(!reduzido && "animate-az-enter", className)}
+      style={reduzido ? undefined : { animationDelay: `${ordem * 50}ms` }}
+    >
+      {children}
+    </div>
+  )
+}
+
 interface PlanoDoMesProps {
   // Se há plano de divisão salvo
   temPlano: boolean
+  // As partes do plano de divisão salvo, para a regra de cada pote
+  partesDoPlano?: ParteDoPlano[]
   // Leva ao plano de divisão, para salvar um
   onIrParaPlano: () => void
 }
 
-// PLANO-14 a PLANO-37 na Partilha: o plano do mês com o total, as partes, o
-// valor esperado, os padrões de gasto, os gastos planejados e a aplicação
-// nas Rotas. O mês atual e o seguinte se planejam; os anteriores, só leitura.
-export function PlanoDoMes({ temPlano, onIrParaPlano }: PlanoDoMesProps) {
+// PMES-14, PMES-25 e PMES-62 (com PLANO-25 e PLANO-31): o plano do mês numa
+// coluna, com os blocos entrando em sequência: o mês e as etapas, o salário
+// com o fluxo, "A distribuir", os potes, "Fora dos potes" e a barra de ação.
+// O mês atual e o seguinte se planejam; os anteriores, só leitura.
+export function PlanoDoMes({ temPlano, partesDoPlano, onIrParaPlano }: PlanoDoMesProps) {
   const { podeUsar } = usePlan()
   const faltando = RECURSOS.find((r) => podeUsar(r.chave) === false)?.chave ?? null
   const acessoCarregado = RECURSOS.every((r) => podeUsar(r.chave) !== null)
   const podeCarregar = temPlano && acessoCarregado && !faltando
+  const reduzido = useMovimentoReduzido()
+  const estreita = useTelaEstreita()
 
   const [plano, setPlano] = useState<Plano | null>(null)
   const [mes, setMes] = useState<MesDoPlano | null>(null)
   // O mês atual, para saber até onde se pode avançar (o seguinte)
   const [atual, setAtual] = useState<MesDoPlano | null>(null)
   const [travadoPelaApi, setTravadoPelaApi] = useState<ChaveDeRecurso | null>(null)
-  const [valorEsperado, setValorEsperado] = useState("")
-  const [aplicando, setAplicando] = useState(false)
+  const [entradasAbertas, setEntradasAbertas] = useState(false)
   const [padroesAbertos, setPadroesAbertos] = useState(false)
   const [gastoAberto, setGastoAberto] = useState(false)
   const [gastoEmFoco, setGastoEmFoco] = useState<GastoPlanejado | null>(null)
   // Só a resposta do último mês pedido entra na tela
   const pedido = useRef(0)
+  const blocoADistribuir = useRef<HTMLDivElement>(null)
+  const blocoDosPotes = useRef<HTMLDivElement>(null)
 
   async function carregar(alvo: MesDoPlano | null) {
     const numero = ++pedido.current
@@ -109,7 +148,6 @@ export function PlanoDoMes({ temPlano, onIrParaPlano }: PlanoDoMesProps) {
       if (numero !== pedido.current) return
       setPlano(lido)
       setMes({ year: lido.year, month: lido.month })
-      setValorEsperado(lido.expected_amount ?? "")
       if (lido.is_current_month) setAtual({ year: lido.year, month: lido.month })
     } catch (erro) {
       if (numero !== pedido.current) return
@@ -135,49 +173,42 @@ export function PlanoDoMes({ temPlano, onIrParaPlano }: PlanoDoMesProps) {
 
   const recarregar = () => mes && carregar(mes)
 
-  const atualizar = (novo: Plano) => {
-    setPlano(novo)
-    setValorEsperado(novo.expected_amount ?? "")
-  }
-
-  const salvarValorEsperado = async () => {
-    if (!mes) return
-    try {
-      atualizar(await salarioService.salvarValorEsperado(mes, valorEsperado || null))
-    } catch (erro) {
-      tratarErro(erro, { mensagemPadrao: "Não foi possível salvar o valor esperado. Tente de novo." })
-    }
-  }
-
-  const aplicar = async () => {
-    if (!mes) return
-    setAplicando(true)
-    try {
-      atualizar(await salarioService.aplicar(mes))
-      toast.success("Plano aplicado nas Rotas.")
-    } catch (erro) {
-      tratarErro(erro, { mensagemPadrao: "Não foi possível aplicar o plano nas Rotas. Tente de novo.", tentarDeNovo: aplicar })
-    } finally {
-      setAplicando(false)
-    }
-  }
-
   const abrirGasto = (gasto: GastoPlanejado | null) => {
     setGastoEmFoco(gasto)
     setGastoAberto(true)
+  }
+
+  // PMES-46: cada pendência das etapas leva ao lugar dela
+  const irParaLugar = (lugar: LugarDoMes) => {
+    if (lugar.bloco === "entradas") {
+      setEntradasAbertas(true)
+      return
+    }
+    const alvo =
+      lugar.bloco === "a-distribuir"
+        ? blocoADistribuir.current
+        : blocoDosPotes.current?.querySelector<HTMLElement>(`[data-pote-id="${lugar.id}"]`)
+    alvo?.scrollIntoView?.({ behavior: reduzido ? "auto" : "smooth", block: "center" })
+    alvo?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true })
   }
 
   const travado = faltando ?? travadoPelaApi
   const comPlano = plano?.has_plan === true
   const editavel = comPlano && plano.editable
   const partes = plano?.parts ?? []
-  const categorias = [
-    ...partes.flatMap((p) => p.categories),
-    ...(plano?.unassigned?.categories ?? []),
-    ...(plano?.unassigned?.without_forecast ?? []),
-  ]
-    .map((c) => ({ id: c.category, name: c.category_name }))
-    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }))
+  const potes = partes.map((p) => ({ id: p.id, name: p.name }))
+  const aDistribuir = plano?.to_distribute ?? []
+  const fora = plano?.unassigned
+  // Todas as categorias do mês, com o pote atual de cada uma
+  const categorias: CategoriaParaOPote[] = [
+    ...partes.flatMap((p) => p.categories.map((c) => ({ id: c.category, name: c.category_name, part: p.id }))),
+    ...[...(fora?.categories ?? []), ...(fora?.without_forecast ?? [])].map((c) => ({
+      id: c.category,
+      name: c.category_name,
+      part: null,
+    })),
+    ...aDistribuir.map((c) => ({ id: c.category, name: c.category_name, part: undefined })),
+  ].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }))
   const proximoBloqueado = !mes || !atual || !depoisDe(somarMeses(atual, 1), mes)
 
   const conteudo = () => {
@@ -196,122 +227,135 @@ export function PlanoDoMes({ temPlano, onIrParaPlano }: PlanoDoMesProps) {
     if (!plano || !mes) return <Skeleton className="h-48 w-full rounded-lg" />
 
     return (
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label="Mês anterior" onClick={() => irPara(somarMeses(mes, -1))}>
-              <ChevronLeft aria-hidden />
-            </Button>
-            <p className="min-w-40 text-center font-medium" aria-live="polite">
-              {rotuloDoMes(mes)}
-            </p>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Próximo mês"
-              disabled={proximoBloqueado}
-              onClick={() => irPara(somarMeses(mes, 1))}
+      // A transição de layout leva a categoria de "A distribuir" até o pote
+      <LayoutGroup>
+        <div className="flex flex-col gap-5">
+          <Bloco ordem={0} reduzido={reduzido} nome="etapas" className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-center gap-1">
+                <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => irPara(somarMeses(mes, -1))}>
+                  <ChevronLeft aria-hidden />
+                </Button>
+                <p className="display-m min-w-48 text-center" aria-live="polite">
+                  {rotuloDoMes(mes)}
+                </p>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Próximo mês"
+                  disabled={proximoBloqueado}
+                  onClick={() => irPara(somarMeses(mes, 1))}
+                >
+                  <ChevronRight aria-hidden />
+                </Button>
+              </div>
+              <EtapasDoMes plano={plano} onIrPara={irParaLugar} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setPadroesAbertos(true)}>
+                <SlidersHorizontal aria-hidden /> Padrões de gasto
+              </Button>
+              {editavel && (
+                <Button variant="ghost" size="sm" onClick={() => abrirGasto(null)}>
+                  <ListPlus aria-hidden /> Novo gasto planejado
+                </Button>
+              )}
+              {!plano.editable && (
+                <p className="ml-auto flex items-center gap-2 text-sm text-fg-secondary">
+                  <Lock aria-hidden className="h-3.5 w-3.5" />
+                  Mês passado: só leitura.
+                </p>
+              )}
+            </div>
+          </Bloco>
+
+          <Bloco ordem={1} reduzido={reduzido} nome="total">
+            <TotalDoMes
+              plano={plano}
+              mes={mes}
+              editavel={editavel}
+              onEscolherEntradas={() => setEntradasAbertas(true)}
+              onPlano={setPlano}
             >
-              <ChevronRight aria-hidden />
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPadroesAbertos(true)}>
-              <SlidersHorizontal aria-hidden /> Padrões de gasto
-            </Button>
-            {editavel && (
-              <Button variant="outline" size="sm" onClick={() => abrirGasto(null)}>
-                <ListPlus aria-hidden /> Novo gasto planejado
-              </Button>
-            )}
-          </div>
-        </div>
+              {plano.total && (
+                <FluxoDoSalario
+                  total={plano.total}
+                  entradas={plano.incomes ?? []}
+                  potes={partes.map((p) => ({ id: p.id, name: p.name, amount: p.amount }))}
+                />
+              )}
+            </TotalDoMes>
+          </Bloco>
 
-        {!plano.editable && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Lock aria-hidden className="h-3.5 w-3.5" />
-            Mês passado: só leitura.
-          </p>
-        )}
+          {aDistribuir.length > 0 && (
+            <Bloco ordem={2} reduzido={reduzido} nome="a-distribuir">
+              <div ref={blocoADistribuir} className="scroll-mt-24">
+                <ADistribuir categorias={aDistribuir} potes={potes} editavel={editavel} onMudou={recarregar} />
+              </div>
+            </Bloco>
+          )}
 
-        <div className="space-y-2 rounded-md bg-elevated p-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-muted-foreground">Total do mês</span>
-            <span className="value-l">{plano.total ? formatarMoeda(plano.total) : "—"}</span>
-          </div>
-          {plano.total_origin && <p className="text-xs text-muted-foreground">{ORIGENS[plano.total_origin]}</p>}
-          {editavel && (plano.total === null || plano.total === undefined || plano.total_origin === "informado") && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <label htmlFor="valor-esperado-do-mes" className="text-sm font-medium">
-                Quanto você espera receber neste mês
-              </label>
-              <MoneyInput
-                id="valor-esperado-do-mes"
-                value={valorEsperado}
-                onValueChange={(valor) => setValorEsperado(valor ?? "")}
-                className="h-9 w-36 rounded-md tabular-nums"
+          <Bloco ordem={3} reduzido={reduzido} nome="potes" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="display-s">Potes</p>
+              <p className="text-xs text-fg-muted">O previsto de cada categoria vem dos últimos meses e vale só para este mês.</p>
+            </div>
+            <div ref={blocoDosPotes} className="flex flex-col gap-3">
+              {partes.map((parte, indice) => (
+                <div key={parte.id} data-pote-id={parte.id} className="scroll-mt-24">
+                  <PoteDoMes
+                    parte={parte}
+                    indice={indice}
+                    regra={regraDaParte(partesDoPlano?.find((p) => p.id === parte.id))}
+                    potes={potes}
+                    categorias={categorias}
+                    mes={mes}
+                    editavel={editavel}
+                    onPlano={setPlano}
+                    onMovida={recarregar}
+                    onAbrirGasto={abrirGasto}
+                    abertoDeInicio={!estreita && parte.categories.length > 0}
+                  />
+                </div>
+              ))}
+            </div>
+          </Bloco>
+
+          {fora && (
+            <Bloco ordem={4} reduzido={reduzido} nome="fora-dos-potes" className="empty:hidden">
+              <ForaDosPotes
+                grupo={fora}
+                potes={potes}
+                mes={mes}
+                editavel={editavel}
+                onPlano={setPlano}
+                onMovida={recarregar}
+                onAbrirGasto={abrirGasto}
               />
-              <Button size="sm" aria-label="Salvar valor esperado" onClick={salvarValorEsperado}>
-                Salvar
-              </Button>
-            </div>
+            </Bloco>
           )}
+
+          <EntradasDoMes
+            aberto={entradasAbertas}
+            onOpenChange={setEntradasAbertas}
+            mes={mes}
+            editavel={editavel}
+            onPlano={setPlano}
+          />
+          <PadroesDeGasto aberto={padroesAbertos} onOpenChange={setPadroesAbertos} mes={mes} />
+          <GastoPlanejadoForm
+            aberto={gastoAberto}
+            onOpenChange={setGastoAberto}
+            mes={mes}
+            categorias={categorias.map(({ id, name }) => ({ id, name }))}
+            gasto={gastoEmFoco}
+            onPlano={setPlano}
+          />
+
+          {/* PMES-61: fixa no rodapé enquanto a seção está na tela */}
+          <BarraDeAcaoDoMes plano={plano} mes={mes} onPlano={setPlano} />
         </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {partes.map((parte) => (
-            <ParteDoMes
-              key={parte.id}
-              parte={parte}
-              partes={partes}
-              mes={mes}
-              editavel={editavel}
-              onPlano={atualizar}
-              onMovida={recarregar}
-              onAbrirGasto={abrirGasto}
-            />
-          ))}
-          {plano.unassigned && (
-            <SemParte
-              grupo={plano.unassigned}
-              partes={partes}
-              mes={mes}
-              editavel={editavel}
-              onPlano={atualizar}
-              onMovida={recarregar}
-              onAbrirGasto={abrirGasto}
-            />
-          )}
-        </div>
-
-        {plano.applied ? (
-          <p className="flex items-center gap-2 text-sm text-inflow">
-            <CheckCircle2 aria-hidden className="h-4 w-4" />
-            {plano.applied_at
-              ? `Plano aplicado nas Rotas em ${format(new Date(plano.applied_at), "dd/MM/yyyy")}.`
-              : "Plano aplicado nas Rotas."}
-          </p>
-        ) : (
-          editavel && (
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <p className="text-xs text-muted-foreground">O previsto de cada categoria vira a Rota dela no mês.</p>
-              <Button disabled={aplicando} onClick={aplicar}>
-                Aplicar nas Rotas
-              </Button>
-            </div>
-          )
-        )}
-
-        <PadroesDeGasto aberto={padroesAbertos} onOpenChange={setPadroesAbertos} mes={mes} />
-        <GastoPlanejadoForm
-          aberto={gastoAberto}
-          onOpenChange={setGastoAberto}
-          mes={mes}
-          categorias={categorias}
-          gasto={gastoEmFoco}
-          onPlano={atualizar}
-        />
-      </div>
+      </LayoutGroup>
     )
   }
 
@@ -321,7 +365,7 @@ export function PlanoDoMes({ temPlano, onIrParaPlano }: PlanoDoMesProps) {
         <h2 id={ID_DO_TITULO} className="display-s">
           Plano do mês
         </h2>
-        <p className="text-sm text-muted-foreground">Cada parte com o previsto das categorias dela e o que sobra livre</p>
+        <p className="text-sm text-muted-foreground">Quanto entrou, para onde vai, o que falta decidir e o que fazer agora</p>
       </div>
       {conteudo()}
     </section>
