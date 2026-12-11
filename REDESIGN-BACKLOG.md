@@ -86,9 +86,9 @@ Cada PR de tela atualiza os testes do próprio módulo. Assim a suíte nunca fic
 - [ ] AZ-02.2 Apontar os nomes shadcn existentes para os tokens novos (tabela do DESIGN.md §3.5), para os ~2.900 usos mudarem sem tocar nos arquivos.
 - [ ] AZ-02.3 Raios: `sm` 6, `md` 8, `lg` 12, `full` 999.
 
-### AZ-03 Fontes (P)
-- [ ] AZ-03.1 Trocar `Geist`/`Geist_Mono` por Archivo (eixo `wdth`), IBM Plex Sans e IBM Plex Mono em `src/app/layout.tsx`.
-- [ ] AZ-03.2 **Mapear `--font-sans`, `--font-mono` e `--font-display` no `@theme`** (hoje quebrado).
+### AZ-03 Fontes (P) — Atualizado para Opção 2
+- [x] AZ-03.1 Trocar por Outfit, Inter e JetBrains Mono em `src/app/layout.tsx`.
+- [x] AZ-03.2 Mapear `--font-sans`, `--font-mono` e `--font-display` no `@theme`.
 - [ ] AZ-03.3 Conferir os 14 usos de `font-mono` (admin, money-input, formulários de tag/meta/categoria/conta/cartão, relatórios).
 
 ### AZ-04 Escala tipográfica (P)
@@ -101,10 +101,10 @@ Cada PR de tela atualiza os testes do próprio módulo. Assim a suíte nunca fic
 - [ ] AZ-05.2 Remover a dependência de `NEXT_PUBLIC_SHOW_THEME_TOGGLE`; alternador sempre visível (cabeçalho e Configurações).
 - [ ] AZ-05.3 Alternador com rótulo acessível e estado ("Tema escuro ativo").
 
-### AZ-06 Marca (P)
-- [ ] AZ-06.1 Metadados em `app/layout.tsx` ("Azimute — Rumo exato para o seu dinheiro").
-- [ ] AZ-06.2 Logo provisório em SVG (substitui os PNGs `public/logo/logo-*-clean.png` e `simbol.png` no `header.tsx` e no `auth-shell.tsx`).
-- [ ] AZ-06.3 `favicon.ico`, ícones e `site.webmanifest` (hoje com `name` vazio e não ligado aos metadados).
+### AZ-06 Marca (P) — Atualizado com Proa & Esteira + Zimi
+- [x] AZ-06.1 Metadados em `app/layout.tsx` ("Azimute — Rumo exato para o seu dinheiro").
+- [x] AZ-06.2 Logo oficial **Proa & Esteira** em SVG (`logo.tsx`) e mascote **Zimi** (`src/components/brand/zimi.tsx`).
+- [x] AZ-06.3 `src/app/icon.svg` atualizado com o ícone oficial Proa & Esteira.
 - [ ] AZ-06.4 Trocar "Fluxar" nos textos visíveis: `header`, `footer`, `admin-sidebar`, `auth-shell`, `server-wakeup-overlay`, `page-help`, `excluir-conta` (nome do arquivo exportado `meus_dados_fluxar.xlsx` e toast), `RevisaoDeContas` ("Conta no Fluxar"), `credit-card-item`/`credit-card-form-dialog` ("Fluxar Pay", P-09), login, cadastro, verificação, redefinição de senha, manutenção, sobre, termos, aceite, planos, dashboard, admin/usuarios.
 - [ ] AZ-06.5 **Não** trocar as chaves técnicas (P-06).
 

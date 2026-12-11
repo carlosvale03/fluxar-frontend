@@ -25,7 +25,7 @@ O Azimute segue um modelo de arquitetura desacoplada (**API REST + SPA**):
 ## 🧭 Sistema visual e produto
 
 - [PRODUCT.md](PRODUCT.md): manifesto, tom de voz, glossário (Ponte de Comando, Diário de Bordo, Rotas, Destinos, Partilha, Cartas…) e mapa de módulos.
-- [DESIGN.md](DESIGN.md): tokens de cor dos temas escuro e claro, tipografia (Archivo, IBM Plex Sans e IBM Plex Mono), componentes, gráficos e acessibilidade.
+- [DESIGN.md](DESIGN.md): tokens de cor dos temas escuro e claro, tipografia (Outfit, Inter e JetBrains Mono), logo Proa & Esteira, mascote Zimi, componentes, gráficos e acessibilidade.
 - [REDESIGN-BACKLOG.md](REDESIGN-BACKLOG.md): as tarefas do redesign, fase a fase.
 - A rota `/design-system` mostra os tokens e os componentes ao vivo, nos dois temas.
 

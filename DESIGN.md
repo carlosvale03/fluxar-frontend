@@ -46,7 +46,8 @@ A busca no Dribbble não carregou durante a pesquisa e não entrou no levantamen
 
 ### Assinatura visual
 
-- **Logo provisório:** círculo fino com ponteiro de bússola; metade norte em ouro, metade sul em cinza de borda. Logotipo "AZIMUTE" em Archivo largo, caixa alta.
+- **Logo oficial (Proa & Esteira):** proa triangular em ouro Azimute (`#F5A524`) e esteira em branco frio (`#F8FAFC` no escuro / `#0B1220` no claro), acompanhada do wordmark `AZIMUTE` em Outfit semibold, caixa alta. Assets em `public/brand/proa-esteira/` e componente em `src/components/layout/logo.tsx`.
+- **Mascote oficial (Zimi):** papagaio pirata navegador nas cores do sistema (`#3ED6A0`, `#F5A524`, `#0B1220`), com 6 estados (`no-rumo`, `destino`, `desvio`, `analisando`, `boas-vindas`, `dormindo`), integrado em `src/components/brand/zimi.tsx` respeitando `prefers-reduced-motion`.
 - **Marca de seleção:** linha de 2px em ouro sob o item ativo da navegação.
 - **Ponteiro:** um ponto dourado com contorno da cor da superfície marca a posição atual em gráficos.
 
@@ -59,7 +60,7 @@ A busca no Dribbble não carregou durante a pesquisa e não entrou no levantamen
 3. **Cor nunca sozinha.** Todo estado colorido também tem texto, sinal (+ / −), ícone ou marca de posição. Isso também resolve o par verde/vermelho para quem tem daltonismo.
 4. **O que é clicável parece clicável.** Elementos interativos têm sinal visível sem depender do hover: botão com forma de botão, link com seta ou sublinhado, card clicável com seta no canto. Elementos estáticos não reagem ao mouse.
 5. **O estado está à vista.** Período, filtros ativos e item de navegação atual ficam sempre visíveis.
-6. **Números são o conteúdo.** Valores em IBM Plex Mono com algarismos tabulares, alinhados à direita em tabelas.
+6. **Números são o conteúdo.** Valores em JetBrains Mono (`value-l`, `value-m`) e saldos em destaque (`display-xl` em Outfit) com algarismos tabulares, alinhados à direita em tabelas.
 7. **Densidade calma.** Espaçamento em múltiplos de 4px, linhas de tabela de 40px, cards com 20px de respiro interno.
 
 ---
@@ -165,7 +166,7 @@ O projeto já organiza as cores em três camadas em `src/app/globals.css` (primi
   --color-warn: var(--az-warn);
   --color-info: var(--az-info);
 
-  --font-display: var(--font-archivo), sans-serif;
+  --font-display: var(--font-outfit), var(--font-inter), sans-serif;
   --font-sans: var(--font-plex-sans), sans-serif;
   --font-mono: var(--font-plex-mono), monospace;
 }
@@ -208,32 +209,32 @@ Três famílias gratuitas do Google Fonts, carregadas com `next/font/google`.
 
 | Papel | Família | Link | Pesos e eixos | Por quê |
 |---|---|---|---|---|
-| Títulos e logotipo | **Archivo** | [fonts.google.com/specimen/Archivo](https://fonts.google.com/specimen/Archivo) | Variável; `wght` 600, `wdth` 125 | A largura expandida dá o ar imponente e técnico das referências sem ser decorativa. Uma única família variável cobre do título ao logotipo. |
-| Corpo e interface | **IBM Plex Sans** | [fonts.google.com/specimen/IBM+Plex+Sans](https://fonts.google.com/specimen/IBM+Plex+Sans) | 400, 500, 600 | Desenhada para a IBM com herança de engenharia; ótima legibilidade em tamanhos pequenos e personalidade sem chamar atenção. Menos genérica que Inter. |
-| Números, valores e rótulos | **IBM Plex Mono** | [fonts.google.com/specimen/IBM+Plex+Mono](https://fonts.google.com/specimen/IBM+Plex+Mono) | 400, 500 | Mesma família do corpo, então combina naturalmente. Algarismos de largura fixa alinham valores na casa decimal, como em um instrumento. |
+| Títulos, saldos `display-xl` e logotipo | **Outfit** | [fonts.google.com/specimen/Outfit](https://fonts.google.com/specimen/Outfit) | 500, 600, 700 | Geométrica moderna com ótimo equilíbrio entre presença técnica e clareza em saldos grandes (`tabular-nums`). |
+| Corpo e interface | **Inter** | [fonts.google.com/specimen/Inter](https://fonts.google.com/specimen/Inter) | 400, 500, 600, 700 | Excelente legibilidade em densidade alta, tabelas, formulários e falas do mascote Zimi. |
+| Números, valores e rótulos | **JetBrains Mono** | [fonts.google.com/specimen/JetBrains+Mono](https://fonts.google.com/specimen/JetBrains+Mono) | 400, 500, 600 | Algarismos de largura fixa alinham valores na casa decimal, como em um instrumento. |
 
 ```ts
-import { Archivo, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google"
+import { Outfit, Inter, JetBrains_Mono } from "next/font/google"
 
-const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" })
-const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-sans", display: "swap" })
-const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" })
+const outfit = Outfit({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-outfit", display: "swap" })
+const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-inter", display: "swap" })
+const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-jetbrains-mono", display: "swap" })
 ```
 
 ### Escala
 
 | Estilo | Família | Desktop (tamanho / linha) | Celular | Peso | Uso |
 |---|---|---|---|---|---|
-| `display-xl` | Plex Mono | 44 / 48 | 32 / 38 | 500 | Posição na Ponte de Comando |
-| `display-l` | Archivo 125% | 28 / 34 | 24 / 30 | 600 | Título de página |
-| `display-m` | Archivo 125% | 20 / 26 | 18 / 24 | 600 | Título de seção e de modal |
-| `display-s` | Archivo 125% | 16 / 22 | 16 / 22 | 600 | Título de card |
-| `value-l` | Plex Mono | 22 / 28 | 20 / 26 | 500 | Indicadores |
-| `value-m` | Plex Mono | 14 / 20 | 15 / 22 | 400 | Valores em tabela |
-| `body` | Plex Sans | 14 / 21 | 16 / 24 | 400 | Texto corrido e interface |
-| `body-strong` | Plex Sans | 14 / 21 | 16 / 24 | 600 | Botões, ênfase |
-| `small` | Plex Sans | 12 / 18 | 13 / 20 | 400 | Texto de apoio |
-| `label` | Plex Mono | 12 / 16, caixa alta, espaçamento 0,06em | 12 / 16 | 400 | Rótulos de indicador, cabeçalho de tabela, pílulas |
+| `display-xl` | Outfit | 44 / 48 | 32 / 38 | 600 | Posição na Ponte de Comando (`tabular-nums`) |
+| `display-l` | Outfit | 28 / 34 | 24 / 30 | 600 | Título de página |
+| `display-m` | Outfit | 20 / 26 | 18 / 24 | 600 | Título de seção e de modal |
+| `display-s` | Outfit | 16 / 22 | 16 / 22 | 600 | Título de card |
+| `value-l` | JetBrains Mono | 22 / 28 | 20 / 26 | 500 | Indicadores |
+| `value-m` | JetBrains Mono | 14 / 20 | 15 / 22 | 400 | Valores em tabela |
+| `body` | Inter | 14 / 21 | 16 / 24 | 400 | Texto corrido e interface |
+| `body-strong` | Inter | 14 / 21 | 16 / 24 | 600 | Botões, ênfase |
+| `small` | Inter | 12 / 18 | 13 / 20 | 400 | Texto de apoio |
+| `label` | JetBrains Mono | 12 / 16, caixa alta, espaçamento 0,06em | 12 / 16 | 400 | Rótulos de indicador, cabeçalho de tabela, pílulas |
 
 Regras:
 - Valores monetários sempre em mono com `font-variant-numeric: tabular-nums` e formatação `pt-BR` (`Intl.NumberFormat`).

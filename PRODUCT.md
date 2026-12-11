@@ -171,7 +171,7 @@ Nove destinos de primeiro nível são demais para uma barra. A navegação se di
 | D-03 | Glossário da seção 3, sempre com a linha de apoio em linguagem comum, de forma permanente. |
 | D-04 | O ouro é reservado para ação principal, seleção e foco. Entradas e saídas nunca usam ouro. |
 | D-05 | Alertas usam listra lateral e ícone, nunca preenchimento, para não competir com o ouro. |
-| D-06 | Tipografia: Archivo (títulos), IBM Plex Sans (corpo), IBM Plex Mono (números). |
+| D-06 | Tipografia: Outfit (títulos e `display-xl`), Inter (corpo), JetBrains Mono (números e rótulos). |
 | D-07 | Dois temas: escuro como padrão e claro como alternativa, ambos com contraste AA ou melhor. |
 | D-08 | O token `accent-line` cobre linhas, arcos e texto dourado; no claro ele escurece para `#9A5B00`. |
 | D-09 | Desvio e tolerância são exibidos em percentual. O arco da bússola é só a representação visual. |
@@ -184,6 +184,7 @@ Nove destinos de primeiro nível são demais para uma barra. A navegação se di
 | D-16 | O tipo de conta PIGGY_BANK continua "Cofrinho" (antiga P-15, segue a D-13). |
 | D-17 | Os selos das Cartas avançadas saem dos dados: poder de aporte ≥ 20% "Saudável", ≥ 10% "Atenção", abaixo "Baixo"; reserva ≥ 6 meses "Reserva completa", ≥ 3 "Reserva parcial", abaixo "Reserva baixa"; sem dado, sem selo (antiga P-16). |
 | D-18 | Posicionamento: o Azimute é o app do plano do salário, não do registro de gastos. Ele vence no dia em que o salário cai (Partilha) e no acompanhamento do desvio do plano ao longo do mês (Rotas). Detalhes e consequências na seção abaixo. |
+| D-19 | Mascote oficial: **Zimi** (papagaio pirata navegador) em 6 estados (`no-rumo`, `destino`, `desvio`, `analisando`, `boas-vindas`, `dormindo`), atuando em *empty states*, importação, Partilha, alertas de Desvio e Destinos, com respeito a `prefers-reduced-motion`. |
 
 ### D-18 · Posicionamento: o plano do salário
 
@@ -227,7 +228,7 @@ Registrada em 23/10/2026, a partir de uma análise de mercado.
 | P-01 | Como chamar os planos de assinatura? | Manter "Planos" ou adotar "Classes de Navegação". |
 | P-02 | Renomear as URLs (`/transacoes` → `/diario` etc.)? | Manter as rotas atuais nesta etapa. |
 | P-03 | Como calcular o desvio geral da Ponte de Comando? | Média dos desvios das rotas ponderada pelo limite de cada uma; validar com o backend. |
-| P-04 | Logo definitivo | O ponteiro de bússola da prévia é provisório. |
+| P-04 | Logo definitivo | **Resolvido:** logo oficial **Proa & Esteira** (`public/brand/proa-esteira/`) integrado em `logo.tsx` e `icon.svg`. |
 | P-05 | O glossário funciona para quem não participou do projeto? | Testar com 5 usuários pelo roteiro do [TESTE-DE-USABILIDADE.md](TESTE-DE-USABILIDADE.md) (AZ-37). |
 
 ---
