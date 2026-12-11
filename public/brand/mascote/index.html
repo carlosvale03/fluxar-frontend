@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azimute · Mascote Interativo ("Zimi")</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #070A11;
+      --surface: #0F1522;
+      --surface-2: #151E30;
+      --border: rgba(248, 250, 252, 0.08);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --amber: #F5A524;
+      --emerald: #10B981;
+      --coral: #FB7185;
+      --sky: #38BDF8;
+    }
+
+    body.light {
+      --bg: #F1F5F9;
+      --surface: #FFFFFF;
+      --surface-2: #F8FAFC;
+      --border: rgba(15, 23, 42, 0.10);
+      --text: #0F172A;
+      --muted: #64748B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      padding: 36px 24px 64px;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    .wrap { max-width: 1180px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      padding-bottom: 24px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 4px;
+      max-width: 680px;
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .theme-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .theme-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+    }
+
+    /* Palco Principal */
+    .stage-layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      .stage-layout { grid-template-columns: 1fr; }
+    }
+
+    .stage-box {
+      height: 280px;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 42%, #172338 0%, #090E18 100%);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    body.light .stage-box {
+      background: radial-gradient(circle at 50% 42%, #FFFFFF 0%, #E2E8F0 100%);
+    }
+
+    .stage-hint {
+      position: absolute;
+      bottom: 10px;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      opacity: 0.75;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+
+    .state-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .state-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .speech-bubble {
+      margin-top: 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .speech-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .speech-text {
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: var(--amber);
+      color: #090D14;
+      border: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    /* Preview contextual (como no app real) */
+    .context-bar {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .mini-widget {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .mini-widget-text { font-size: 12px; color: var(--muted); }
+    .mini-widget-text strong { color: var(--text); display: block; font-size: 13px; }
+
+    /* Seletor de 6 estados */
+    .selector-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 16px;
+    }
+
+    .selector-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .selector-hint { font-size: 11px; color: var(--muted); }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+
+    .mood-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      transition: border-color 0.15s, transform 0.15s, background 0.15s;
+    }
+
+    .mood-card:hover {
+      border-color: rgba(245, 165, 36, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .mood-card.active {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 1px rgba(245, 165, 36, 0.25);
+    }
+
+    .mood-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      background: #090E18;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    body.light .mood-thumb { background: #F1F5F9; }
+
+    .mood-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .mood-name { font-size: 13.5px; font-weight: 600; margin-top: 1px; }
+    .mood-tag { font-size: 11px; color: var(--muted); }
+
+    /* ========== ANIMACOES DO MASCOTE (MOTIONS) ========== */
+    @keyframes float-calm {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes float-sleep {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.5px); }
+    }
+    @keyframes bounce-happy {
+      0%, 100% { transform: translateY(0px) scale(1, 1); }
+      35% { transform: translateY(-10px) scale(0.98, 1.03); }
+      60% { transform: translateY(1px) scale(1.03, 0.97); }
+    }
+    @keyframes alert-pulse {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      20% { transform: translateY(-2px) rotate(-2deg); }
+      40% { transform: translateY(-1px) rotate(2deg); }
+      60% { transform: translateY(0px) rotate(-1deg); }
+    }
+    @keyframes shadow-calm {
+      0%, 100% { transform: scaleX(1); opacity: 0.42; }
+      50% { transform: scaleX(0.86); opacity: 0.26; }
+    }
+    @keyframes shadow-bounce {
+      0%, 100% { transform: scaleX(1); opacity: 0.45; }
+      35% { transform: scaleX(0.72); opacity: 0.2; }
+    }
+    @keyframes blink-eyes {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.08); }
+    }
+    @keyframes wave-hand {
+      0%, 100% { transform: rotate(0deg) translateY(0px); }
+      25% { transform: rotate(-22deg) translateY(-4px); }
+      50% { transform: rotate(8deg) translateY(-1px); }
+      75% { transform: rotate(-18deg) translateY(-3px); }
+    }
+    @keyframes hand-idle-l {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(2.5px) rotate(-3deg); }
+    }
+    @keyframes hand-idle-r {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(2.5px) rotate(3deg); }
+    }
+    @keyframes sparkle-up {
+      0% { transform: translateY(4px) scale(0.5); opacity: 0; }
+      40% { opacity: 1; }
+      100% { transform: translateY(-12px) scale(1.05); opacity: 0; }
+    }
+    @keyframes scan-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes zzz-rise {
+      0% { transform: translate(0px, 4px) scale(0.7); opacity: 0; }
+      30% { opacity: 0.9; }
+      100% { transform: translate(8px, -16px) scale(1.1); opacity: 0; }
+    }
+    @keyframes beacon-glow {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.9; }
+    }
+
+    .zimi-svg .zimi-float { transform-origin: 100px 100px; animation: float-calm 3.6s ease-in-out infinite; }
+    .zimi-svg .zimi-shadow { transform-origin: 100px 182px; animation: shadow-calm 3.6s ease-in-out infinite; }
+    .zimi-svg .zimi-blink { transform-origin: 100px 84px; animation: blink-eyes 4.4s ease-in-out infinite; }
+    .zimi-svg .zimi-hand-l { transform-origin: 54px 140px; animation: hand-idle-l 3.6s ease-in-out infinite; }
+    .zimi-svg .zimi-hand-r { transform-origin: 146px 140px; animation: hand-idle-r 3.6s ease-in-out infinite; }
+    .zimi-svg .zimi-crest { transform-origin: 100px 44px; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .zimi-svg .zimi-head { transform-origin: 100px 92px; transition: transform 0.4s ease; }
+    .zimi-svg .zimi-beacon { animation: beacon-glow 2.4s ease-in-out infinite; }
+
+    /* Estados especificos */
+    .zimi-svg[data-mood="destino"] .zimi-float { animation: bounce-happy 1.5s ease-in-out infinite; }
+    .zimi-svg[data-mood="destino"] .zimi-shadow { animation: shadow-bounce 1.5s ease-in-out infinite; }
+    .zimi-svg[data-mood="destino"] .zimi-hand-l { animation: wave-hand 1.2s ease-in-out infinite; }
+    .zimi-svg[data-mood="destino"] .zimi-hand-r { animation: wave-hand 1.2s ease-in-out infinite reverse; }
+    .zimi-svg[data-mood="destino"] .sparkle-1 { animation: sparkle-up 1.8s ease-out infinite; }
+    .zimi-svg[data-mood="destino"] .sparkle-2 { animation: sparkle-up 1.8s ease-out 0.6s infinite; }
+
+    .zimi-svg[data-mood="desvio"] .zimi-float { animation: alert-pulse 2.2s ease-in-out infinite; }
+    .zimi-svg[data-mood="desvio"] .zimi-crest { transform: rotate(28deg); }
+
+    .zimi-svg[data-mood="analisando"] .zimi-head { transform: rotate(-6deg); }
+    .zimi-svg[data-mood="analisando"] .zimi-crest { transform: rotate(-10deg); }
+    .zimi-svg[data-mood="analisando"] .scan-ring { transform-origin: 120px 84px; animation: scan-spin 5s linear infinite; }
+
+    .zimi-svg[data-mood="boas-vindas"] .zimi-head { transform: rotate(6deg); }
+    .zimi-svg[data-mood="boas-vindas"] .zimi-hand-r { animation: wave-hand 1.3s ease-in-out infinite; }
+
+    .zimi-svg[data-mood="dormindo"] .zimi-float { animation: float-sleep 4.8s ease-in-out infinite; }
+    .zimi-svg[data-mood="dormindo"] .zimi-head { transform: translateY(3px) rotate(-3deg); }
+    .zimi-svg[data-mood="dormindo"] .zimi-crest { transform: rotate(-16deg); opacity: 0.55; }
+    .zimi-svg[data-mood="dormindo"] .z-1 { animation: zzz-rise 2.6s ease-out infinite; }
+    .zimi-svg[data-mood="dormindo"] .z-2 { animation: zzz-rise 2.6s ease-out 1.1s infinite; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #10B981;
+      color: #052E16;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 10px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: 0.2s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">AZIMUTE · DESIGN DO MASCOTE (V1)</div>
+        <h1>Zimi — O Navegador da Ponte de Comando</h1>
+        <p class="sub">Substituto completo do ícone simples do Figma: silhueta em squircle tátil, volume 2.5D, topete "Proa &amp; Esteira" articulado, olhos vivos que seguem o cursor e 6 expressões com motions.</p>
+      </div>
+      <div class="theme-toggle">
+        <button class="theme-btn active" id="btn-dark">Escuro</button>
+        <button class="theme-btn" id="btn-light">Claro</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <!-- PALCO INTERATIVO -->
+      <section class="panel">
+        <div class="stage-layout">
+          <div class="stage-box" id="stage-box" title="Clique para provocar uma reação!">
+            <div id="hero-svg-host"></div>
+            <span class="stage-hint">Mova o mouse ou clique nele</span>
+          </div>
+
+          <div>
+            <div class="status-pill" id="status-pill">
+              <span class="dot" id="status-dot"></span>
+              <span id="status-code">000° N · No rumo</span>
+            </div>
+            <h2 class="state-title" id="state-title">No rumo</h2>
+            <p class="state-sub" id="state-sub">Estado padrão da Ponte de Comando</p>
+
+            <div class="speech-bubble">
+              <div class="speech-label">Fala do Sistema</div>
+              <p class="speech-text" id="speech-text">“Rumo mantido. Todas as rotas operam dentro da faixa de tolerância do mês.”</p>
+            </div>
+
+            <div class="cta-row">
+              <button class="btn-primary" id="btn-copy">Copiar SVG deste estado</button>
+              <a class="btn-ghost" id="btn-dl" href="zimi-01-no-rumo.svg" download>Baixar .svg</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="context-bar">
+          <div class="mini-widget">
+            <div id="mini-host" style="width:44px;height:44px;flex-shrink:0;"></div>
+            <div class="mini-widget-text">
+              <strong>Uso em Card / Toast (44px)</strong>
+              <span id="mini-caption">Legível e expressivo mesmo reduzido</span>
+            </div>
+          </div>
+          <div class="mini-widget">
+            <div id="micro-host" style="width:28px;height:28px;flex-shrink:0;"></div>
+            <div class="mini-widget-text">
+              <strong>Avatar em Chat / Dica (28px)</strong>
+              <span>Pronto para balões da Partilha &amp; Rotas</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SELETOR DE 6 EXPRESSOES -->
+      <section class="panel">
+        <div class="selector-header">
+          <h3 class="selector-title">6 Expressões com Motion</h3>
+          <span class="selector-hint">Clique para testar no palco</span>
+        </div>
+
+        <div class="cards-grid" id="cards-grid"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">SVG copiado para a área de transferência!</div>
+
+  <script>
+    const STATES = [
+      {
+        id: 'no-rumo',
+        num: '01',
+        title: 'No rumo',
+        subtitle: 'Estado padrão da Ponte de Comando',
+        code: '000° N · Estável',
+        accent: '#F5A524',
+        eyeColor: '#F8FAFC',
+        eyeGlow: 'rgba(248, 250, 252, 0.35)',
+        cheekOpacity: 0.2,
+        speech: '“Rumo mantido. Todas as rotas operam dentro da faixa de tolerância do mês.”',
+        file: 'zimi-01-no-rumo.svg',
+        tag: 'Neutro / Calmo'
+      },
+      {
+        id: 'destino',
+        num: '02',
+        title: 'Destino alcançado',
+        subtitle: 'Meta financeira ou economia batida',
+        code: '100% · Meta batida',
+        accent: '#10B981',
+        eyeColor: '#34D399',
+        eyeGlow: 'rgba(52, 211, 153, 0.45)',
+        cheekOpacity: 0.42,
+        speech: '“Porto seguro! Você atingiu o destino antes do previsto e sobrou margem.”',
+        file: 'zimi-02-destino.svg',
+        tag: 'Comemorando'
+      },
+      {
+        id: 'desvio',
+        num: '03',
+        title: 'Desvio na rota',
+        subtitle: 'Categoria acima da tolerância',
+        code: '+28° E · Alerta de desvio',
+        accent: '#FB7185',
+        eyeColor: '#FBBF24',
+        eyeGlow: 'rgba(251, 191, 36, 0.45)',
+        cheekOpacity: 0,
+        speech: '“Atenção ao leme: Lazer desviou 14% da rota. Quer recalibrar a partilha?”',
+        file: 'zimi-03-desvio.svg',
+        tag: 'Alerta atento'
+      },
+      {
+        id: 'analisando',
+        num: '04',
+        title: 'Analisando extrato',
+        subtitle: 'Importação ou leitura de fatura',
+        code: 'SCAN · Lendo rotas',
+        accent: '#38BDF8',
+        eyeColor: '#38BDF8',
+        eyeGlow: 'rgba(56, 189, 248, 0.45)',
+        cheekOpacity: 0.1,
+        speech: '“Cruzando lançamentos e parcelas do cartão para projetar seu fim de mês...”',
+        file: 'zimi-04-analisando.svg',
+        tag: 'Focado'
+      },
+      {
+        id: 'boas-vindas',
+        num: '05',
+        title: 'Boas-vindas / Dica',
+        subtitle: 'Onboarding e partilha do salário',
+        code: 'OLÁ · Ponte aberta',
+        accent: '#F5A524',
+        eyeColor: '#F8FAFC',
+        eyeGlow: 'rgba(248, 250, 252, 0.35)',
+        cheekOpacity: 0.35,
+        speech: '“Salário na conta! Vamos dividir suas rotas em 30 segundos antes de gastar?”',
+        file: 'zimi-05-boas-vindas.svg',
+        tag: 'Acolhedor'
+      },
+      {
+        id: 'dormindo',
+        num: '06',
+        title: 'Dormindo / Sem dados',
+        subtitle: 'Estado vazio ou aguardando lançamentos',
+        code: 'IDLE · Sem registro',
+        accent: '#64748B',
+        eyeColor: '#94A3B8',
+        eyeGlow: 'rgba(148, 163, 184, 0.2)',
+        cheekOpacity: 0.15,
+        speech: '“Mar calmo por aqui. Adicione sua primeira conta ou importe um extrato.”',
+        file: 'zimi-06-dormindo.svg',
+        tag: 'Repouso'
+      }
+    ];
+
+    function buildZimiSVG(state, size = 210, uid = 'hero') {
+      const s = state;
+      const gShell = `shell-${uid}`;
+      const gVisor = `visor-${uid}`;
+      const gProa = `proa-${uid}`;
+      const gGlow = `glow-${uid}`;
+
+      let eyesMarkup = '';
+      let mouthMarkup = '';
+      let extrasMarkup = '';
+
+      if (s.id === 'no-rumo') {
+        eyesMarkup = `
+          <g class="zimi-blink">
+            <rect x="72" y="75" width="14" height="19" rx="7" fill="${s.eyeColor}" filter="url(#${gGlow})"/>
+            <rect x="114" y="75" width="14" height="19" rx="7" fill="${s.eyeColor}" filter="url(#${gGlow})"/>
+            <circle cx="77" cy="80" r="2.3" fill="#FFFFFF" opacity="0.9"/>
+            <circle cx="119" cy="80" r="2.3" fill="#FFFFFF" opacity="0.9"/>
+            <circle cx="82" cy="87" r="1.3" fill="#FFFFFF" opacity="0.55"/>
+            <circle cx="124" cy="87" r="1.3" fill="#FFFFFF" opacity="0.55"/>
+          </g>`;
+        mouthMarkup = `<path d="M 93 102 Q 100 108 107 102" stroke="${s.eyeColor}" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.9"/>`;
+      } else if (s.id === 'destino') {
+        eyesMarkup = `
+          <path d="M 70 86 Q 79 74 88 86" stroke="${s.eyeColor}" stroke-width="4" stroke-linecap="round" fill="none" filter="url(#${gGlow})"/>
+          <path d="M 112 86 Q 121 74 130 86" stroke="${s.eyeColor}" stroke-width="4" stroke-linecap="round" fill="none" filter="url(#${gGlow})"/>`;
+        mouthMarkup = `<path d="M 91 99 Q 100 111 109 99 Z" fill="${s.eyeColor}"/>`;
+        extrasMarkup = `
+          <path class="sparkle-1" d="M 38 48 L 41 40 L 44 48 L 52 51 L 44 54 L 41 62 L 38 54 L 30 51 Z" fill="#34D399"/>
+          <path class="sparkle-2" d="M 159 42 L 161 36 L 163 42 L 169 44 L 163 46 L 161 52 L 159 46 L 153 44 Z" fill="#FBBF24"/>`;
+      } else if (s.id === 'desvio') {
+        eyesMarkup = `
+          <g class="zimi-blink">
+            <rect x="74" y="77" width="13" height="16" rx="6.5" fill="${s.eyeColor}" filter="url(#${gGlow})"/>
+            <rect x="116" y="77" width="13" height="16" rx="6.5" fill="${s.eyeColor}" filter="url(#${gGlow})"/>
+            <circle cx="83" cy="83" r="2.2" fill="#FFFFFF"/>
+            <circle cx="125" cy="83" r="2.2" fill="#FFFFFF"/>
+          </g>
+          <path d="M 71 71 L 87 75" stroke="#FB7185" stroke-width="3" stroke-linecap="round"/>
+          <path d="M 129 71 L 113 75" stroke="#FB7185" stroke-width="3" stroke-linecap="round"/>`;
+        mouthMarkup = `<path d="M 93 105 Q 100 99 107 105" stroke="${s.eyeColor}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+        extrasMarkup = `<circle cx="152" cy="48" r="5" fill="#FB7185" class="zimi-beacon"/>`;
+      } else if (s.id === 'analisando') {
+        eyesMarkup = `
+          <rect x="72" y="78" width="14" height="14" rx="7" fill="${s.eyeColor}" filter="url(#${gGlow})"/>
+          <circle cx="77" cy="81" r="2.2" fill="#FFFFFF"/>
+          <!-- Lente de sextante no olho direito -->
+          <circle cx="120" cy="84" r="12" fill="rgba(56, 189, 248, 0.16)" stroke="#38BDF8" stroke-width="2.2"/>
+          <circle class="scan-ring" cx="120" cy="84" r="8.5" fill="none" stroke="#7DD3FC" stroke-width="1.4" stroke-dasharray="6 5"/>
+          <circle cx="120" cy="84" r="3" fill="#E0F2FE"/>`;
+        mouthMarkup = `<line x1="95" y1="103" x2="106" y2="103" stroke="#7DD3FC" stroke-width="2.6" stroke-linecap="round"/>`;
+      } else if (s.id === 'boas-vindas') {
+        eyesMarkup = `
+          <path d="M 70 85 Q 79 75 88 85" stroke="${s.eyeColor}" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+          <g class="zimi-blink">
+            <rect x="114" y="75" width="14" height="19" rx="7" fill="${s.eyeColor}" filter="url(#${gGlow})"/>
+            <circle cx="119" cy="79" r="2.4" fill="#FFFFFF"/>
+          </g>`;
+        mouthMarkup = `<path d="M 92 100 Q 100 109 108 100" stroke="${s.eyeColor}" stroke-width="2.8" stroke-linecap="round" fill="none"/>`;
+      } else if (s.id === 'dormindo') {
+        eyesMarkup = `
+          <path d="M 71 84 Q 79 91 87 84" stroke="${s.eyeColor}" stroke-width="3" stroke-linecap="round" fill="none"/>
+          <path d="M 113 84 Q 121 91 129 84" stroke="${s.eyeColor}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+        mouthMarkup = `<circle cx="100" cy="103" r="2.8" fill="${s.eyeColor}" opacity="0.75"/>`;
+        extrasMarkup = `
+          <text class="z-1" x="142" y="56" fill="#94A3B8" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="700">z</text>
+          <text class="z-2" x="155" y="42" fill="#94A3B8" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700">z</text>`;
+      }
+
+      return `
+      <svg class="zimi-svg" data-mood="${s.id}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="${size}" height="${size}" fill="none">
+        <defs>
+          <linearGradient id="${gShell}" x1="100" y1="36" x2="100" y2="170" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#2A3A54"/>
+            <stop offset="55%" stop-color="#141E30"/>
+            <stop offset="100%" stop-color="#0B111C"/>
+          </linearGradient>
+          <radialGradient id="${gVisor}" cx="50%" cy="38%" r="65%">
+            <stop offset="0%" stop-color="#101B2E"/>
+            <stop offset="100%" stop-color="#05080F"/>
+          </radialGradient>
+          <linearGradient id="${gProa}" x1="100" y1="10" x2="100" y2="46" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FDE68A"/>
+            <stop offset="45%" stop-color="${s.accent}"/>
+            <stop offset="100%" stop-color="#B45309"/>
+          </linearGradient>
+          <filter id="${gGlow}" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="2.5" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Sombra no chao -->
+        <ellipse class="zimi-shadow" cx="100" cy="182" rx="34" ry="5.5" fill="#020408"/>
+
+        <!-- Corpo completo flutuante -->
+        <g class="zimi-float">
+          <!-- Corpinho / Busto nautico -->
+          <path d="M 73 130 C 71 154, 79 166, 100 166 C 121 166, 129 154, 127 130 Z" fill="url(#${gShell})" stroke="#334563" stroke-width="1.3"/>
+          <!-- Mini emblema Proa & Esteira no peito -->
+          <g transform="translate(100, 148) scale(0.18) translate(-60, -59)">
+            <polygon points="60,14 82,64 60,48 38,64" fill="${s.accent}"/>
+            <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="#E2E8F0"/>
+          </g>
+
+          <!-- Maozinhas flutuantes -->
+          <g class="zimi-hand-l">
+            <rect x="46" y="132" width="15" height="22" rx="7.5" transform="rotate(16 53 143)" fill="url(#${gShell})" stroke="#3B4F70" stroke-width="1.2"/>
+            <circle cx="53" cy="148" r="3" fill="${s.accent}" opacity="0.65"/>
+          </g>
+          <g class="zimi-hand-r">
+            <rect x="139" y="132" width="15" height="22" rx="7.5" transform="rotate(-16 146 143)" fill="url(#${gShell})" stroke="#3B4F70" stroke-width="1.2"/>
+            <circle cx="147" cy="148" r="3" fill="${s.accent}" opacity="0.65"/>
+          </g>
+
+          <!-- Cabeca -->
+          <g class="zimi-head">
+            <!-- Topete / Crista "Proa & Esteira" articulada -->
+            <g class="zimi-crest">
+              <!-- Base Esteira fixa no topo -->
+              <path d="M 83 45 L 100 37 L 117 45 L 111 48 L 100 42 L 89 48 Z" fill="#E2E8F0"/>
+              <!-- Proa fofinha e tatil -->
+              <path d="M 100 13 C 102 13, 113 34, 114 38 C 114 40, 112 41, 109 39 L 100 33 L 91 39 C 88 41, 86 40, 86 38 C 87 34, 98 13, 100 13 Z" fill="url(#${gProa})"/>
+              <!-- Brilho especular na crista -->
+              <path d="M 99.5 17 L 94 31" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>
+            </g>
+
+            <!-- Estabilizadores / Fones laterais 2.5D -->
+            <rect x="33" y="75" width="13" height="32" rx="6.5" fill="url(#${gShell})" stroke="#3B4F70" stroke-width="1.3"/>
+            <rect x="36" y="83" width="4" height="16" rx="2" fill="${s.accent}" opacity="0.8"/>
+
+            <rect x="154" y="75" width="13" height="32" rx="6.5" fill="url(#${gShell})" stroke="#3B4F70" stroke-width="1.3"/>
+            <rect x="160" y="83" width="4" height="16" rx="2" fill="${s.accent}" opacity="0.8"/>
+
+            <!-- Casco principal (Squircle arredondado) -->
+            <rect x="42" y="44" width="116" height="90" rx="38" fill="url(#${gShell})" stroke="#3E5275" stroke-width="1.6"/>
+            <!-- Highlight especular do topo -->
+            <path d="M 68 48 Q 100 45 132 48" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.16"/>
+
+            <!-- Visor concavo escuro -->
+            <rect x="53" y="55" width="94" height="68" rx="27" fill="url(#${gVisor})" stroke="#1E2B40" stroke-width="1.4"/>
+            <!-- Brilho de vidro sutil no visor -->
+            <path d="M 65 62 Q 82 58 98 60" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.09"/>
+
+            <!-- Rosto (olhos + bochechas + boca) -->
+            <g class="zimi-face" id="${uid}-face">
+              <!-- Bochechas fofas -->
+              <ellipse cx="69" cy="98" rx="7.5" ry="4" fill="#FB7185" opacity="${s.cheekOpacity}"/>
+              <ellipse cx="131" cy="98" rx="7.5" ry="4" fill="#FB7185" opacity="${s.cheekOpacity}"/>
+              ${eyesMarkup}
+              ${mouthMarkup}
+            </g>
+          </g>
+
+          ${extrasMarkup}
+        </g>
+      </svg>`;
+    }
+
+    let currentId = 'no-rumo';
+    const host = document.getElementById('hero-svg-host');
+    const miniHost = document.getElementById('mini-host');
+    const microHost = document.getElementById('micro-host');
+    const grid = document.getElementById('cards-grid');
+
+    function renderStage(id) {
+      currentId = id;
+      const st = STATES.find(x => x.id === id);
+      host.innerHTML = buildZimiSVG(st, 200, 'hero');
+      miniHost.innerHTML = buildZimiSVG(st, 44, 'mini');
+      microHost.innerHTML = buildZimiSVG(st, 28, 'micro');
+
+      document.getElementById('status-dot').style.background = st.accent;
+      document.getElementById('status-code').textContent = st.code;
+      document.getElementById('state-title').textContent = st.title;
+      document.getElementById('state-sub').textContent = st.subtitle;
+      document.getElementById('speech-text').textContent = st.speech;
+
+      const dl = document.getElementById('btn-dl');
+      dl.href = st.file;
+      dl.download = st.file;
+
+      document.querySelectorAll('.mood-card').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.id === id);
+      });
+    }
+
+    function renderGrid() {
+      grid.innerHTML = '';
+      STATES.forEach(st => {
+        const btn = document.createElement('button');
+        btn.className = 'mood-card' + (st.id === currentId ? ' active' : '');
+        btn.dataset.id = st.id;
+        btn.innerHTML = `
+          <div class="mood-thumb">${buildZimiSVG(st, 46, 'thumb-' + st.id)}</div>
+          <div>
+            <div class="mood-num">${st.num} · ${st.tag}</div>
+            <div class="mood-name">${st.title}</div>
+            <div class="mood-tag">${st.code}</div>
+          </div>`;
+        btn.onclick = () => renderStage(st.id);
+        grid.appendChild(btn);
+      });
+    }
+
+    // Rastreamento sutil do cursor pelos olhos/rosto no palco principal
+    const stageBox = document.getElementById('stage-box');
+    stageBox.addEventListener('mousemove', (e) => {
+      const rect = stageBox.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      const face = document.getElementById('hero-face');
+      if (face) {
+        face.style.transform = `translate(${(nx * 4.5).toFixed(1)}px, ${(ny * 3).toFixed(1)}px)`;
+      }
+    });
+    stageBox.addEventListener('mouseleave', () => {
+      const face = document.getElementById('hero-face');
+      if (face) face.style.transform = 'translate(0px, 0px)';
+    });
+    stageBox.addEventListener('click', () => {
+      const idx = STATES.findIndex(x => x.id === currentId);
+      renderStage(STATES[(idx + 1) % STATES.length].id);
+    });
+
+    // Tema Escuro / Claro
+    document.getElementById('btn-dark').onclick = () => {
+      document.body.classList.remove('light');
+      document.getElementById('btn-dark').classList.add('active');
+      document.getElementById('btn-light').classList.remove('active');
+    };
+    document.getElementById('btn-light').onclick = () => {
+      document.body.classList.add('light');
+      document.getElementById('btn-light').classList.add('active');
+      document.getElementById('btn-dark').classList.remove('active');
+    };
+
+    // Copiar SVG
+    document.getElementById('btn-copy').onclick = async () => {
+      const svgEl = host.querySelector('svg');
+      if (!svgEl) return;
+      await navigator.clipboard.writeText(svgEl.outerHTML);
+      const toast = document.getElementById('toast');
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    };
+
+    renderGrid();
+    renderStage('no-rumo');
+  </script>
+</body>
+</html>
