@@ -5,10 +5,10 @@
 
 
 @theme {
-  /* Fontes (AZ-03): as variáveis vêm do next/font no <html> */
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
-  --font-display: var(--font-archivo), var(--font-plex-sans), ui-sans-serif, sans-serif;
+  /* Fontes (AZ-03): Outfit + Inter + JetBrains Mono (variáveis vêm do next/font no <html>) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-display: var(--font-outfit), var(--font-inter), ui-sans-serif, sans-serif;
 
   /* Semânticos do Azimute (DESIGN.md §3) */
   --color-canvas: var(--az-canvas);
@@ -232,9 +232,9 @@ body {
 
 /* Escala tipográfica (AZ-04, DESIGN.md §4): celular primeiro, desktop a partir de 768px */
 @utility display-xl {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-size: 2rem;
   line-height: 2.375rem;
@@ -245,7 +245,6 @@ body {
 }
 @utility display-l {
   font-family: var(--font-display);
-  font-stretch: 125%;
   font-weight: 600;
   letter-spacing: -0.01em;
   font-size: 1.5rem;
@@ -257,7 +256,6 @@ body {
 }
 @utility display-m {
   font-family: var(--font-display);
-  font-stretch: 125%;
   font-weight: 600;
   letter-spacing: -0.01em;
   font-size: 1.125rem;
@@ -269,7 +267,6 @@ body {
 }
 @utility display-s {
   font-family: var(--font-display);
-  font-stretch: 125%;
   font-weight: 600;
   letter-spacing: -0.01em;
   font-size: 1rem;

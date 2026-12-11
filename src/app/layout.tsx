@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Inter, JetBrains_Mono, Outfit } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { AuthProvider } from "@/contexts/auth-context";
@@ -9,27 +9,25 @@ import { FocoNaTrocaDeRota } from "@/components/layout/foco-na-troca-de-rota";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 
-// Títulos (Archivo largo), corpo (IBM Plex Sans) e números (IBM Plex Mono): DESIGN.md §4
-const archivo = Archivo({
-  variable: "--font-archivo",
+// Títulos e destaques (Outfit), corpo (Inter) e números/instrumento (JetBrains Mono)
+const outfit = Outfit({
+  variable: "--font-outfit",
   subsets: ["latin"],
-  axes: ["wdth"],
+  weight: ["500", "600", "700"],
   display: "swap",
 });
 
-// Variável com o eixo de largura, como o Archivo: com pesos fixos, o Google
-// devolve instâncias estáticas que quebram o carregador de fontes no build da Vercel
-const plexSans = IBM_Plex_Sans({
-  variable: "--font-plex-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
-  axes: ["wdth"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -51,7 +49,7 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`${archivo.variable} ${plexSans.variable} ${plexMono.variable}`}
+      className={`${outfit.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
       <body
         className="antialiased min-h-screen flex flex-col bg-background text-foreground"
