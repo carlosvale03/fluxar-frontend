@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Azimute · Prévia Tipográfica (Opção 1 vs Atual)</title>
+  <title>Azimute · Prévia Tipográfica (Todas as Opções)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --canvas: #07090F;
@@ -45,7 +45,7 @@
       transition: background 0.2s, color 0.2s;
     }
 
-    .wrap { max-width: 1260px; margin: 0 auto; }
+    .wrap { max-width: 1320px; margin: 0 auto; }
 
     .topbar {
       display: flex;
@@ -78,7 +78,7 @@
       color: var(--fg-sec);
       font-size: 13.5px;
       margin-top: 4px;
-      max-width: 720px;
+      max-width: 760px;
     }
 
     .controls {
@@ -95,6 +95,7 @@
       border-radius: 10px;
       padding: 4px;
       gap: 4px;
+      flex-wrap: wrap;
     }
 
     .seg button {
@@ -104,7 +105,7 @@
       font-family: inherit;
       font-size: 12px;
       font-weight: 600;
-      padding: 7px 12px;
+      padding: 7px 11px;
       border-radius: 7px;
       cursor: pointer;
     }
@@ -131,7 +132,6 @@
       .compare-grid { grid-template-columns: 1fr; }
     }
 
-    /* Tema tipografico por painel */
     .specimen {
       background: var(--surface);
       border: 1px solid var(--border-strong);
@@ -144,13 +144,13 @@
     }
 
     .spec-head {
-      padding: 16px 22px;
+      padding: 15px 20px;
       background: var(--elevated);
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
@@ -171,84 +171,106 @@
       color: var(--gold);
     }
 
-    .spec-stack {
-      font-size: 12px;
-      color: var(--fg-muted);
-    }
+    .spec-stack { font-size: 11.5px; color: var(--fg-muted); }
 
     .spec-body {
-      padding: 22px;
+      padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
+      font-family: var(--f-sans);
     }
 
-    /* Variaveis locais por tema tipografico */
+    /* ========== TEMAS TIPOGRAFICOS ========== */
     .theme-atual {
       --f-display: 'Archivo', sans-serif;
       --f-sans: 'IBM Plex Sans', sans-serif;
       --f-mono: 'IBM Plex Mono', monospace;
+      --f-editorial: 'IBM Plex Sans', sans-serif;
+      --editorial-style: normal;
+      --editorial-size: 14px;
       --display-stretch: 125%;
       --hero-num-font: 'IBM Plex Mono', monospace;
       --hero-num-weight: 500;
     }
 
-    .theme-jakarta {
+    .theme-op1-jakarta {
       --f-display: 'Space Grotesk', sans-serif;
       --f-sans: 'Plus Jakarta Sans', sans-serif;
       --f-mono: 'JetBrains Mono', monospace;
+      --f-editorial: 'Plus Jakarta Sans', sans-serif;
+      --editorial-style: normal;
+      --editorial-size: 14px;
       --display-stretch: 100%;
       --hero-num-font: 'Space Grotesk', sans-serif;
       --hero-num-weight: 700;
     }
 
-    .theme-dm {
+    .theme-op1-dm {
       --f-display: 'Space Grotesk', sans-serif;
       --f-sans: 'DM Sans', sans-serif;
       --f-mono: 'JetBrains Mono', monospace;
+      --f-editorial: 'DM Sans', sans-serif;
+      --editorial-style: normal;
+      --editorial-size: 14px;
       --display-stretch: 100%;
       --hero-num-font: 'Space Grotesk', sans-serif;
       --hero-num-weight: 700;
     }
 
-    .spec-body { font-family: var(--f-sans); }
+    .theme-op2 {
+      --f-display: 'Outfit', sans-serif;
+      --f-sans: 'Inter', sans-serif;
+      --f-mono: 'JetBrains Mono', monospace;
+      --f-editorial: 'Inter', sans-serif;
+      --editorial-style: normal;
+      --editorial-size: 14px;
+      --display-stretch: 100%;
+      --hero-num-font: 'Outfit', sans-serif;
+      --hero-num-weight: 600;
+    }
+
+    .theme-op3 {
+      --f-display: 'Space Grotesk', sans-serif;
+      --f-sans: 'DM Sans', sans-serif;
+      --f-mono: 'JetBrains Mono', monospace;
+      --f-editorial: 'Instrument Serif', serif;
+      --editorial-style: italic;
+      --editorial-size: 19px;
+      --display-stretch: 100%;
+      --hero-num-font: 'Space Grotesk', sans-serif;
+      --hero-num-weight: 700;
+    }
 
     /* Mockup da Ponte de Comando */
     .mock-nav {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 14px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
     }
 
-    .brand-lockup {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand-lockup { display: inline-flex; align-items: center; gap: 10px; }
 
     .brand-word {
       font-family: var(--f-display);
       font-stretch: var(--display-stretch);
       font-weight: 700;
-      font-size: 16px;
+      font-size: 15px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
     }
 
     .nav-pills {
       display: flex;
-      gap: 14px;
-      font-size: 13px;
+      gap: 12px;
+      font-size: 12.5px;
       color: var(--fg-muted);
       font-weight: 500;
     }
 
-    .nav-pills span.on {
-      color: var(--fg);
-      font-weight: 600;
-    }
+    .nav-pills span.on { color: var(--fg); font-weight: 600; }
 
     .page-title-row {
       display: flex;
@@ -261,14 +283,23 @@
     .page-h1 {
       font-family: var(--f-display);
       font-stretch: var(--display-stretch);
-      font-size: 24px;
+      font-size: 23px;
       font-weight: 600;
       letter-spacing: -0.015em;
     }
 
+    .editorial-note {
+      font-family: var(--f-editorial);
+      font-style: var(--editorial-style);
+      font-size: var(--editorial-size);
+      color: var(--fg-sec);
+      line-height: 1.3;
+      margin-top: 2px;
+    }
+
     .mono-label {
       font-family: var(--f-mono);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 500;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -279,32 +310,29 @@
       background: var(--canvas);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 18px 20px;
+      padding: 16px 18px;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 16px;
+      gap: 14px;
       flex-wrap: wrap;
     }
 
     .hero-balance {
       font-family: var(--hero-num-font);
       font-weight: var(--hero-num-weight);
-      font-size: 38px;
+      font-size: 36px;
       line-height: 1.08;
       letter-spacing: -0.025em;
       font-variant-numeric: tabular-nums;
-      margin-top: 6px;
+      margin-top: 5px;
     }
 
-    .hero-cents {
-      color: var(--fg-muted);
-      font-weight: 500;
-    }
+    .hero-cents { color: var(--fg-muted); font-weight: 500; }
 
     .delta-pill {
       font-family: var(--f-mono);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 500;
       color: var(--inflow);
       background: rgba(62, 214, 160, 0.12);
@@ -313,20 +341,14 @@
       border-radius: 999px;
     }
 
-    /* Rota + Zimi */
-    .two-col {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } }
 
     .mini-card {
       background: var(--canvas);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 15px 16px;
+      padding: 14px 15px;
     }
 
     .card-h3 {
@@ -341,56 +363,27 @@
       height: 8px;
       background: var(--elevated);
       border-radius: 999px;
-      margin: 12px 0 10px;
+      margin: 11px 0 9px;
       overflow: hidden;
-      position: relative;
     }
 
-    .route-fill {
-      width: 82%;
-      height: 100%;
-      background: var(--gold);
-      border-radius: 999px;
-    }
+    .route-fill { width: 82%; height: 100%; background: var(--gold); border-radius: 999px; }
 
     .route-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--fg-sec);
     }
 
-    .mono-val {
-      font-family: var(--f-mono);
-      font-variant-numeric: tabular-nums;
-    }
+    .mono-val { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+    .alert-chip { font-family: var(--f-mono); font-size: 11px; font-weight: 600; color: var(--outflow); }
 
-    .alert-chip {
-      font-family: var(--f-mono);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--outflow);
-    }
+    .zimi-card { display: flex; gap: 12px; align-items: center; }
+    .zimi-copy { font-size: 12.5px; line-height: 1.48; color: var(--fg-sec); }
+    .zimi-copy strong { color: var(--fg); font-weight: 600; }
 
-    .zimi-card {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-    }
-
-    .zimi-copy {
-      font-size: 13px;
-      line-height: 1.48;
-      color: var(--fg-sec);
-    }
-
-    .zimi-copy strong {
-      color: var(--fg);
-      font-weight: 600;
-    }
-
-    /* Tabela de lancamentos */
     .tx-table {
       background: var(--canvas);
       border: 1px solid var(--border);
@@ -401,18 +394,18 @@
     .tx-row {
       display: grid;
       grid-template-columns: 1fr auto auto;
-      gap: 14px;
+      gap: 12px;
       align-items: center;
-      padding: 11px 16px;
+      padding: 10px 15px;
       border-bottom: 1px solid var(--border);
-      font-size: 13.5px;
+      font-size: 13px;
     }
 
     .tx-row:last-child { border-bottom: none; }
 
     .tx-cat {
       font-family: var(--f-mono);
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--fg-muted);
       background: var(--elevated);
       padding: 3px 8px;
@@ -421,7 +414,7 @@
 
     .tx-val {
       font-family: var(--f-mono);
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 500;
       font-variant-numeric: tabular-nums;
       text-align: right;
@@ -433,8 +426,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 4px;
-      gap: 12px;
+      padding-top: 2px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
@@ -443,18 +436,18 @@
       color: #07090F;
       border: none;
       border-radius: 9px;
-      padding: 9px 15px;
+      padding: 9px 14px;
       font-family: var(--f-sans);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
     }
 
     .font-anatomy {
       display: flex;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--fg-muted);
     }
   </style>
@@ -463,18 +456,21 @@
   <div class="wrap">
     <header class="topbar">
       <div>
-        <div class="eyebrow">AZIMUTE · TESTE DE TIPOGRAFIA</div>
-        <h1>Opção 1 ("Ponte de Comando Moderna") vs. Fontes Atuais</h1>
-        <p class="sub">Comparando na mesma tela real do Azimute: títulos, saldo em destaque, barras de rota, fala do Zimi e tabela numérica.</p>
+        <div class="eyebrow">AZIMUTE · TESTE DE TIPOGRAFIA COMPLETO</div>
+        <h1>Comparativo: Atual vs. Opções 1, 2 e 3</h1>
+        <p class="sub">Veja todas as combinações aplicadas na mesma tela da Ponte de Comando, ou compare uma opção específica lado a lado com o sistema atual.</p>
       </div>
       <div class="controls">
-        <div class="seg" id="body-seg">
-          <button class="active" data-variant="jakarta">Opção 1 · Plus Jakarta Sans</button>
-          <button data-variant="dm">Opção 1 · DM Sans</button>
-        </div>
         <div class="seg" id="view-seg">
-          <button class="active" data-view="compare">Lado a Lado</button>
-          <button data-view="single">Só Opção 1</button>
+          <button class="active" data-view="all">Ver Todas (Grade)</button>
+          <button data-view="compare">Lado a Lado</button>
+          <button data-view="single">Só Selecionada</button>
+        </div>
+        <div class="seg" id="option-seg">
+          <button class="active" data-opt="op1-jakarta">Op. 1A · Jakarta</button>
+          <button data-opt="op1-dm">Op. 1B · DM Sans</button>
+          <button data-opt="op2">Op. 2 · Outfit + Inter</button>
+          <button data-opt="op3">Op. 3 · Editorial</button>
         </div>
         <div class="seg" id="theme-seg">
           <button class="active" data-theme="dark">Escuro</button>
@@ -483,154 +479,204 @@
       </div>
     </header>
 
-    <main class="compare-grid" id="compare-grid">
-      <!-- PAINEL 1: ATUAL -->
-      <section class="specimen theme-atual" id="panel-atual">
-        <div class="spec-head">
-          <span class="spec-badge">Atual no sistema</span>
-          <span class="spec-stack">Archivo (125%) + IBM Plex Sans + IBM Plex Mono</span>
-        </div>
-        <div class="spec-body" id="body-atual"></div>
-      </section>
-
-      <!-- PAINEL 2: OPCAO 1 -->
-      <section class="specimen recommended theme-jakarta" id="panel-op1">
-        <div class="spec-head">
-          <span class="spec-badge gold">Opção 1 · Recomendada</span>
-          <span class="spec-stack" id="op1-stack">Space Grotesk + Plus Jakarta Sans + JetBrains Mono</span>
-        </div>
-        <div class="spec-body" id="body-op1"></div>
-      </section>
-    </main>
+    <main class="compare-grid" id="compare-grid"></main>
   </div>
 
   <script>
-    function renderSpecimenHTML(isNew, variantName) {
+    const OPTIONS = [
+      {
+        id: 'atual',
+        badge: 'Atual no sistema',
+        isGold: false,
+        themeClass: 'theme-atual',
+        stack: 'Archivo (125%) + IBM Plex Sans + IBM Plex Mono',
+        display: 'Archivo 125%',
+        sans: 'IBM Plex Sans',
+        mono: 'IBM Plex Mono',
+        editorial: null
+      },
+      {
+        id: 'op1-jakarta',
+        badge: 'Opção 1A · Recomendada',
+        isGold: true,
+        themeClass: 'theme-op1-jakarta',
+        stack: 'Space Grotesk + Plus Jakarta Sans + JetBrains Mono',
+        display: 'Space Grotesk',
+        sans: 'Plus Jakarta Sans',
+        mono: 'JetBrains Mono',
+        editorial: null
+      },
+      {
+        id: 'op1-dm',
+        badge: 'Opção 1B · Neutra',
+        isGold: true,
+        themeClass: 'theme-op1-dm',
+        stack: 'Space Grotesk + DM Sans + JetBrains Mono',
+        display: 'Space Grotesk',
+        sans: 'DM Sans',
+        mono: 'JetBrains Mono',
+        editorial: null
+      },
+      {
+        id: 'op2',
+        badge: 'Opção 2 · Linear / Mercury',
+        isGold: false,
+        themeClass: 'theme-op2',
+        stack: 'Outfit + Inter + JetBrains Mono',
+        display: 'Outfit',
+        sans: 'Inter',
+        mono: 'JetBrains Mono',
+        editorial: null
+      },
+      {
+        id: 'op3',
+        badge: 'Opção 3 · 4ª Voz Editorial',
+        isGold: false,
+        themeClass: 'theme-op3',
+        stack: 'Space Grotesk + DM Sans + JetBrains Mono + Instrument Serif',
+        display: 'Space Grotesk',
+        sans: 'DM Sans',
+        mono: 'JetBrains Mono',
+        editorial: 'Instrument Serif'
+      }
+    ];
+
+    function buildCard(opt) {
       const wakeColor = document.body.classList.contains('light') ? '#0B1220' : '#ECEEF2';
-      const subDisplay = isNew ? 'Space Grotesk' : 'Archivo 125%';
-      const subSans = isNew ? (variantName === 'dm' ? 'DM Sans' : 'Plus Jakarta Sans') : 'IBM Plex Sans';
-      const subMono = isNew ? 'JetBrains Mono' : 'IBM Plex Mono';
+      const editorialTag = opt.editorial
+        ? `<span>Editorial: <strong>${opt.editorial}</strong></span>`
+        : '';
 
       return `
-        <nav class="mock-nav">
-          <div class="brand-lockup">
-            <svg viewBox="0 0 120 120" width="24" height="24" fill="none">
-              <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524"/>
-              <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="${wakeColor}"/>
-            </svg>
-            <span class="brand-word">Azimute</span>
+        <section class="specimen ${opt.themeClass} ${opt.isGold ? 'recommended' : ''}">
+          <div class="spec-head">
+            <span class="spec-badge ${opt.isGold ? 'gold' : ''}">${opt.badge}</span>
+            <span class="spec-stack">${opt.stack}</span>
           </div>
-          <div class="nav-pills">
-            <span class="on">Ponte</span>
-            <span>Partilha</span>
-            <span>Rotas</span>
-            <span>Destinos</span>
-          </div>
-        </nav>
+          <div class="spec-body">
+            <nav class="mock-nav">
+              <div class="brand-lockup">
+                <svg viewBox="0 0 120 120" width="24" height="24" fill="none">
+                  <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524"/>
+                  <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="${wakeColor}"/>
+                </svg>
+                <span class="brand-word">Azimute</span>
+              </div>
+              <div class="nav-pills">
+                <span class="on">Ponte</span>
+                <span>Partilha</span>
+                <span>Rotas</span>
+                <span>Destinos</span>
+              </div>
+            </nav>
 
-        <div class="page-title-row">
-          <div>
-            <div class="mono-label">DEZEMBRO · 2026</div>
-            <h2 class="page-h1">Ponte de Comando</h2>
-          </div>
-          <span class="mono-label">000° N · RUMO EXATO</span>
-        </div>
+            <div class="page-title-row">
+              <div>
+                <div class="mono-label">DEZEMBRO · 2026</div>
+                <h2 class="page-h1">Ponte de Comando</h2>
+                <p class="editorial-note">Rumo exato para atravessar o mês sem surpresas.</p>
+              </div>
+              <span class="mono-label">000° N · ESTÁVEL</span>
+            </div>
 
-        <div class="hero-card">
-          <div>
-            <div class="mono-label">Posição Consolidada</div>
-            <div class="hero-balance">R$ 48.210<span class="hero-cents">,33</span></div>
-          </div>
-          <span class="delta-pill">+4,2% margem do mês</span>
-        </div>
+            <div class="hero-card">
+              <div>
+                <div class="mono-label">Posição Consolidada</div>
+                <div class="hero-balance">R$ 48.210<span class="hero-cents">,33</span></div>
+              </div>
+              <span class="delta-pill">+4,2% margem do mês</span>
+            </div>
 
-        <div class="two-col">
-          <div class="mini-card">
-            <div class="mono-label">Rota · Tolerância</div>
-            <div class="card-h3">Lazer &amp; Saídas</div>
-            <div class="route-bar"><div class="route-fill"></div></div>
-            <div class="route-meta">
-              <span class="mono-val">R$ 980 / R$ 860</span>
-              <span class="alert-chip">+14% DESVIO</span>
+            <div class="two-col">
+              <div class="mini-card">
+                <div class="mono-label">Rota · Tolerância</div>
+                <div class="card-h3">Lazer &amp; Saídas</div>
+                <div class="route-bar"><div class="route-fill"></div></div>
+                <div class="route-meta">
+                  <span class="mono-val">R$ 980 / R$ 860</span>
+                  <span class="alert-chip">+14% DESVIO</span>
+                </div>
+              </div>
+
+              <div class="mini-card zimi-card">
+                <img src="../mascote/papagaio-03-desvio.svg" width="50" height="50" alt="Zimi" style="flex-shrink:0;" />
+                <div class="zimi-copy">
+                  <strong>Zimi avisou:</strong> Lazer passou 14% da rota. Quer compensar na partilha da semana?
+                </div>
+              </div>
+            </div>
+
+            <div class="tx-table">
+              <div class="tx-row">
+                <span>Salário · Crédito em conta</span>
+                <span class="tx-cat">PARTILHA</span>
+                <span class="tx-val in">+ R$ 8.400,00</span>
+              </div>
+              <div class="tx-row">
+                <span>Mercado Guanabara · Parcela 1/2</span>
+                <span class="tx-cat">ESSENCIAL</span>
+                <span class="tx-val">- R$ 412,90</span>
+              </div>
+              <div class="tx-row">
+                <span>Reserva Viagem · Destino</span>
+                <span class="tx-cat">META</span>
+                <span class="tx-val">- R$ 1.250,00</span>
+              </div>
+            </div>
+
+            <div class="btn-demo">
+              <button class="cta-btn">Ajustar rotas do mês</button>
+              <div class="font-anatomy">
+                <span>Display: <strong>${opt.display}</strong></span>
+                <span>UI: <strong>${opt.sans}</strong></span>
+                <span>Mono: <strong>${opt.mono}</strong></span>
+                ${editorialTag}
+              </div>
             </div>
           </div>
-
-          <div class="mini-card zimi-card">
-            <img src="../mascote/papagaio-03-desvio.svg" width="52" height="52" alt="Zimi" style="flex-shrink:0;" />
-            <div class="zimi-copy">
-              <strong>Zimi avisou:</strong> Lazer passou 14% da rota. Quer compensar na partilha da semana?
-            </div>
-          </div>
-        </div>
-
-        <div class="tx-table">
-          <div class="tx-row">
-            <span>Salário · Crédito em conta</span>
-            <span class="tx-cat">PARTILHA</span>
-            <span class="tx-val in">+ R$ 8.400,00</span>
-          </div>
-          <div class="tx-row">
-            <span>Mercado Guanabara · Parcela 1/2</span>
-            <span class="tx-cat">ESSENCIAL</span>
-            <span class="tx-val">- R$ 412,90</span>
-          </div>
-          <div class="tx-row">
-            <span>Reserva Viagem · Destino</span>
-            <span class="tx-cat">META</span>
-            <span class="tx-val">- R$ 1.250,00</span>
-          </div>
-        </div>
-
-        <div class="btn-demo">
-          <button class="cta-btn">Ajustar rotas do mês</button>
-          <div class="font-anatomy">
-            <span>Display: <strong>${subDisplay}</strong></span>
-            <span>UI: <strong>${subSans}</strong></span>
-            <span>Mono: <strong>${subMono}</strong></span>
-          </div>
-        </div>
+        </section>
       `;
     }
 
-    let currentVariant = 'jakarta';
-    let currentView = 'compare';
+    let currentView = 'all';
+    let currentOptId = 'op1-jakarta';
 
-    function updateAll() {
-      const op1Panel = document.getElementById('panel-op1');
-      op1Panel.classList.remove('theme-jakarta', 'theme-dm');
-      op1Panel.classList.add(currentVariant === 'dm' ? 'theme-dm' : 'theme-jakarta');
-      document.getElementById('op1-stack').textContent =
-        currentVariant === 'dm'
-          ? 'Space Grotesk + DM Sans + JetBrains Mono'
-          : 'Space Grotesk + Plus Jakarta Sans + JetBrains Mono';
-
-      document.getElementById('body-atual').innerHTML = renderSpecimenHTML(false, currentVariant);
-      document.getElementById('body-op1').innerHTML = renderSpecimenHTML(true, currentVariant);
-
+    function render() {
       const grid = document.getElementById('compare-grid');
-      const atualPanel = document.getElementById('panel-atual');
-      if (currentView === 'single') {
-        grid.classList.add('single');
-        atualPanel.style.display = 'none';
-      } else {
-        grid.classList.remove('single');
-        atualPanel.style.display = 'block';
-      }
-    }
+      const optSeg = document.getElementById('option-seg');
 
-    document.querySelectorAll('#body-seg button').forEach(btn => {
-      btn.onclick = () => {
-        currentVariant = btn.dataset.variant;
-        document.querySelectorAll('#body-seg button').forEach(b => b.classList.toggle('active', b === btn));
-        updateAll();
-      };
-    });
+      grid.classList.toggle('single', currentView === 'single');
+      optSeg.style.opacity = currentView === 'all' ? '0.45' : '1';
+      optSeg.style.pointerEvents = currentView === 'all' ? 'none' : 'auto';
+
+      let list = [];
+      if (currentView === 'all') {
+        list = OPTIONS;
+      } else if (currentView === 'compare') {
+        list = [
+          OPTIONS.find(o => o.id === 'atual'),
+          OPTIONS.find(o => o.id === currentOptId)
+        ];
+      } else {
+        list = [OPTIONS.find(o => o.id === currentOptId)];
+      }
+
+      grid.innerHTML = list.map(buildCard).join('');
+    }
 
     document.querySelectorAll('#view-seg button').forEach(btn => {
       btn.onclick = () => {
         currentView = btn.dataset.view;
         document.querySelectorAll('#view-seg button').forEach(b => b.classList.toggle('active', b === btn));
-        updateAll();
+        render();
+      };
+    });
+
+    document.querySelectorAll('#option-seg button').forEach(btn => {
+      btn.onclick = () => {
+        currentOptId = btn.dataset.opt;
+        document.querySelectorAll('#option-seg button').forEach(b => b.classList.toggle('active', b === btn));
+        render();
       };
     });
 
@@ -639,11 +685,11 @@
         const isLight = btn.dataset.theme === 'light';
         document.body.classList.toggle('light', isLight);
         document.querySelectorAll('#theme-seg button').forEach(b => b.classList.toggle('active', b === btn));
-        updateAll();
+        render();
       };
     });
 
-    updateAll();
+    render();
   </script>
 </body>
 </html>
