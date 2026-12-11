@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 100" width="380" height="100" fill="none">
+  <!-- Azimute · Lockup Horizontal (Fundo Escuro) -->
+  <g transform="translate(50, 50) scale(0.62) translate(-60, -59)">
+    <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524"/>
+    <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="#F8FAFC"/>
+  </g>
+  <text x="104" y="61" fill="#F8FAFC" font-family="Archivo, 'Space Grotesk', Inter, system-ui, sans-serif" font-size="34" font-weight="600" letter-spacing="6">AZIMUTE</text>
+</svg>
