@@ -27,6 +27,8 @@ public/brand/
     ├── papagaio-04-analisando.svg         # 04 · Lendo extrato / importação / fatura
     ├── papagaio-05-boas-vindas.svg        # 05 · Onboarding / Partilha do salário
     └── papagaio-06-dormindo.svg           # 06 · Empty state / sem lançamentos
+└── tipografia/                            # Prévia comparativa de fontes (Atual vs Opção 1)
+    └── index.html                         # Comparação com Space Grotesk + Plus Jakarta Sans/DM Sans + JetBrains Mono
 ```
 
 > **Dica para produção:** os arquivos `index.html` dentro de `proa-esteira/` e `mascote/` são vitrines estáticas de conferência visual. Antes de publicar em produção, você pode removê-los (ou movê-los para fora de `public/`) caso não queira que fiquem acessíveis pelas rotas `/brand/proa-esteira/index.html` e `/brand/mascote/index.html`.

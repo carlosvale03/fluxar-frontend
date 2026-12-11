@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azimute · Prévia Tipográfica (Opção 1 vs Atual)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..700&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --canvas: #07090F;
+      --surface: #0D121C;
+      --elevated: #151C2B;
+      --border: #1E2738;
+      --border-strong: #2E3A52;
+      --fg: #ECEEF2;
+      --fg-sec: #A4ADBE;
+      --fg-muted: #7A8599;
+      --gold: #F5A524;
+      --inflow: #3ED6A0;
+      --outflow: #FF6B6B;
+    }
+
+    body.light {
+      --canvas: #F4F5F7;
+      --surface: #FFFFFF;
+      --elevated: #ECEFF3;
+      --border: #E2E6EC;
+      --border-strong: #CBD2DC;
+      --fg: #0B1220;
+      --fg-sec: #4A5568;
+      --fg-muted: #5E6A7D;
+      --inflow: #0B7A55;
+      --outflow: #C62F2F;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--canvas);
+      color: var(--fg);
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      padding: 32px 24px 72px;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .wrap { max-width: 1260px; margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      padding-bottom: 22px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .sub {
+      color: var(--fg-sec);
+      font-size: 13.5px;
+      margin-top: 4px;
+      max-width: 720px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--fg-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .seg button.active {
+      background: var(--elevated);
+      color: var(--fg);
+    }
+
+    /* Grid de comparacao */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .compare-grid.single {
+      grid-template-columns: minmax(0, 760px);
+      justify-content: center;
+    }
+
+    @media (max-width: 980px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Tema tipografico por painel */
+    .specimen {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .specimen.recommended {
+      box-shadow: 0 0 0 1px rgba(245, 165, 36, 0.35);
+    }
+
+    .spec-head {
+      padding: 16px 22px;
+      background: var(--elevated);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .spec-badge {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      color: var(--fg-sec);
+    }
+
+    .spec-badge.gold {
+      background: rgba(245, 165, 36, 0.14);
+      border-color: rgba(245, 165, 36, 0.45);
+      color: var(--gold);
+    }
+
+    .spec-stack {
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+
+    .spec-body {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Variaveis locais por tema tipografico */
+    .theme-atual {
+      --f-display: 'Archivo', sans-serif;
+      --f-sans: 'IBM Plex Sans', sans-serif;
+      --f-mono: 'IBM Plex Mono', monospace;
+      --display-stretch: 125%;
+      --hero-num-font: 'IBM Plex Mono', monospace;
+      --hero-num-weight: 500;
+    }
+
+    .theme-jakarta {
+      --f-display: 'Space Grotesk', sans-serif;
+      --f-sans: 'Plus Jakarta Sans', sans-serif;
+      --f-mono: 'JetBrains Mono', monospace;
+      --display-stretch: 100%;
+      --hero-num-font: 'Space Grotesk', sans-serif;
+      --hero-num-weight: 700;
+    }
+
+    .theme-dm {
+      --f-display: 'Space Grotesk', sans-serif;
+      --f-sans: 'DM Sans', sans-serif;
+      --f-mono: 'JetBrains Mono', monospace;
+      --display-stretch: 100%;
+      --hero-num-font: 'Space Grotesk', sans-serif;
+      --hero-num-weight: 700;
+    }
+
+    .spec-body { font-family: var(--f-sans); }
+
+    /* Mockup da Ponte de Comando */
+    .mock-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-word {
+      font-family: var(--f-display);
+      font-stretch: var(--display-stretch);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .nav-pills {
+      display: flex;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--fg-muted);
+      font-weight: 500;
+    }
+
+    .nav-pills span.on {
+      color: var(--fg);
+      font-weight: 600;
+    }
+
+    .page-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .page-h1 {
+      font-family: var(--f-display);
+      font-stretch: var(--display-stretch);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .mono-label {
+      font-family: var(--f-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--fg-muted);
+    }
+
+    .hero-card {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hero-balance {
+      font-family: var(--hero-num-font);
+      font-weight: var(--hero-num-weight);
+      font-size: 38px;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      margin-top: 6px;
+    }
+
+    .hero-cents {
+      color: var(--fg-muted);
+      font-weight: 500;
+    }
+
+    .delta-pill {
+      font-family: var(--f-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--inflow);
+      background: rgba(62, 214, 160, 0.12);
+      border: 1px solid rgba(62, 214, 160, 0.3);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    /* Rota + Zimi */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } }
+
+    .mini-card {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 16px;
+    }
+
+    .card-h3 {
+      font-family: var(--f-display);
+      font-stretch: var(--display-stretch);
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .route-bar {
+      height: 8px;
+      background: var(--elevated);
+      border-radius: 999px;
+      margin: 12px 0 10px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .route-fill {
+      width: 82%;
+      height: 100%;
+      background: var(--gold);
+      border-radius: 999px;
+    }
+
+    .route-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--fg-sec);
+    }
+
+    .mono-val {
+      font-family: var(--f-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .alert-chip {
+      font-family: var(--f-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--outflow);
+    }
+
+    .zimi-card {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .zimi-copy {
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--fg-sec);
+    }
+
+    .zimi-copy strong {
+      color: var(--fg);
+      font-weight: 600;
+    }
+
+    /* Tabela de lancamentos */
+    .tx-table {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .tx-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 14px;
+      align-items: center;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+
+    .tx-row:last-child { border-bottom: none; }
+
+    .tx-cat {
+      font-family: var(--f-mono);
+      font-size: 11px;
+      color: var(--fg-muted);
+      background: var(--elevated);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .tx-val {
+      font-family: var(--f-mono);
+      font-size: 13.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .tx-val.in { color: var(--inflow); }
+
+    .btn-demo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 4px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .cta-btn {
+      background: var(--gold);
+      color: #07090F;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 15px;
+      font-family: var(--f-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .font-anatomy {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--fg-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">AZIMUTE · TESTE DE TIPOGRAFIA</div>
+        <h1>Opção 1 ("Ponte de Comando Moderna") vs. Fontes Atuais</h1>
+        <p class="sub">Comparando na mesma tela real do Azimute: títulos, saldo em destaque, barras de rota, fala do Zimi e tabela numérica.</p>
+      </div>
+      <div class="controls">
+        <div class="seg" id="body-seg">
+          <button class="active" data-variant="jakarta">Opção 1 · Plus Jakarta Sans</button>
+          <button data-variant="dm">Opção 1 · DM Sans</button>
+        </div>
+        <div class="seg" id="view-seg">
+          <button class="active" data-view="compare">Lado a Lado</button>
+          <button data-view="single">Só Opção 1</button>
+        </div>
+        <div class="seg" id="theme-seg">
+          <button class="active" data-theme="dark">Escuro</button>
+          <button data-theme="light">Claro</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="compare-grid" id="compare-grid">
+      <!-- PAINEL 1: ATUAL -->
+      <section class="specimen theme-atual" id="panel-atual">
+        <div class="spec-head">
+          <span class="spec-badge">Atual no sistema</span>
+          <span class="spec-stack">Archivo (125%) + IBM Plex Sans + IBM Plex Mono</span>
+        </div>
+        <div class="spec-body" id="body-atual"></div>
+      </section>
+
+      <!-- PAINEL 2: OPCAO 1 -->
+      <section class="specimen recommended theme-jakarta" id="panel-op1">
+        <div class="spec-head">
+          <span class="spec-badge gold">Opção 1 · Recomendada</span>
+          <span class="spec-stack" id="op1-stack">Space Grotesk + Plus Jakarta Sans + JetBrains Mono</span>
+        </div>
+        <div class="spec-body" id="body-op1"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function renderSpecimenHTML(isNew, variantName) {
+      const wakeColor = document.body.classList.contains('light') ? '#0B1220' : '#ECEEF2';
+      const subDisplay = isNew ? 'Space Grotesk' : 'Archivo 125%';
+      const subSans = isNew ? (variantName === 'dm' ? 'DM Sans' : 'Plus Jakarta Sans') : 'IBM Plex Sans';
+      const subMono = isNew ? 'JetBrains Mono' : 'IBM Plex Mono';
+
+      return `
+        <nav class="mock-nav">
+          <div class="brand-lockup">
+            <svg viewBox="0 0 120 120" width="24" height="24" fill="none">
+              <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524"/>
+              <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="${wakeColor}"/>
+            </svg>
+            <span class="brand-word">Azimute</span>
+          </div>
+          <div class="nav-pills">
+            <span class="on">Ponte</span>
+            <span>Partilha</span>
+            <span>Rotas</span>
+            <span>Destinos</span>
+          </div>
+        </nav>
+
+        <div class="page-title-row">
+          <div>
+            <div class="mono-label">DEZEMBRO · 2026</div>
+            <h2 class="page-h1">Ponte de Comando</h2>
+          </div>
+          <span class="mono-label">000° N · RUMO EXATO</span>
+        </div>
+
+        <div class="hero-card">
+          <div>
+            <div class="mono-label">Posição Consolidada</div>
+            <div class="hero-balance">R$ 48.210<span class="hero-cents">,33</span></div>
+          </div>
+          <span class="delta-pill">+4,2% margem do mês</span>
+        </div>
+
+        <div class="two-col">
+          <div class="mini-card">
+            <div class="mono-label">Rota · Tolerância</div>
+            <div class="card-h3">Lazer &amp; Saídas</div>
+            <div class="route-bar"><div class="route-fill"></div></div>
+            <div class="route-meta">
+              <span class="mono-val">R$ 980 / R$ 860</span>
+              <span class="alert-chip">+14% DESVIO</span>
+            </div>
+          </div>
+
+          <div class="mini-card zimi-card">
+            <img src="../mascote/papagaio-03-desvio.svg" width="52" height="52" alt="Zimi" style="flex-shrink:0;" />
+            <div class="zimi-copy">
+              <strong>Zimi avisou:</strong> Lazer passou 14% da rota. Quer compensar na partilha da semana?
+            </div>
+          </div>
+        </div>
+
+        <div class="tx-table">
+          <div class="tx-row">
+            <span>Salário · Crédito em conta</span>
+            <span class="tx-cat">PARTILHA</span>
+            <span class="tx-val in">+ R$ 8.400,00</span>
+          </div>
+          <div class="tx-row">
+            <span>Mercado Guanabara · Parcela 1/2</span>
+            <span class="tx-cat">ESSENCIAL</span>
+            <span class="tx-val">- R$ 412,90</span>
+          </div>
+          <div class="tx-row">
+            <span>Reserva Viagem · Destino</span>
+            <span class="tx-cat">META</span>
+            <span class="tx-val">- R$ 1.250,00</span>
+          </div>
+        </div>
+
+        <div class="btn-demo">
+          <button class="cta-btn">Ajustar rotas do mês</button>
+          <div class="font-anatomy">
+            <span>Display: <strong>${subDisplay}</strong></span>
+            <span>UI: <strong>${subSans}</strong></span>
+            <span>Mono: <strong>${subMono}</strong></span>
+          </div>
+        </div>
+      `;
+    }
+
+    let currentVariant = 'jakarta';
+    let currentView = 'compare';
+
+    function updateAll() {
+      const op1Panel = document.getElementById('panel-op1');
+      op1Panel.classList.remove('theme-jakarta', 'theme-dm');
+      op1Panel.classList.add(currentVariant === 'dm' ? 'theme-dm' : 'theme-jakarta');
+      document.getElementById('op1-stack').textContent =
+        currentVariant === 'dm'
+          ? 'Space Grotesk + DM Sans + JetBrains Mono'
+          : 'Space Grotesk + Plus Jakarta Sans + JetBrains Mono';
+
+      document.getElementById('body-atual').innerHTML = renderSpecimenHTML(false, currentVariant);
+      document.getElementById('body-op1').innerHTML = renderSpecimenHTML(true, currentVariant);
+
+      const grid = document.getElementById('compare-grid');
+      const atualPanel = document.getElementById('panel-atual');
+      if (currentView === 'single') {
+        grid.classList.add('single');
+        atualPanel.style.display = 'none';
+      } else {
+        grid.classList.remove('single');
+        atualPanel.style.display = 'block';
+      }
+    }
+
+    document.querySelectorAll('#body-seg button').forEach(btn => {
+      btn.onclick = () => {
+        currentVariant = btn.dataset.variant;
+        document.querySelectorAll('#body-seg button').forEach(b => b.classList.toggle('active', b === btn));
+        updateAll();
+      };
+    });
+
+    document.querySelectorAll('#view-seg button').forEach(btn => {
+      btn.onclick = () => {
+        currentView = btn.dataset.view;
+        document.querySelectorAll('#view-seg button').forEach(b => b.classList.toggle('active', b === btn));
+        updateAll();
+      };
+    });
+
+    document.querySelectorAll('#theme-seg button').forEach(btn => {
+      btn.onclick = () => {
+        const isLight = btn.dataset.theme === 'light';
+        document.body.classList.toggle('light', isLight);
+        document.querySelectorAll('#theme-seg button').forEach(b => b.classList.toggle('active', b === btn));
+        updateAll();
+      };
+    });
+
+    updateAll();
+  </script>
+</body>
+</html>
