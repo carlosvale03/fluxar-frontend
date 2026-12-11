@@ -14,7 +14,8 @@ import {
 } from "recharts"
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { ArrowRight, LucideIcon, Sparkles } from "lucide-react"
+import { ArrowRight, LucideIcon } from "lucide-react"
+import { Zimi } from "@/components/brand/zimi"
 import { cn } from "@/lib/utils"
 
 interface ChartEmptyStateProps {
@@ -45,7 +46,7 @@ export function ChartEmptyState({
   type, 
   title = "Nada registrado neste período.",
   description = "Os lançamentos do período aparecem aqui.",
-  icon: Icon = Sparkles,
+  icon,
   className,
   height = 250,
   acao = <AcaoDoDiario />,
@@ -127,9 +128,16 @@ export function ChartEmptyState({
       {/* Message Layer - Design limpo focado em legibilidade e contraste */}
       <div className="relative z-10 flex flex-col items-center text-center px-4 max-w-[280px] space-y-4 pointer-events-none">
         
-        <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full border border-border-strong bg-elevated">
-          <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-        </div>
+        {icon ? (
+          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full border border-border-strong bg-elevated">
+            {(() => {
+              const Icon = icon
+              return <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+            })()}
+          </div>
+        ) : (
+          <Zimi estado="dormindo" tamanho={56} />
+        )}
 
         <div className="space-y-1.5">
           <p className="text-sm font-semibold text-foreground">
