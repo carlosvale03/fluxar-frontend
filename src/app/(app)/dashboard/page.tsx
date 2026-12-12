@@ -283,7 +283,7 @@ export default function DashboardPage() {
         if (ponto !== zimiPonto) {
             setZimiVoando(true)
             if (vooTimerRef.current) clearTimeout(vooTimerRef.current)
-            vooTimerRef.current = setTimeout(() => setZimiVoando(false), 680)
+            vooTimerRef.current = setTimeout(() => setZimiVoando(false), 760)
         }
         setZimiPonto(ponto)
         setBalaoAberto(true)

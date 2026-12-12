@@ -251,10 +251,10 @@ export function ZimiPousado({
   return (
     <motion.div
       layoutId={reduced ? undefined : "zimi-pousado-palco"}
-      transition={reduced ? { duration: 0 } : { duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+      transition={reduced ? { duration: 0 } : { duration: 0.62, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
         "pointer-events-none absolute right-3 z-30 flex items-end gap-3",
-        compacto ? "-top-[62px] sm:-top-[76px]" : "-top-[70px] sm:-top-[92px]",
+        compacto ? "bottom-[calc(100%-6px)]" : "bottom-[calc(100%-8px)]",
         balaoADireita ? "flex-row-reverse" : "flex-row",
         className
       )}
@@ -263,10 +263,10 @@ export function ZimiPousado({
         {balaoAberto && (
           <motion.div
             key={`${leitura.ponto}-${leitura.titulo}`}
-            initial={reduced ? false : { opacity: 0, y: 6, scale: 0.97 }}
+            initial={reduced ? false : { opacity: 0, y: 8, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             role="status"
             aria-live="polite"
             className={cn(
@@ -324,25 +324,22 @@ export function ZimiPousado({
         )}
       </AnimatePresence>
 
-      {/* Zimi grande pousado sobre a borda superior do bloco */}
-      <button
-        type="button"
-        onClick={onToggleBalao}
-        aria-expanded={balaoAberto}
-        aria-label={balaoAberto ? "Ocultar fala do Zimi" : "Ouvir leitura do Zimi"}
-        title={balaoAberto ? "Clique para recolher o balão" : "Clique para ver a leitura do Zimi"}
-        className={cn(
-          "pointer-events-auto group relative shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
-          !balaoAberto && "opacity-95 hover:opacity-100"
-        )}
-      >
+      {/* Zimi pousado: clicar no Zimi faz apenas a animação dele; clicar no ícone de balão abre a fala */}
+      <div className="pointer-events-auto relative shrink-0">
         {!balaoAberto && (
-          <span
-            aria-hidden="true"
-            className="absolute -left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border border-border-strong bg-elevated text-gold-line transition-transform duration-fast group-hover:scale-105"
+          <button
+            type="button"
+            onClick={onToggleBalao}
+            aria-expanded={false}
+            aria-label="Abrir fala do Zimi"
+            title="Abrir fala do Zimi"
+            className={cn(
+              "absolute top-1 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-elevated text-gold-line shadow-sm transition-transform duration-fast hover:scale-105 hover:border-gold/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              balaoADireita ? "-right-2" : "-left-2"
+            )}
           >
-            <MessageCircle className="h-3.5 w-3.5" />
-          </span>
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          </button>
         )}
         <div className="hidden sm:block">
           <Zimi
@@ -362,7 +359,7 @@ export function ZimiPousado({
             voando={voando}
           />
         </div>
-      </button>
+      </div>
     </motion.div>
   )
 }
