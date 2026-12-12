@@ -56,6 +56,9 @@ export function Zimi({
   const rawId = useId().replace(/:/g, "")
   const reduced = useReducedMotion()
   const ref = useRef<HTMLDivElement>(null)
+  const leftWingRef = useRef<SVGGElement>(null)
+  const rightWingRef = useRef<SVGGElement>(null)
+  const activeAnimsRef = useRef<Animation[]>([])
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [olhar, setOlhar] = useState({ x: 0, y: 0 })
@@ -68,6 +71,7 @@ export function Zimi({
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
+      activeAnimsRef.current.forEach((a) => a.cancel())
     }
   }, [])
 
@@ -138,43 +142,87 @@ export function Zimi({
     setAcao(proxima)
     setCliqueSeq((n) => n + 1)
 
-    containerControls.stop()
-    if (proxima === "celebrar") {
-      void containerControls.start({
-        y: [0, -32, -14, -26, 0],
-        rotate: [0, -10, 10, -6, 0],
-        scale: [1, 1.12, 0.94, 1.08, 1],
-        transition: { duration: 0.72, ease: "easeInOut" },
+    // Cancela animações WAAPI anteriores para cliques consecutivos responderem na hora
+    activeAnimsRef.current.forEach((a) => a.cancel())
+    activeAnimsRef.current = []
+
+    const el = ref.current
+    if (el && typeof el.animate === "function") {
+      const keyframesCorpo: Keyframe[] =
+        proxima === "celebrar"
+          ? [
+              { transform: "translateY(0px) rotate(0deg) scale(1)" },
+              { transform: "translateY(-30px) rotate(-10deg) scale(1.12)", offset: 0.3 },
+              { transform: "translateY(-14px) rotate(9deg) scale(0.95)", offset: 0.55 },
+              { transform: "translateY(-24px) rotate(-5deg) scale(1.07)", offset: 0.78 },
+              { transform: "translateY(0px) rotate(0deg) scale(1)" },
+            ]
+          : proxima === "alerta"
+            ? [
+                { transform: "translateY(0px) rotate(0deg) scale(1)" },
+                { transform: "translateY(-16px) rotate(-10deg) scale(1.08)", offset: 0.25 },
+                { transform: "translateY(-4px) rotate(10deg) scale(0.97)", offset: 0.5 },
+                { transform: "translateY(-12px) rotate(-6deg) scale(1.05)", offset: 0.75 },
+                { transform: "translateY(0px) rotate(0deg) scale(1)" },
+              ]
+            : proxima === "eureka"
+              ? [
+                  { transform: "translateY(0px) rotate(0deg) scale(1)" },
+                  { transform: "translateY(-22px) rotate(-8deg) scale(1.12)", offset: 0.4 },
+                  { transform: "translateY(-4px) rotate(4deg) scale(0.97)", offset: 0.75 },
+                  { transform: "translateY(0px) rotate(0deg) scale(1)" },
+                ]
+              : proxima === "susto"
+                ? [
+                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
+                    { transform: "translateY(-24px) rotate(-6deg) scale(1.14)", offset: 0.35 },
+                    { transform: "translateY(3px) rotate(5deg) scale(0.92)", offset: 0.72 },
+                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
+                  ]
+                : [
+                    // voo-curto (no-rumo e boas-vindas)
+                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
+                    { transform: "translateY(-26px) rotate(-8deg) scale(1.1)", offset: 0.3 },
+                    { transform: "translateY(-12px) rotate(7deg) scale(0.96)", offset: 0.55 },
+                    { transform: "translateY(-22px) rotate(-4deg) scale(1.06)", offset: 0.78 },
+                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
+                  ]
+
+      const animCorpo = el.animate(keyframesCorpo, {
+        duration: proxima === "voo-curto" || proxima === "celebrar" ? 720 : 580,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
       })
-    } else if (proxima === "alerta") {
-      void containerControls.start({
-        y: [0, -16, 0, -12, 0],
-        rotate: [0, -10, 10, -6, 0],
-        scale: [1, 1.08, 0.96, 1.05, 1],
-        transition: { duration: 0.58, ease: "easeInOut" },
-      })
-    } else if (proxima === "eureka") {
-      void containerControls.start({
-        y: [0, -22, 0],
-        rotate: [0, -8, 4, 0],
-        scale: [1, 1.12, 0.96, 1],
-        transition: { duration: 0.58, ease: "easeInOut" },
-      })
-    } else if (proxima === "susto") {
-      void containerControls.start({
-        y: [0, -24, 3, 0],
-        rotate: [0, -6, 6, 0],
-        scale: [1, 1.14, 0.92, 1],
-        transition: { duration: 0.56, ease: "easeOut" },
-      })
-    } else {
-      // voo-curto (no-rumo e boas-vindas)
-      void containerControls.start({
-        y: [0, -26, -12, -22, 0],
-        rotate: [0, -8, 7, -4, 0],
-        scale: [1, 1.1, 0.95, 1.06, 1],
-        transition: { duration: 0.72, ease: "easeInOut" },
-      })
+      activeAnimsRef.current.push(animCorpo)
+    }
+
+    // Batida das duas asas sincronizada via Web Animations API
+    const wingL = leftWingRef.current
+    const wingR = rightWingRef.current
+    if (wingL && typeof wingL.animate === "function") {
+      const animL = wingL.animate(
+        [
+          { transform: "rotate(0deg)" },
+          { transform: "rotate(56deg)" },
+          { transform: "rotate(-14deg)" },
+          { transform: "rotate(52deg)" },
+          { transform: "rotate(0deg)" },
+        ],
+        { duration: 640, easing: "ease-in-out" }
+      )
+      activeAnimsRef.current.push(animL)
+    }
+    if (wingR && typeof wingR.animate === "function") {
+      const animR = wingR.animate(
+        [
+          { transform: "rotate(0deg)" },
+          { transform: "rotate(-56deg)" },
+          { transform: "rotate(14deg)" },
+          { transform: "rotate(-52deg)" },
+          { transform: "rotate(0deg)" },
+        ],
+        { duration: 640, easing: "ease-in-out" }
+      )
+      activeAnimsRef.current.push(animR)
     }
 
     if (timerRef.current) clearTimeout(timerRef.current)
@@ -510,6 +558,7 @@ export function Zimi({
 
           {/* Asa esquerda */}
           <motion.g
+            ref={leftWingRef}
             key={`wing-l-${cliqueSeq}-${emVoo ? "voo" : "base"}`}
             style={{ transformOrigin: "55px 115px" }}
             animate={leftWingAnimate}
@@ -529,6 +578,7 @@ export function Zimi({
 
           {/* Asa direita */}
           <motion.g
+            ref={rightWingRef}
             key={`wing-r-${cliqueSeq}-${emVoo ? "voo" : "base"}`}
             style={{ transformOrigin: "145px 115px" }}
             animate={rightWingAnimate}
