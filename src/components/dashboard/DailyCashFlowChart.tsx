@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, type ReactNode } from "react"
 import { format, getDaysInMonth } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { BarChart3, ChevronLeft, ChevronRight } from "lucide-react"
@@ -43,6 +43,10 @@ interface DailyCashFlowChartProps {
   availableMonths?: string[]
   onMonthChange?: (monthStr: string) => void
   activeMonthStr?: string | null
+  /** Controles extras no cabeçalho (ex.: alternar entre Fluxo diário e Evolução) */
+  headerExtra?: ReactNode
+  /** Oculta o Zimi no estado vazio quando ele já está pousado no topo da tela */
+  mostrarZimiEmpty?: boolean
 }
 
 export function DailyCashFlowChart({
@@ -55,6 +59,8 @@ export function DailyCashFlowChart({
   availableMonths = [],
   onMonthChange,
   activeMonthStr,
+  headerExtra,
+  mostrarZimiEmpty = true,
 }: DailyCashFlowChartProps) {
   const palette = useChartPalette()
 
@@ -84,10 +90,15 @@ export function DailyCashFlowChart({
     const daysInMonth = getDaysInMonth(new Date(year, month - 1))
     if (isNaN(daysInMonth)) return data.map(paraGrafico)
 
+    const porData = new Map<string, DailyCashFlowData>()
+    for (const item of data) {
+      if (item.full_date) porData.set(item.full_date, item)
+    }
+
     return Array.from({ length: daysInMonth }, (_, i) => {
       const day = i + 1
       const dateStr = `${targetMonthStr}-${day.toString().padStart(2, "0")}`
-      const existingDayData = data.find((d) => d.full_date === dateStr)
+      const existingDayData = porData.get(dateStr)
       return {
         label: day.toString(),
         income: paraCentavos(existingDayData?.income) / 100,
@@ -150,9 +161,9 @@ export function DailyCashFlowChart({
         axisLabel: {
           color: palette.textMuted,
           fontFamily: palette.fontMono,
-          fontSize: 11,
+          fontSize: 12,
           margin: 10,
-          interval: 0,
+          interval: "auto",
         },
       },
       yAxis: {
@@ -165,7 +176,7 @@ export function DailyCashFlowChart({
         axisLabel: {
           color: palette.textMuted,
           fontFamily: palette.fontMono,
-          fontSize: 11,
+          fontSize: 12,
           formatter: (v: number) => formatarMoedaDoEixo(v),
         },
       },
@@ -210,6 +221,7 @@ export function DailyCashFlowChart({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-3">
+          {headerExtra}
           {showMonthSelector && availableMonths.length > 1 && activeMonthStr && (
             <div className="flex items-center gap-1 rounded-md border border-border p-0.5">
               <Button
@@ -263,12 +275,11 @@ export function DailyCashFlowChart({
             title="Nada registrado neste mês."
             description="As entradas e saídas de cada dia aparecem aqui."
             icon={BarChart3}
+            mostrarZimi={mostrarZimiEmpty}
           />
         ) : (
-          <div className="custom-scrollbar h-full w-full overflow-x-auto overflow-y-hidden pb-2">
-            <div className="h-full min-w-[700px] pr-2">
-              <AzimuteChart option={option} height="100%" ariaLabel={resumo} />
-            </div>
+          <div className="h-full w-full">
+            <AzimuteChart option={option} height="100%" ariaLabel={resumo} />
           </div>
         )}
       </CardContent>
