@@ -1,0 +1,386 @@
+"use client"
+
+import Link from "next/link"
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
+import { ArrowRight, Compass, MessageCircle, RotateCcw, X } from "lucide-react"
+
+import { Zimi, type ZimiEstado } from "@/components/brand/zimi"
+import { formatarMoeda, formatarPercentual, paraCentavos } from "@/lib/dinheiro"
+import { cn } from "@/lib/utils"
+import type { DashboardReport } from "@/types/reports"
+
+export type ZimiPonto = "indicadores" | "saude" | "rotas" | "destinos" | "credito"
+
+export interface ZimiLeitura {
+  ponto: ZimiPonto
+  estado: ZimiEstado
+  titulo: string
+  mensagem: string
+  acao?: {
+    rotulo: string
+    href: string
+  }
+}
+
+/**
+ * Gera leituras contextuais reais a partir do DashboardReport para cada
+ * ponto onde o Zimi pode pousar na Ponte de Comando.
+ * Tom de voz segue PRODUCT.md §2: direto, sóbrio, sem emoji e sem exclamação.
+ */
+export function construirLeiturasDoZimi(
+  report: DashboardReport,
+  temDadosNoMes: boolean
+): Record<ZimiPonto, ZimiLeitura> {
+  const resumo = report.summary
+  const acima = report.budgets?.over_limit_count ?? 0
+  const perto = report.budgets?.near_limit_count ?? 0
+  const ok = report.budgets?.ok_count ?? 0
+  const totalRotas = acima + perto + ok
+
+  const taxaEconomia = resumo.savings_rate
+  const score = resumo.financial_score ?? 0
+  const faturasCentavos = paraCentavos(resumo.total_current_invoices ?? "0.00")
+  const limiteCentavos = paraCentavos(resumo.total_credit_limit ?? "0.00")
+  const usoLimite = limiteCentavos > 0 ? Math.round((faturasCentavos / limiteCentavos) * 100) : 0
+
+  // 1. Poleiro principal (Indicadores / Posição)
+  let indicadores: ZimiLeitura
+  if (!temDadosNoMes) {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "boas-vindas",
+      titulo: "Comece pelo essencial",
+      mensagem: "Importe um extrato ou divida seu salário na Partilha para acender o mês.",
+      acao: { rotulo: "Importar extrato", href: "/importar" },
+    }
+  } else if (acima > 0) {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "desvio",
+      titulo: "Atenção ao desvio",
+      mensagem: `${acima} ${acima === 1 ? "rota passou" : "rotas passaram"} do limite neste mês. Veja onde corrigir.`,
+      acao: { rotulo: "Ver rotas", href: "/orcamentos" },
+    }
+  } else if (typeof taxaEconomia === "number" && taxaEconomia >= 20) {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "destino",
+      titulo: "Mês no rumo",
+      mensagem: `Você economizou ${formatarPercentual(taxaEconomia)} das entradas até aqui.`,
+      acao: { rotulo: "Ver destinos", href: "/metas" },
+    }
+  } else if (faturasCentavos > 0 && usoLimite >= 70) {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "analisando",
+      titulo: "Faturas em foco",
+      mensagem: `As faturas do mês somam ${formatarMoeda(resumo.total_current_invoices)} (${usoLimite}% do limite).`,
+      acao: { rotulo: "Ver cartões", href: "/cartoes" },
+    }
+  } else {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "no-rumo",
+      titulo: "Leitura do mês",
+      mensagem: `Resultado do mês em ${formatarMoeda(resumo.net_result ?? "0.00")} com saldo líquido de ${formatarMoeda(resumo.total_liquid_balance ?? resumo.total_balance ?? "0.00")}.`,
+      acao: { rotulo: "Abrir Diário", href: "/transacoes" },
+    }
+  }
+
+  // 2. Saúde do Rumo (Bússola)
+  const saude: ZimiLeitura = !temDadosNoMes
+    ? {
+        ponto: "saude",
+        estado: "dormindo",
+        titulo: "Bússola aguardando dados",
+        mensagem: "Assim que registrar entradas ou rotas, calculo seu índice de rumo aqui.",
+        acao: { rotulo: "Abrir Partilha", href: "/salario" },
+      }
+    : score >= 75
+      ? {
+          ponto: "saude",
+          estado: "destino",
+          titulo: `Rumo sólido (${Math.round(score)}/100)`,
+          mensagem: "Economia, liquidez e rotas estão equilibradas neste período.",
+          acao: { rotulo: "Ver Cartas", href: "/relatorios" },
+        }
+      : score >= 45
+        ? {
+            ponto: "saude",
+            estado: "analisando",
+            titulo: `Rumo em atenção (${Math.round(score)}/100)`,
+            mensagem: "Ajustar as rotas mais apertadas ajuda a elevar sua folga mensal.",
+            acao: { rotulo: "Revisar rotas", href: "/orcamentos" },
+          }
+        : {
+            ponto: "saude",
+            estado: "desvio",
+            titulo: `Desvio elevado (${Math.round(score)}/100)`,
+            mensagem: "Saídas e compromissos estão pressionando o saldo deste mês.",
+            acao: { rotulo: "Ver rotas", href: "/orcamentos" },
+          }
+
+  // 3. Rotas (Orçamentos)
+  const rotas: ZimiLeitura =
+    totalRotas === 0
+      ? {
+          ponto: "rotas",
+          estado: "boas-vindas",
+          titulo: "Sem rotas traçadas",
+          mensagem: "Defina limites por categoria para acompanhar o desvio antes do fim do mês.",
+          acao: { rotulo: "Configurar Rotas", href: "/orcamentos" },
+        }
+      : acima > 0
+        ? {
+            ponto: "rotas",
+            estado: "desvio",
+            titulo: `${acima} ${acima === 1 ? "rota" : "rotas"} acima do limite`,
+            mensagem:
+              perto > 0
+                ? `Além disso, ${perto} ${perto === 1 ? "está" : "estão"} perto do limite.`
+                : "Redirecione o que sobra em outras rotas para fechar no azul.",
+            acao: { rotulo: "Corrigir rotas", href: "/orcamentos" },
+          }
+        : perto > 0
+          ? {
+              ponto: "rotas",
+              estado: "analisando",
+              titulo: `${perto} ${perto === 1 ? "rota" : "rotas"} perto do limite`,
+              mensagem: "Ainda dentro do plano, mas vale segurar os próximos lançamentos.",
+              acao: { rotulo: "Ver rotas", href: "/orcamentos" },
+            }
+          : {
+              ponto: "rotas",
+              estado: "no-rumo",
+              titulo: "Todas as rotas no limite",
+              mensagem: `${ok} ${ok === 1 ? "rota acompanhada" : "rotas acompanhadas"} sem estouro até o momento.`,
+              acao: { rotulo: "Ver rotas", href: "/orcamentos" },
+            }
+
+  // 4. Destinos (Metas)
+  const ativos = report.goals?.active_count ?? 0
+  const progresso = report.goals?.average_progress ?? 0
+  const destinos: ZimiLeitura =
+    ativos === 0
+      ? {
+          ponto: "destinos",
+          estado: "boas-vindas",
+          titulo: "Nenhum destino ativo",
+          mensagem: "Criar um destino ajuda a dar propósito para o que sobra na Partilha.",
+          acao: { rotulo: "Definir destino", href: "/metas" },
+        }
+      : progresso >= 80
+        ? {
+            ponto: "destinos",
+            estado: "destino",
+            titulo: "Chegando lá",
+            mensagem: `Seus ${ativos} destinos estão com ${progresso.toFixed(0)}% de progresso médio.`,
+            acao: { rotulo: "Ver destinos", href: "/metas" },
+          }
+        : {
+            ponto: "destinos",
+            estado: "no-rumo",
+            titulo: `${ativos} ${ativos === 1 ? "destino" : "destinos"} em curso`,
+            mensagem: `Progresso médio em ${progresso.toFixed(1).replace(".", ",")}%. Aportes mensais mantêm o ritmo.`,
+            acao: { rotulo: "Ver destinos", href: "/metas" },
+          }
+
+  // 5. Gestão de Crédito
+  const qtdCartoes = report.credit_cards?.length ?? 0
+  const credito: ZimiLeitura =
+    qtdCartoes === 0
+      ? {
+          ponto: "credito",
+          estado: "boas-vindas",
+          titulo: "Nenhum cartão cadastrado",
+          mensagem: "Cadastre seus cartões para enxergar faturas futuras e limite livre.",
+          acao: { rotulo: "Abrir Cartões", href: "/cartoes" },
+        }
+      : usoLimite >= 70
+        ? {
+            ponto: "credito",
+            estado: "desvio",
+            titulo: `Limite em ${usoLimite}%`,
+            mensagem: `Faturas do mês somam ${formatarMoeda(resumo.total_current_invoices)} de ${formatarMoeda(resumo.total_credit_limit)}.`,
+            acao: { rotulo: "Gerenciar cartões", href: "/cartoes" },
+          }
+        : {
+            ponto: "credito",
+            estado: "no-rumo",
+            titulo: `${qtdCartoes} ${qtdCartoes === 1 ? "cartão ativo" : "cartões ativos"}`,
+            mensagem:
+              limiteCentavos > 0
+                ? `Uso atual em ${usoLimite}% do limite total disponível.`
+                : "Faturas acompanhadas sem alerta de limite.",
+            acao: { rotulo: "Ver cartões", href: "/cartoes" },
+          }
+
+  return { indicadores, saude, rotas, destinos, credito }
+}
+
+interface ZimiPousadoProps {
+  leitura: ZimiLeitura
+  balaoAberto: boolean
+  onToggleBalao: () => void
+  onVoltarAoTopo?: () => void
+  /** Compacto quando pousa no canto superior de um card menor */
+  compacto?: boolean
+  className?: string
+}
+
+/**
+ * Mascote Zimi pousado na borda superior direita de um bloco/card,
+ * fora de caixas, comunicando-se por um balão de fala contextual.
+ * Usa layoutId compartilhado para voar suavemente entre os cards.
+ */
+export function ZimiPousado({
+  leitura,
+  balaoAberto,
+  onToggleBalao,
+  onVoltarAoTopo,
+  compacto = false,
+  className,
+}: ZimiPousadoProps) {
+  const reduced = useReducedMotion()
+
+  return (
+    <motion.div
+      layoutId={reduced ? undefined : "zimi-pousado-palco"}
+      transition={reduced ? { duration: 0 } : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+      className={cn(
+        "relative z-20 flex items-end justify-end gap-2.5 sm:gap-3",
+        className
+      )}
+    >
+      <AnimatePresence mode="wait">
+        {balaoAberto && (
+          <motion.div
+            key={`${leitura.ponto}-${leitura.titulo}`}
+            initial={reduced ? false : { opacity: 0, y: 6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.97 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            role="status"
+            aria-live="polite"
+            className={cn(
+              "relative mb-2 rounded-xl border border-border-strong bg-elevated px-3.5 py-2.5 text-left shadow-[0_8px_24px_rgba(11,18,32,0.08)] dark:shadow-none",
+              compacto ? "max-w-[240px] sm:max-w-[270px]" : "max-w-[260px] sm:max-w-[320px]"
+            )}
+          >
+            {/* Cauda do balão apontando para o Zimi à direita */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-[6px] bottom-4 h-3 w-3 rotate-45 border-r border-t border-border-strong bg-elevated"
+            />
+
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-foreground">{leitura.titulo}</p>
+              <div className="flex shrink-0 items-center gap-0.5">
+                {onVoltarAoTopo && leitura.ponto !== "indicadores" && (
+                  <button
+                    type="button"
+                    onClick={onVoltarAoTopo}
+                    aria-label="Voltar Zimi para o topo"
+                    title="Voltar para o topo"
+                    className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-fg-muted transition-colors duration-fast hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onToggleBalao}
+                  aria-label="Recolher fala do Zimi"
+                  title="Recolher balão"
+                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-fg-muted transition-colors duration-fast hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <p className="mt-1 text-xs leading-relaxed text-fg-secondary">{leitura.mensagem}</p>
+
+            {leitura.acao && (
+              <Link
+                href={leitura.acao.href}
+                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-gold-line transition-colors duration-fast hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {leitura.acao.rotulo}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Zimi grande pousado sobre a borda do bloco */}
+      <button
+        type="button"
+        onClick={onToggleBalao}
+        aria-expanded={balaoAberto}
+        aria-label={balaoAberto ? "Ocultar fala do Zimi" : "Ouvir leitura do Zimi"}
+        title={balaoAberto ? "Clique para recolher o balão" : "Clique para ver a leitura do Zimi"}
+        className={cn(
+          "group relative shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+          !balaoAberto && "opacity-95 hover:opacity-100"
+        )}
+      >
+        {!balaoAberto && (
+          <span
+            aria-hidden="true"
+            className="absolute -left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border border-border-strong bg-elevated text-gold-line transition-transform duration-fast group-hover:scale-105"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+          </span>
+        )}
+        <div className={cn("hidden sm:block", compacto ? "-mb-2.5" : "-mb-3.5")}>
+          <Zimi
+            estado={leitura.estado}
+            tamanho={compacto ? 82 : 100}
+            interativo
+            pousado
+          />
+        </div>
+        <div className={cn("sm:hidden", compacto ? "-mb-2" : "-mb-2.5")}>
+          <Zimi
+            estado={leitura.estado}
+            tamanho={compacto ? 68 : 76}
+            interativo
+            pousado
+          />
+        </div>
+      </button>
+    </motion.div>
+  )
+}
+
+interface BotaoChamarZimiProps {
+  ativo: boolean
+  rotulo: string
+  onClick: () => void
+  className?: string
+}
+
+/**
+ * Gatilho discreto nos cards para chamar o Zimi até o topo daquele bloco.
+ * Quando o Zimi já está pousado ali, o botão some para não poluir.
+ */
+export function BotaoChamarZimi({ ativo, rotulo, onClick, className }: BotaoChamarZimiProps) {
+  if (ativo) return null
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Chamar Zimi para analisar ${rotulo}`}
+      title={`Ouvir o Zimi sobre ${rotulo}`}
+      className={cn(
+        "relative z-10 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border-subtle bg-elevated/70 px-2.5 py-1 text-xs font-medium text-fg-secondary transition-colors duration-fast hover:border-gold/40 hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className
+      )}
+    >
+      <Compass className="h-3.5 w-3.5 text-gold-line" aria-hidden="true" />
+      <span className="hidden sm:inline">Zimi</span>
+    </button>
+  )
+}

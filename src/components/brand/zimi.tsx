@@ -16,6 +16,8 @@ export interface ZimiProps {
   estado?: ZimiEstado
   tamanho?: number
   interativo?: boolean
+  /** Quando true, remove a sombra flutuante para o Zimi pousar na borda de um card */
+  pousado?: boolean
   className?: string
   label?: string
 }
@@ -33,6 +35,7 @@ export function Zimi({
   estado = "no-rumo",
   tamanho = 64,
   interativo = false,
+  pousado = false,
   className,
   label,
 }: ZimiProps) {
@@ -86,19 +89,19 @@ export function Zimi({
     : pulo
       ? { y: [0, -10, 0], scale: [1, 0.98, 1] }
       : estado === "destino"
-        ? { y: [0, -8, 0], scale: [1, 0.99, 1] }
+        ? { y: [0, -6, 0], scale: [1, 0.99, 1] }
         : estado === "desvio"
-          ? { rotate: [0, -2.5, 2.5, -1.5, 0], y: [0, -2, -1, 0, 0] }
+          ? { rotate: [0, -2, 2, -1, 0], y: [0, -1.5, 0] }
           : estado === "dormindo"
-            ? { y: [0, 1.5, 0], scaleY: [1, 0.985, 1] }
-            : { y: [0, -3, 0] }
+            ? { y: [0, 1.2, 0], scaleY: [1, 0.988, 1] }
+            : { y: [0, -1.5, 0] }
 
   const bodyTransition = reduced
     ? undefined
     : pulo
-      ? { duration: 0.36, ease: "easeOut" as const }
+      ? { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const }
       : {
-          duration: estado === "destino" ? 1.4 : estado === "desvio" ? 2.1 : estado === "dormindo" ? 4.6 : 3.4,
+          duration: estado === "destino" ? 1.8 : estado === "desvio" ? 2.4 : estado === "dormindo" ? 5.0 : 4.2,
           repeat: Infinity,
           ease: "easeInOut" as const,
         }
@@ -168,7 +171,9 @@ export function Zimi({
           </linearGradient>
         </defs>
 
-        <ellipse cx="100" cy="185" rx="34" ry="5.5" fill="#020408" opacity="0.42" />
+        {!pousado && (
+          <ellipse cx="100" cy="185" rx="34" ry="5.5" fill="#020408" opacity="0.42" />
+        )}
 
         <motion.g
           style={{ transformOrigin: "100px 170px" }}

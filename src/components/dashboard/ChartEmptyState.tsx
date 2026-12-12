@@ -16,6 +16,8 @@ interface ChartEmptyStateProps {
   // AZ-34: todo estado vazio tem uma ação. Sem ela, o link leva ao Diário de
   // Bordo, onde os lançamentos são registrados
   acao?: ReactNode
+  /** Na Ponte de Comando o Zimi já fica pousado no topo; desligar evita repetição */
+  mostrarZimi?: boolean
 }
 
 // Ação padrão dos gráficos vazios
@@ -34,10 +36,11 @@ export function ChartEmptyState({
   type,
   title = "Nada registrado neste período.",
   description = "Os lançamentos do período aparecem aqui.",
-  icon: _icon,
+  icon: Icone,
   className,
   height = 250,
   acao = <AcaoDoDiario />,
+  mostrarZimi = true,
 }: ChartEmptyStateProps) {
   return (
     <div
@@ -75,7 +78,18 @@ export function ChartEmptyState({
       </div>
 
       <div className="relative z-10 flex max-w-xs flex-col items-center gap-2">
-        <Zimi estado="analisando" tamanho={56} />
+        {mostrarZimi ? (
+          <Zimi estado="analisando" tamanho={56} />
+        ) : (
+          Icone && (
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border-subtle bg-elevated text-fg-muted"
+            >
+              <Icone className="h-5 w-5" />
+            </span>
+          )
+        )}
         <p className="text-sm font-medium text-foreground">{title}</p>
         <p className="text-xs leading-relaxed text-fg-secondary">{description}</p>
         {acao && <div className="pt-1">{acao}</div>}
