@@ -80,7 +80,7 @@ export function PosicaoHeader({
       aria-labelledby="titulo-posicao"
       className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8"
     >
-      <div className="min-w-0 flex-1 space-y-4 lg:max-w-[64%]">
+      <div className="min-w-0 flex-1 space-y-4 lg:max-w-[54%] xl:max-w-[58%]">
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
             <h2 id="titulo-posicao" className="label text-fg-muted">
@@ -142,7 +142,7 @@ export function PosicaoHeader({
               {formatarMoeda(patrimonioTotal ?? saldoDisponivel ?? "0.00")}
             </p>
           </div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
             {partes.map(({ rotulo, icone: Icone, valor, saida }) => (
               <div
                 key={rotulo}

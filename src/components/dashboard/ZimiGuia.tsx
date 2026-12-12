@@ -258,7 +258,7 @@ export function ZimiPousado({
       layoutId={reduced ? undefined : "zimi-pousado-palco"}
       transition={reduced ? { duration: 0 } : { duration: 0.62, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "pointer-events-none absolute right-3 z-30 flex items-end gap-3",
+        "pointer-events-none absolute right-2 z-30 flex max-w-[calc(100%-1rem)] items-end gap-2.5 sm:right-3 sm:gap-3",
         compacto ? "bottom-[calc(100%-6px)]" : "bottom-[calc(100%-8px)]",
         balaoADireita ? "flex-row-reverse" : "flex-row",
         className
@@ -275,8 +275,10 @@ export function ZimiPousado({
             role="status"
             aria-live="polite"
             className={cn(
-              "pointer-events-auto relative mb-3 rounded-xl border border-border-strong bg-elevated/95 px-3.5 py-2.5 text-left shadow-[0_10px_28px_rgba(11,18,32,0.12)] backdrop-blur-sm dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]",
-              compacto ? "w-[225px] sm:w-[260px]" : "w-[240px] sm:w-[300px]"
+              "pointer-events-auto relative mb-3 rounded-xl border border-border-strong bg-elevated/95 px-3 py-2.5 text-left shadow-[0_10px_28px_rgba(11,18,32,0.12)] backdrop-blur-sm sm:px-3.5 dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]",
+              compacto
+                ? "w-[min(215px,calc(100vw-8.5rem))] sm:w-[250px]"
+                : "w-[min(230px,calc(100vw-8.5rem))] sm:w-[270px] lg:w-[290px]"
             )}
           >
             {/* Cauda do balão apontando para o Zimi na distância padrão */}
