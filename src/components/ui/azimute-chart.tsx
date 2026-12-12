@@ -18,7 +18,7 @@ import type {
   TooltipComponentOption,
 } from "echarts/components"
 import { LegacyGridContainLabel } from "echarts/features"
-import { SVGRenderer } from "echarts/renderers"
+import { CanvasRenderer, SVGRenderer } from "echarts/renderers"
 import { useTheme } from "next-themes"
 
 import { cn } from "@/lib/utils"
@@ -32,6 +32,7 @@ echarts.use([
   LegendComponent,
   MarkLineComponent,
   LegacyGridContainLabel,
+  CanvasRenderer,
   SVGRenderer,
 ])
 
@@ -148,8 +149,15 @@ export function tooltipBase(palette: ChartPalette): TooltipComponentOption {
       fontSize: 12,
     },
     extraCssText:
-      "border-radius: 10px; box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.28); backdrop-filter: blur(8px);",
+      "border-radius: 10px; box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.22);",
   }
+}
+
+function suportaCanvas(): boolean {
+  if (typeof document === "undefined") return false
+  if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) return false
+  const canvas = document.createElement("canvas")
+  return typeof canvas.getContext === "function"
 }
 
 export function criarGradienteVertical(corTopo: string, corBase: string) {
@@ -185,10 +193,13 @@ export function AzimuteChart({
 
     const fallbackHeight = typeof height === "number" ? height : 280
     const semLayout = el.clientWidth === 0 || el.clientHeight === 0
+    const renderer = semLayout || !suportaCanvas() ? "svg" : "canvas"
     const instance = echarts.init(
       el,
       undefined,
-      semLayout ? { renderer: "svg", width: 640, height: fallbackHeight } : { renderer: "svg" },
+      semLayout
+        ? { renderer, width: 640, height: fallbackHeight }
+        : { renderer, devicePixelRatio: typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1 },
     )
     chartRef.current = instance
 

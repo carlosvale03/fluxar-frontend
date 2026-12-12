@@ -49,8 +49,9 @@ export function RoscaDeDistribuicao({ fatias, total, rotuloDoTotal = "Total" }: 
 
   const option = useMemo<AzimuteChartOption>(
     () => ({
-      animationDuration: 420,
-      animationEasing: "cubicOut",
+      animationDuration: 320,
+      animationDurationUpdate: 220,
+      animationEasing: "quarticOut",
       tooltip: {
         ...tooltipBase(palette),
         trigger: "item",
@@ -69,20 +70,21 @@ export function RoscaDeDistribuicao({ fatias, total, rotuloDoTotal = "Total" }: 
       series: [
         {
           type: "pie",
-          radius: ["66%", "88%"],
+          radius: ["68%", "88%"],
           center: ["50%", "50%"],
-          padAngle: 2,
+          padAngle: 0,
+          minAngle: 2,
           avoidLabelOverlap: false,
           label: { show: false },
           labelLine: { show: false },
           itemStyle: {
-            borderRadius: 6,
+            borderRadius: fatias.length > 6 ? 2 : 3,
             borderColor: palette.surface,
-            borderWidth: 2,
+            borderWidth: fatias.length > 6 ? 1 : 1.5,
           },
           emphasis: {
             scale: true,
-            scaleSize: 5,
+            scaleSize: 4,
           },
           data: fatias.map((fatia) => ({
             name: fatia.nome,
