@@ -80,7 +80,7 @@ export function PosicaoHeader({
       aria-labelledby="titulo-posicao"
       className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-8"
     >
-      <div className="min-w-0 flex-1 space-y-4">
+      <div className="min-w-0 flex-1 space-y-4 lg:max-w-[64%]">
         <div className="space-y-1.5">
           <div className="flex items-center gap-1.5">
             <h2 id="titulo-posicao" className="label text-fg-muted">

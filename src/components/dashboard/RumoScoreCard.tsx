@@ -126,9 +126,7 @@ export function RumoScoreCard({
 
   return (
     <div className={cn("relative flex flex-col", className)}>
-      {zimiSlot && (
-        <div className="flex justify-end pr-2">{zimiSlot}</div>
-      )}
+      {zimiSlot}
 
       <Card className="flex flex-1 flex-col">
         <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">

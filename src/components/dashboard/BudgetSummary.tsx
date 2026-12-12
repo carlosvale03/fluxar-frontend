@@ -34,7 +34,7 @@ export function BudgetSummary({ data, acaoCabecalho, zimiSlot }: BudgetSummaryPr
 
     return (
         <div className="relative flex h-full flex-col">
-            {zimiSlot && <div className="flex justify-end pr-2">{zimiSlot}</div>}
+            {zimiSlot}
             <Card interativo className="flex-1">
                 <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 pr-10">
                     <div className="flex items-center gap-1.5">

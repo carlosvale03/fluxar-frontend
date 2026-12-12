@@ -221,6 +221,8 @@ export function construirLeiturasDoZimi(
 interface ZimiPousadoProps {
   leitura: ZimiLeitura
   balaoAberto: boolean
+  voando?: boolean
+  ladoBalao?: "esquerda" | "direita"
   onToggleBalao: () => void
   onVoltarAoTopo?: () => void
   /** Compacto quando pousa no canto superior de um card menor */
@@ -229,26 +231,31 @@ interface ZimiPousadoProps {
 }
 
 /**
- * Mascote Zimi pousado na borda superior direita de um bloco/card,
- * fora de caixas, comunicando-se por um balão de fala contextual.
+ * Mascote Zimi pousado em camada absoluta sobre a borda superior de um bloco/card,
+ * sem empurrar nem deslocar nenhuma seção do layout.
  * Usa layoutId compartilhado para voar suavemente entre os cards.
  */
 export function ZimiPousado({
   leitura,
   balaoAberto,
+  voando = false,
+  ladoBalao = "esquerda",
   onToggleBalao,
   onVoltarAoTopo,
   compacto = false,
   className,
 }: ZimiPousadoProps) {
   const reduced = useReducedMotion()
+  const balaoADireita = ladoBalao === "direita"
 
   return (
     <motion.div
       layoutId={reduced ? undefined : "zimi-pousado-palco"}
-      transition={reduced ? { duration: 0 } : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+      transition={reduced ? { duration: 0 } : { duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "relative z-20 flex items-end justify-end gap-2.5 sm:gap-3",
+        "pointer-events-none absolute right-3 z-30 flex items-end gap-3",
+        compacto ? "-top-[62px] sm:-top-[76px]" : "-top-[70px] sm:-top-[92px]",
+        balaoADireita ? "flex-row-reverse" : "flex-row",
         className
       )}
     >
@@ -263,14 +270,17 @@ export function ZimiPousado({
             role="status"
             aria-live="polite"
             className={cn(
-              "relative mb-2 rounded-xl border border-border-strong bg-elevated px-3.5 py-2.5 text-left shadow-[0_8px_24px_rgba(11,18,32,0.08)] dark:shadow-none",
-              compacto ? "max-w-[240px] sm:max-w-[270px]" : "max-w-[260px] sm:max-w-[320px]"
+              "pointer-events-auto relative mb-3 rounded-xl border border-border-strong bg-elevated/95 px-3.5 py-2.5 text-left shadow-[0_10px_28px_rgba(11,18,32,0.12)] backdrop-blur-sm dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]",
+              compacto ? "w-[225px] sm:w-[260px]" : "w-[240px] sm:w-[300px]"
             )}
           >
-            {/* Cauda do balão apontando para o Zimi à direita */}
+            {/* Cauda do balão apontando para o Zimi na distância padrão */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-[6px] bottom-4 h-3 w-3 rotate-45 border-r border-t border-border-strong bg-elevated"
+              className={cn(
+                "pointer-events-none absolute bottom-4 h-3 w-3 rotate-45 border-border-strong bg-elevated",
+                balaoADireita ? "-left-[6px] border-b border-l" : "-right-[6px] border-r border-t"
+              )}
             />
 
             <div className="flex items-start justify-between gap-2">
@@ -314,7 +324,7 @@ export function ZimiPousado({
         )}
       </AnimatePresence>
 
-      {/* Zimi grande pousado sobre a borda do bloco */}
+      {/* Zimi grande pousado sobre a borda superior do bloco */}
       <button
         type="button"
         onClick={onToggleBalao}
@@ -322,7 +332,7 @@ export function ZimiPousado({
         aria-label={balaoAberto ? "Ocultar fala do Zimi" : "Ouvir leitura do Zimi"}
         title={balaoAberto ? "Clique para recolher o balão" : "Clique para ver a leitura do Zimi"}
         className={cn(
-          "group relative shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+          "pointer-events-auto group relative shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
           !balaoAberto && "opacity-95 hover:opacity-100"
         )}
       >
@@ -334,20 +344,22 @@ export function ZimiPousado({
             <MessageCircle className="h-3.5 w-3.5" />
           </span>
         )}
-        <div className={cn("hidden sm:block", compacto ? "-mb-2.5" : "-mb-3.5")}>
+        <div className="hidden sm:block">
           <Zimi
             estado={leitura.estado}
-            tamanho={compacto ? 82 : 100}
+            tamanho={compacto ? 84 : 100}
             interativo
             pousado
+            voando={voando}
           />
         </div>
-        <div className={cn("sm:hidden", compacto ? "-mb-2" : "-mb-2.5")}>
+        <div className="sm:hidden">
           <Zimi
             estado={leitura.estado}
             tamanho={compacto ? 68 : 76}
             interativo
             pousado
+            voando={voando}
           />
         </div>
       </button>

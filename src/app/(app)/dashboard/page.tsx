@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import Link from "next/link"
 import { LayoutGroup } from "framer-motion"
 import { getDashboardSummary, getSimpleCharts, getMonthlyComparison, getTagDistribution } from "@/services/reports"
@@ -172,6 +172,14 @@ export default function DashboardPage() {
     // Controle do mascote Zimi pousado e voo entre os blocos da tela
     const [zimiPonto, setZimiPonto] = useState<ZimiPonto>("indicadores")
     const [balaoAberto, setBalaoAberto] = useState(true)
+    const [zimiVoando, setZimiVoando] = useState(false)
+    const vooTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+    useEffect(() => {
+        return () => {
+            if (vooTimerRef.current) clearTimeout(vooTimerRef.current)
+        }
+    }, [])
 
     // Transaction Dialog States
     const [isFormOpen, setIsFormOpen] = useState(false)
@@ -272,6 +280,11 @@ export default function DashboardPage() {
     }
 
     const chamarZimi = (ponto: ZimiPonto) => {
+        if (ponto !== zimiPonto) {
+            setZimiVoando(true)
+            if (vooTimerRef.current) clearTimeout(vooTimerRef.current)
+            vooTimerRef.current = setTimeout(() => setZimiVoando(false), 680)
+        }
         setZimiPonto(ponto)
         setBalaoAberto(true)
     }
@@ -436,12 +449,18 @@ export default function DashboardPage() {
     const pertoDoLimite = report.budgets?.near_limit_count ?? 0
     const okRotas = report.budgets?.ok_count ?? 0
 
-    const renderZimiEm = (ponto: ZimiPonto, compacto = false) => {
+    const renderZimiEm = (
+        ponto: ZimiPonto,
+        compacto = false,
+        ladoBalao: "esquerda" | "direita" = "esquerda"
+    ) => {
         if (zimiPonto !== ponto) return null
         return (
             <ZimiPousado
                 leitura={leiturasZimi[ponto]}
                 balaoAberto={balaoAberto}
+                voando={zimiVoando}
+                ladoBalao={ladoBalao}
                 onToggleBalao={() => setBalaoAberto((prev) => !prev)}
                 onVoltarAoTopo={ponto !== "indicadores" ? () => chamarZimi("indicadores") : undefined}
                 compacto={compacto}
@@ -503,7 +522,7 @@ export default function DashboardPage() {
                 {/* Trilha inicial compacta (só aparece quando o mês está sem dados) */}
                 <OnboardingRumo temDadosNoMes={temDadosNoMes} />
 
-                {/* Faixa 1 + Faixa 2: Posição unificada com Patrimônio + Zimi pousado na borda superior dos Indicadores */}
+                {/* Faixa 1 + Faixa 2: Posição unificada com Patrimônio + Zimi pousado em camada absoluta sobre os Indicadores */}
                 <div className="space-y-4">
                     <PosicaoHeader
                         saldoDisponivel={resumo.total_liquid_balance ?? resumo.total_balance ?? "0.00"}
@@ -513,20 +532,21 @@ export default function DashboardPage() {
                         taxaEconomia={resumo.savings_rate}
                         economizadoNoMes={resumo.saved_this_month}
                         slotDireita={
-                            zimiPonto === "indicadores" ? (
-                                renderZimiEm("indicadores", false)
-                            ) : (
+                            zimiPonto !== "indicadores" ? (
                                 <BotaoChamarZimi
                                     ativo={false}
                                     rotulo="a visão geral do mês"
                                     onClick={() => chamarZimi("indicadores")}
                                     className="mb-1"
                                 />
-                            )
+                            ) : undefined
                         }
                     />
 
-                    <DashboardKPIs data={resumo} />
+                    <div className={cn("relative", zimiPonto === "indicadores" && "mt-16 lg:mt-0")}>
+                        {renderZimiEm("indicadores", false, "esquerda")}
+                        <DashboardKPIs data={resumo} />
+                    </div>
                 </div>
 
                 {/* Faixa 3: Cockpit Central assimétrico (8 cols gráfico principal + 4 cols Saúde do Rumo) */}
@@ -754,11 +774,7 @@ export default function DashboardPage() {
                                                 aria-labelledby="titulo-credito"
                                                 className={cn(spanClass, "relative flex flex-col")}
                                             >
-                                                {zimiPonto === "credito" && (
-                                                    <div className="flex justify-end pr-2">
-                                                        {renderZimiEm("credito", true)}
-                                                    </div>
-                                                )}
+                                                {renderZimiEm("credito", true, "esquerda")}
 
                                                 <div className="space-y-4">
                                                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -843,11 +859,7 @@ export default function DashboardPage() {
                                         const progresso = report.goals.average_progress ?? 0
                                         return (
                                             <div key={module.id} className={cn(spanClass, "relative flex flex-col")}>
-                                                {zimiPonto === "destinos" && (
-                                                    <div className="flex justify-end pr-2">
-                                                        {renderZimiEm("destinos", true)}
-                                                    </div>
-                                                )}
+                                                {renderZimiEm("destinos", true, "esquerda")}
                                                 <Card className="flex-1">
                                                     <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
                                                         <div className="space-y-1">
