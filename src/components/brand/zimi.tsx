@@ -61,6 +61,7 @@ export function Zimi({
   const [olhar, setOlhar] = useState({ x: 0, y: 0 })
   const [hovered, setHovered] = useState(false)
   const [acao, setAcao] = useState<ZimiAcao>("idle")
+  const [cliqueSeq, setCliqueSeq] = useState(0)
 
   useEffect(() => {
     return () => {
@@ -97,14 +98,16 @@ export function Zimi({
   }
 
   const handleClick = () => {
-    if (!interativo || reduced) return
+    if (!interativo) return
     const proxima = ACAO_POR_ESTADO[estado]
     setAcao(proxima)
+    setCliqueSeq((n) => n + 1)
     if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => setAcao("idle"), 720)
+    timerRef.current = setTimeout(() => setAcao("idle"), 780)
   }
 
   const emVoo = !reduced && (voando || acao === "voo-curto" || acao === "celebrar")
+  const emClique = acao !== "idle"
   const acordadoPorInteracao = estado === "dormindo" && (hovered || acao === "susto")
 
   const crestMidColor =
@@ -118,55 +121,70 @@ export function Zimi({
             ? "#7A8599"
             : "#F5A524"
 
-  // Movimento do corpo: voo batendo asas, reações por humor, hover atento ou repouso sutil
-  const bodyAnimate = reduced
-    ? undefined
+  // Impulso externo (em px reais) para cliques e voo ficarem bem visíveis e fluidos
+  const containerAnimate = reduced
+    ? emClique
+      ? { scale: [1, 1.06, 1] }
+      : { scale: 1 }
     : emVoo
       ? {
-          y: acao === "celebrar" ? [0, -22, -12, -20, 0] : [0, -16, -9, -18, 0],
-          rotate: [0, -5, 4, -3, 0],
-          scaleY: [1, 1.03, 0.97, 1.02, 1],
+          y: acao === "celebrar" ? [0, -28, -14, -24, 0] : [0, -22, -11, -20, 0],
+          rotate: [0, -7, 6, -4, 0],
+          scale: [1, 1.06, 0.98, 1.04, 1],
         }
       : acao === "alerta"
-        ? { y: [0, -10, -2, -8, 0], rotate: [0, -5, 5, -3, 0] }
+        ? { y: [0, -14, 0, -10, 0], rotate: [0, -8, 8, -5, 0], scale: [1, 1.05, 1] }
         : acao === "eureka"
-          ? { y: [0, -12, 0], rotate: [0, -4, 2, 0], scale: [1, 1.04, 1] }
+          ? { y: [0, -18, 0], rotate: [0, -6, 3, 0], scale: [1, 1.08, 1] }
           : acao === "susto"
-            ? { y: [0, -14, 2, 0], scale: [1, 1.06, 0.96, 1] }
+            ? { y: [0, -20, 2, 0], scale: [1, 1.1, 0.94, 1] }
             : hovered
-              ? estado === "desvio"
-                ? { y: [0, -3, 0], rotate: [-1.5, 1.5, -1.5] }
-                : estado === "dormindo"
-                  ? { y: -2, rotate: 2 }
-                  : { y: -4, scale: 1.03 }
-              : estado === "destino"
-                ? { y: [0, -5, 0], scale: [1, 0.99, 1] }
-                : estado === "desvio"
-                  ? { rotate: [0, -2, 2, -1, 0], y: [0, -1.5, 0] }
-                  : estado === "dormindo"
-                    ? { y: [0, 1.2, 0], scaleY: [1, 0.988, 1] }
-                    : { y: [0, -1.8, 0] }
+              ? { y: -4, scale: 1.04, rotate: 0 }
+              : { y: 0, scale: 1, rotate: 0 }
 
-  const bodyTransition = reduced
-    ? undefined
+  const containerTransition = reduced
+    ? { duration: 0.25 }
     : emVoo
       ? {
-          duration: voando ? 0.65 : 0.68,
+          duration: voando ? 0.65 : 0.74,
           repeat: voando ? Infinity : 0,
           ease: [0.22, 1, 0.36, 1] as const,
         }
-      : acao !== "idle"
-        ? { duration: 0.56, ease: [0.22, 1, 0.36, 1] as const }
-        : hovered
-          ? estado === "desvio"
-            ? { duration: 0.55, repeat: Infinity, ease: "easeInOut" as const }
-            : { duration: 0.2, ease: [0.22, 1, 0.36, 1] as const }
-          : {
-              duration:
-                estado === "destino" ? 1.8 : estado === "desvio" ? 2.4 : estado === "dormindo" ? 5.0 : 4.2,
-              repeat: Infinity,
-              ease: "easeInOut" as const,
-            }
+      : emClique
+        ? { duration: 0.62, ease: [0.22, 1, 0.36, 1] as const }
+        : { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const }
+
+  // Respiração sutil do corpo no repouso (sem conflitar com o impulso do clique)
+  const bodyAnimate = reduced
+    ? undefined
+    : emVoo || emClique
+      ? { y: 0, rotate: 0, scaleY: 1 }
+      : hovered
+        ? estado === "desvio"
+          ? { y: [0, -2, 0], rotate: [-2, 2, -2] }
+          : { y: 0, rotate: 0 }
+        : estado === "destino"
+          ? { y: [0, -5, 0], scaleY: [1, 0.99, 1] }
+          : estado === "desvio"
+            ? { rotate: [0, -2, 2, -1, 0], y: [0, -1.5, 0] }
+            : estado === "dormindo"
+              ? { y: [0, 1.2, 0], scaleY: [1, 0.988, 1] }
+              : { y: [0, -1.8, 0] }
+
+  const bodyTransition = reduced
+    ? undefined
+    : emVoo || emClique
+      ? { duration: 0.15 }
+      : hovered
+        ? estado === "desvio"
+          ? { duration: 0.5, repeat: Infinity, ease: "easeInOut" as const }
+          : { duration: 0.2 }
+        : {
+            duration:
+              estado === "destino" ? 1.8 : estado === "desvio" ? 2.4 : estado === "dormindo" ? 5.0 : 4.2,
+            repeat: Infinity,
+            ease: "easeInOut" as const,
+          }
 
   // Asa esquerda por estado + interação
   const leftWingAnimate = reduced
@@ -298,12 +316,14 @@ export function Zimi({
           : 0
 
   return (
-    <div
+    <motion.div
       ref={ref}
       onMouseMove={handleMouseMove}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
+      animate={containerAnimate}
+      transition={containerTransition}
       aria-hidden={label ? undefined : "true"}
       aria-label={label}
       role={label ? "img" : undefined}
@@ -449,6 +469,7 @@ export function Zimi({
 
           {/* Asa esquerda */}
           <motion.g
+            key={`wing-l-${cliqueSeq}-${emVoo ? "voo" : "base"}`}
             style={{ transformOrigin: "55px 115px" }}
             animate={leftWingAnimate}
             transition={leftWingTransition}
@@ -467,6 +488,7 @@ export function Zimi({
 
           {/* Asa direita */}
           <motion.g
+            key={`wing-r-${cliqueSeq}-${emVoo ? "voo" : "base"}`}
             style={{ transformOrigin: "145px 115px" }}
             animate={rightWingAnimate}
             transition={rightWingTransition}
@@ -701,6 +723,6 @@ export function Zimi({
           )}
         </motion.g>
       </svg>
-    </div>
+    </motion.div>
   )
 }
