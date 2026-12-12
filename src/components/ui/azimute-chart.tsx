@@ -17,6 +17,7 @@ import type {
   MarkLineComponentOption,
   TooltipComponentOption,
 } from "echarts/components"
+import { LegacyGridContainLabel } from "echarts/features"
 import { SVGRenderer } from "echarts/renderers"
 import { useTheme } from "next-themes"
 
@@ -30,6 +31,7 @@ echarts.use([
   TooltipComponent,
   LegendComponent,
   MarkLineComponent,
+  LegacyGridContainLabel,
   SVGRenderer,
 ])
 

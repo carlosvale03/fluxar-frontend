@@ -75,7 +75,7 @@ export function ChartEmptyState({
       </div>
 
       <div className="relative z-10 flex max-w-xs flex-col items-center gap-2">
-        <Zimi expressao="analisando" tamanho={56} />
+        <Zimi estado="analisando" tamanho={56} />
         <p className="text-sm font-medium text-foreground">{title}</p>
         <p className="text-xs leading-relaxed text-fg-secondary">{description}</p>
         {acao && <div className="pt-1">{acao}</div>}
