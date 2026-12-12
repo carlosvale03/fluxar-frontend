@@ -36,26 +36,39 @@ interface CardDePlano {
 const CARDS_DE_PLANO: CardDePlano[] = [
   {
     plano: "COMMON",
-    subtitulo: "Para manter o registro básico após os 14 dias de teste.",
+    subtitulo: "Para manter o registro essencial após os 14 dias de teste.",
     mensal: "R$ 0",
     anual: "R$ 0",
     anualTotal: "Sem cobrança e sem anúncios de terceiros",
     itens: [
-      "1 conta e 1 cartão de crédito",
-      "Lançamentos manuais no Diário de Bordo",
-      "Até 3 categorias e Rotas básicas",
+      "1 Carteira + 1 Conta Corrente e 1 cartão (até 2x)",
+      "Até 5 lançamentos por dia no Diário de Bordo",
+      "Categorias padrão do sistema e Rotas básicas",
+    ],
+  },
+  {
+    plano: "ESSENTIAL",
+    subtitulo: "Mais fôlego no dia a dia, sem travas de lançamentos e com Partilha.",
+    mensal: "R$ 6,90",
+    anual: "R$ 5,90",
+    anualTotal: "R$ 70,80/ano · economia no anual",
+    itens: [
+      "Até 4 contas (qualquer tipo) e 2 cartões sem limite de parcelas",
+      "Lançamentos ilimitados no dia + recorrências e calendário",
+      "Partilha do salário, até 10 categorias próprias e 5 marcadores",
+      "1 Destino (meta financeira) ativo",
     ],
   },
   {
     plano: "PREMIUM",
-    subtitulo: "O método completo: Partilha, Rotas com Desvio e cartões parcelados.",
+    subtitulo: "O método completo: importações, vínculos e limites liberados.",
     mensal: "R$ 14,90",
     anual: "R$ 11,90",
     anualTotal: "R$ 142,80/ano · lote fundador",
     destaque: true,
     itens: [
-      "Contas, cartões e parcelamentos ilimitados",
-      "Partilha completa do salário + Rotas e Tolerância",
+      "Contas, cartões, categorias e marcadores ilimitados",
+      "Partilha completa do salário + vínculos entre lançamentos",
       "Importação ilimitada de extratos OFX, CSV e XLSX",
       "Até 3 Destinos (metas financeiras)",
     ],
@@ -69,7 +82,7 @@ const CARDS_DE_PLANO: CardDePlano[] = [
     itens: [
       "Tudo do Premium, sem limite de metas",
       "Cartas avançadas, comparação mensal e monitor de foco",
-      "Lastro (cofrinho de troco) e análise por marcadores",
+      "Personalização da Ponte de Comando e análise por marcadores",
       "Exportação completa em PDF e XLSX",
     ],
   },
@@ -158,8 +171,8 @@ export default function PlanosPage() {
         </div>
       </div>
 
-      {/* Cards de resumo dos 3 planos */}
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* Cards de resumo dos 4 planos */}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {CARDS_DE_PLANO.map((card) => {
           const doUsuario = dados?.plan === card.plano
           const valor = ciclo === "anual" ? card.anual : card.mensal

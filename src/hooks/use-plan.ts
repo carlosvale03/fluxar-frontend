@@ -5,6 +5,7 @@ import type { ChaveDeLimite, ChaveDeRecurso, Plano, UsoDoLimite } from "@/types/
 // Só para exibir o nome do plano; nenhuma decisão de acesso usa o nome (PERM-18)
 const NOMES_DOS_PLANOS: Record<Plano, string> = {
   COMMON: "Comum",
+  ESSENTIAL: "Essencial",
   PREMIUM: "Premium",
   PREMIUM_PLUS: "Premium Plus",
 }
