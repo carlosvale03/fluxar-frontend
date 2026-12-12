@@ -250,6 +250,7 @@ export function ZimiPousado({
 
   return (
     <motion.div
+      layout={reduced ? undefined : "position"}
       layoutId={reduced ? undefined : "zimi-pousado-palco"}
       transition={reduced ? { duration: 0 } : { duration: 0.62, ease: [0.22, 1, 0.36, 1] }}
       className={cn(

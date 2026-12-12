@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion"
 import { cn } from "@/lib/utils"
 
 export type ZimiEstado =
@@ -63,11 +63,46 @@ export function Zimi({
   const [acao, setAcao] = useState<ZimiAcao>("idle")
   const [cliqueSeq, setCliqueSeq] = useState(0)
 
+  const containerControls = useAnimationControls()
+
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
   }, [])
+
+  // Sincroniza hover e voo externo sem travar o clique imperativo
+  useEffect(() => {
+    if (acao !== "idle") return
+    if (reduced) {
+      void containerControls.start({ y: 0, rotate: 0, scale: 1, transition: { duration: 0.15 } })
+      return
+    }
+    if (voando) {
+      void containerControls.start({
+        y: [0, -22, -10, -20, 0],
+        rotate: [0, -7, 6, -4, 0],
+        scale: [1, 1.05, 0.98, 1.04, 1],
+        transition: { duration: 0.65, repeat: Infinity, ease: "easeInOut" },
+      })
+      return
+    }
+    if (hovered) {
+      void containerControls.start({
+        y: -5,
+        rotate: 0,
+        scale: 1.05,
+        transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+      })
+    } else {
+      void containerControls.start({
+        y: 0,
+        rotate: 0,
+        scale: 1,
+        transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+      })
+    }
+  }, [hovered, voando, acao, reduced, containerControls])
 
   const idBody = `pbody-${rawId}`
   const idWing = `pwing-${rawId}`
@@ -102,11 +137,51 @@ export function Zimi({
     const proxima = ACAO_POR_ESTADO[estado]
     setAcao(proxima)
     setCliqueSeq((n) => n + 1)
+
+    containerControls.stop()
+    if (proxima === "celebrar") {
+      void containerControls.start({
+        y: [0, -32, -14, -26, 0],
+        rotate: [0, -10, 10, -6, 0],
+        scale: [1, 1.12, 0.94, 1.08, 1],
+        transition: { duration: 0.72, ease: "easeInOut" },
+      })
+    } else if (proxima === "alerta") {
+      void containerControls.start({
+        y: [0, -16, 0, -12, 0],
+        rotate: [0, -10, 10, -6, 0],
+        scale: [1, 1.08, 0.96, 1.05, 1],
+        transition: { duration: 0.58, ease: "easeInOut" },
+      })
+    } else if (proxima === "eureka") {
+      void containerControls.start({
+        y: [0, -22, 0],
+        rotate: [0, -8, 4, 0],
+        scale: [1, 1.12, 0.96, 1],
+        transition: { duration: 0.58, ease: "easeInOut" },
+      })
+    } else if (proxima === "susto") {
+      void containerControls.start({
+        y: [0, -24, 3, 0],
+        rotate: [0, -6, 6, 0],
+        scale: [1, 1.14, 0.92, 1],
+        transition: { duration: 0.56, ease: "easeOut" },
+      })
+    } else {
+      // voo-curto (no-rumo e boas-vindas)
+      void containerControls.start({
+        y: [0, -26, -12, -22, 0],
+        rotate: [0, -8, 7, -4, 0],
+        scale: [1, 1.1, 0.95, 1.06, 1],
+        transition: { duration: 0.72, ease: "easeInOut" },
+      })
+    }
+
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => setAcao("idle"), 780)
   }
 
-  const emVoo = !reduced && (voando || acao === "voo-curto" || acao === "celebrar")
+  const emVoo = voando || acao === "voo-curto" || acao === "celebrar"
   const emClique = acao !== "idle"
   const acordadoPorInteracao = estado === "dormindo" && (hovered || acao === "susto")
 
@@ -121,40 +196,7 @@ export function Zimi({
             ? "#7A8599"
             : "#F5A524"
 
-  // Impulso externo (em px reais) para cliques e voo ficarem bem visíveis e fluidos
-  const containerAnimate = reduced
-    ? emClique
-      ? { scale: [1, 1.06, 1] }
-      : { scale: 1 }
-    : emVoo
-      ? {
-          y: acao === "celebrar" ? [0, -28, -14, -24, 0] : [0, -22, -11, -20, 0],
-          rotate: [0, -7, 6, -4, 0],
-          scale: [1, 1.06, 0.98, 1.04, 1],
-        }
-      : acao === "alerta"
-        ? { y: [0, -14, 0, -10, 0], rotate: [0, -8, 8, -5, 0], scale: [1, 1.05, 1] }
-        : acao === "eureka"
-          ? { y: [0, -18, 0], rotate: [0, -6, 3, 0], scale: [1, 1.08, 1] }
-          : acao === "susto"
-            ? { y: [0, -20, 2, 0], scale: [1, 1.1, 0.94, 1] }
-            : hovered
-              ? { y: -4, scale: 1.04, rotate: 0 }
-              : { y: 0, scale: 1, rotate: 0 }
-
-  const containerTransition = reduced
-    ? { duration: 0.25 }
-    : emVoo
-      ? {
-          duration: voando ? 0.65 : 0.74,
-          repeat: voando ? Infinity : 0,
-          ease: [0.22, 1, 0.36, 1] as const,
-        }
-      : emClique
-        ? { duration: 0.62, ease: [0.22, 1, 0.36, 1] as const }
-        : { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const }
-
-  // Respiração sutil do corpo no repouso (sem conflitar com o impulso do clique)
+  // Respiração sutil do corpo no repouso (sem conflitar com o impulso imperativo do clique)
   const bodyAnimate = reduced
     ? undefined
     : emVoo || emClique
@@ -322,13 +364,12 @@ export function Zimi({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
-      animate={containerAnimate}
-      transition={containerTransition}
+      animate={containerControls}
       aria-hidden={label ? undefined : "true"}
       aria-label={label}
       role={label ? "img" : undefined}
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center",
+        "relative inline-flex shrink-0 select-none items-center justify-center",
         interativo && "cursor-pointer",
         className
       )}
