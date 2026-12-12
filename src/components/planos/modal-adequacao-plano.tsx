@@ -54,6 +54,8 @@ export function ModalAdequacaoPlano() {
   const precisaAdequar = user?.access?.downgrade_required === true && pathname !== "/planos"
   const [dados, setDados] = useState<StatusAdequacao | null>(null)
   const [carregando, setCarregando] = useState(false)
+  const [erroCarregamento, setErroCarregamento] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
   const [carteiraId, setCarteiraId] = useState<string | null>(null)
   const [correnteId, setCorrenteId] = useState<string | null>(null)
   const [etapaConfirmacao, setEtapaConfirmacao] = useState(false)
@@ -63,6 +65,7 @@ export function ModalAdequacaoPlano() {
   useEffect(() => {
     if (!precisaAdequar) {
       setDados(null)
+      setErroCarregamento(false)
       setEtapaConfirmacao(false)
       setCiente(false)
       return
@@ -70,6 +73,7 @@ export function ModalAdequacaoPlano() {
 
     let ativo = true
     setCarregando(true)
+    setErroCarregamento(false)
     api
       .get<StatusAdequacao>("/plans/downgrade-status/")
       .then((res) => {
@@ -81,7 +85,10 @@ export function ModalAdequacaoPlano() {
         setCorrenteId(primeiraCorrente?.id ?? null)
       })
       .catch((err) => {
-        if (ativo) tratarErro(err, { mensagemPadrao: "Não foi possível carregar os dados de adequação." })
+        if (ativo) {
+          setErroCarregamento(true)
+          tratarErro(err, { mensagemPadrao: "Não foi possível carregar os dados de adequação." })
+        }
       })
       .finally(() => {
         if (ativo) setCarregando(false)
@@ -90,7 +97,7 @@ export function ModalAdequacaoPlano() {
     return () => {
       ativo = false
     }
-  }, [precisaAdequar])
+  }, [precisaAdequar, tentativa])
 
   const keepIds = useMemo(() => {
     const ids: string[] = []
@@ -141,9 +148,19 @@ export function ModalAdequacaoPlano() {
           </DialogDescription>
         </DialogHeader>
 
-        {carregando || !dados ? (
+        {carregando ? (
           <div className="flex items-center justify-center py-10">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : erroCarregamento || !dados ? (
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <AlertTriangle className="h-6 w-6 text-destructive" />
+            <p className="text-sm text-muted-foreground">
+              Não foi possível carregar suas contas para adequação. Verifique sua conexão e tente novamente.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => setTentativa((n) => n + 1)}>
+              Tentar de novo
+            </Button>
           </div>
         ) : etapaConfirmacao ? (
           <div className="space-y-4 py-2">

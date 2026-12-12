@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useSyncExternalStore } from "react"
+import { notFound } from "next/navigation"
 import { AlertTriangle, Info, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -141,6 +142,13 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
 }
 
 export default function DesignSystemPage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound()
+  }
+  return <DesignSystemContent />
+}
+
+function DesignSystemContent() {
   const [confirmacaoAberta, setConfirmacaoAberta] = useState(false)
   const classeDoHtml = useSyncExternalStore(
     observarClasseDoHtml,
