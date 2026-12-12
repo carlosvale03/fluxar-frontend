@@ -1,10 +1,14 @@
 "use client"
 
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts"
+import { useMemo } from "react"
 
+import {
+  AzimuteChart,
+  type AzimuteChartOption,
+  tooltipBase,
+  useChartPalette,
+} from "@/components/ui/azimute-chart"
 import { formatarMoeda } from "@/lib/dinheiro"
-
-import { CaixaDoTooltip, LinhaDoTooltip } from "./partes-do-grafico"
 
 export interface FatiaDaRosca {
   chave: string
@@ -33,62 +37,78 @@ interface RoscaDeDistribuicaoProps {
 // classe e tag, com a lista ao lado. Cada linha da lista é um botão, então o
 // filtro que o clique abre também funciona pelo teclado.
 export function RoscaDeDistribuicao({ fatias, total, rotuloDoTotal = "Total" }: RoscaDeDistribuicaoProps) {
-  // O Recharts precisa de número: a conversão é só para plotar
-  const dadosDoGrafico = fatias.map((fatia) => ({ ...fatia, plotado: fatia.centavos / 100 }))
+  const palette = useChartPalette()
 
-  // AZ-36: o gráfico tem um resumo em texto; a lista ao lado é a tabela
-  // equivalente, com um botão por parte
-  const maior = fatias.reduce<FatiaDaRosca | null>((atual, fatia) => (!atual || fatia.centavos > atual.centavos ? fatia : atual), null)
+  const maior = fatias.reduce<FatiaDaRosca | null>(
+    (atual, fatia) => (!atual || fatia.centavos > atual.centavos ? fatia : atual),
+    null,
+  )
   const resumo = maior
     ? `Gráfico de rosca. ${rotuloDoTotal}: ${total}, em ${fatias.length} ${fatias.length === 1 ? "parte" : "partes"}. Maior parte: ${maior.nome}, ${formatarMoeda(maior.valor)}.`
     : `Gráfico de rosca. ${rotuloDoTotal}: ${total}.`
 
+  const option = useMemo<AzimuteChartOption>(
+    () => ({
+      animationDuration: 420,
+      animationEasing: "cubicOut",
+      tooltip: {
+        ...tooltipBase(palette),
+        trigger: "item",
+        formatter: (params: unknown) => {
+          const idx = (params as { dataIndex?: number }).dataIndex
+          const fatia = typeof idx === "number" ? fatias[idx] : undefined
+          if (!fatia) return ""
+          const detalhe = fatia.extra ? `${formatarMoeda(fatia.valor)} · ${fatia.extra}` : formatarMoeda(fatia.valor)
+          return `<div style="display:flex;align-items:center;gap:8px;">
+            <span style="width:8px;height:8px;border-radius:999px;background:${fatia.cor};flex-shrink:0;"></span>
+            <span style="color:${palette.textSecondary};">${fatia.nome}</span>
+            <span style="font-family:${palette.fontMono};font-weight:600;color:${palette.textPrimary};margin-left:6px;">${detalhe}</span>
+          </div>`
+        },
+      },
+      series: [
+        {
+          type: "pie",
+          radius: ["66%", "88%"],
+          center: ["50%", "50%"],
+          padAngle: 2,
+          avoidLabelOverlap: false,
+          label: { show: false },
+          labelLine: { show: false },
+          itemStyle: {
+            borderRadius: 6,
+            borderColor: palette.surface,
+            borderWidth: 2,
+          },
+          emphasis: {
+            scale: true,
+            scaleSize: 5,
+          },
+          data: fatias.map((fatia) => ({
+            name: fatia.nome,
+            value: fatia.centavos / 100,
+            itemStyle: { color: fatia.cor },
+          })),
+        },
+      ],
+    }),
+    [fatias, palette],
+  )
+
   return (
     <>
-      <div role="img" aria-label={resumo} className="relative h-[220px] w-full sm:h-[250px] sm:flex-1 lg:h-[280px]" style={{ minWidth: 0 }}>
-        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <PieChart>
-            <Pie
-              data={dadosDoGrafico}
-              cx="50%"
-              cy="50%"
-              innerRadius="68%"
-              outerRadius="90%"
-              paddingAngle={2}
-              dataKey="plotado"
-              nameKey="nome"
-              stroke="var(--az-surface)"
-              strokeWidth={2}
-            >
-              {fatias.map((fatia) => (
-                <Cell
-                  key={fatia.chave}
-                  fill={fatia.cor}
-                  className="cursor-pointer outline-none transition-opacity duration-fast hover:opacity-80"
-                  onClick={fatia.aoClicar}
-                />
-              ))}
-            </Pie>
-            <Tooltip
-              wrapperStyle={{ zIndex: 100 }}
-              content={({ active, payload }) => {
-                if (active && payload && payload.length) {
-                  const fatia = payload[0].payload as FatiaDaRosca
-                  return (
-                    <CaixaDoTooltip>
-                      <LinhaDoTooltip
-                        cor={fatia.cor}
-                        nome={fatia.nome}
-                        valor={fatia.extra ? `${formatarMoeda(fatia.valor)} · ${fatia.extra}` : formatarMoeda(fatia.valor)}
-                      />
-                    </CaixaDoTooltip>
-                  )
-                }
-                return null
-              }}
-            />
-          </PieChart>
-        </ResponsiveContainer>
+      <div className="relative h-[220px] w-full sm:h-[250px] sm:flex-1 lg:h-[280px]" style={{ minWidth: 0 }}>
+        <AzimuteChart
+          option={option}
+          height="100%"
+          ariaLabel={resumo}
+          className="cursor-pointer"
+          onItemClick={({ dataIndex }) => {
+            if (typeof dataIndex === "number" && fatias[dataIndex]) {
+              fatias[dataIndex].aoClicar()
+            }
+          }}
+        />
         <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
           <span className="label block text-muted-foreground">{rotuloDoTotal}</span>
           <span className="value-m block">{total}</span>

@@ -1,17 +1,5 @@
 "use client"
 
-import { 
-  BarChart, 
-  Bar, 
-  ResponsiveContainer, 
-  PieChart, 
-  Pie, 
-  Cell,
-  XAxis,
-  YAxis,
-  AreaChart,
-  Area
-} from "recharts"
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { ArrowRight, LucideIcon } from "lucide-react"
@@ -42,114 +30,55 @@ export function AcaoDoDiario() {
   )
 }
 
-export function ChartEmptyState({ 
-  type, 
+export function ChartEmptyState({
+  type,
   title = "Nada registrado neste período.",
   description = "Os lançamentos do período aparecem aqui.",
-  icon,
+  icon: _icon,
   className,
   height = 250,
   acao = <AcaoDoDiario />,
 }: ChartEmptyStateProps) {
-  
-  // Dados neutros fixos e intencionalmente mais baixos para não tomarem o palco
-  const ghostBarData = [
-    { value: 40 }, { value: 65 }, { value: 45 }, 
-    { value: 80 }, { value: 35 }, { value: 55 },
-    { value: 40 }, { value: 60 }
-  ]
-
-  const ghostPieData = [
-    { value: 400 }, { value: 400 }, { value: 400 }, { value: 400 }
-  ]
-
-  const ghostAreaData = Array.from({ length: 12 }).map((_, i) => ({
-    value: 40 + Math.sin(i / 1.5) * 15
-  }))
-
-  const renderGhostChart = () => {
-    // Aumentamos a opacidade individual para 15% e removemos opacidades dos containers pai
-    switch (type) {
-      case "bar":
-        return (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={ghostBarData} margin={{ top: 20, right: 10, left: 10, bottom: 0 }}>
-              <Bar dataKey="value" fill="currentColor" radius={[4, 4, 0, 0]} opacity={0.15} barSize={24} />
-              <XAxis hide />
-              <YAxis hide />
-            </BarChart>
-          </ResponsiveContainer>
-        )
-      case "pie":
-        return (
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={ghostPieData}
-                cx="50%" cy="50%" innerRadius="70%" outerRadius="90%" paddingAngle={10}
-                dataKey="value" stroke="none" opacity={0.15}
-              >
-                {ghostPieData.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill="currentColor" />
-                ))}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-        )
-      case "area":
-        return (
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={ghostAreaData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-              <Area 
-                type="monotone" 
-                dataKey="value" 
-                stroke="currentColor" 
-                fill="currentColor" 
-                opacity={0.15} 
-                strokeWidth={2}
-                strokeDasharray="4 4"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        )
-    }
-  }
-
   return (
-    <div 
-      className={cn("relative w-full flex items-center justify-center overflow-hidden", className)} 
-      style={{ height: typeof height === 'number' ? `${height}px` : height }}
+    <div
+      className={cn(
+        "relative flex w-full flex-col items-center justify-center overflow-hidden rounded-lg p-6 text-center",
+        className,
+      )}
+      style={{ height: typeof height === "number" ? `${height}px` : height, minHeight: "220px" }}
     >
-      {/* Ghost Chart Layer - Usar cor de texto muda do sistema como base sem opacidade no container */}
-      <div className="absolute inset-0 pointer-events-none select-none text-border-strong" aria-hidden="true">
-        {renderGhostChart()}
+      {/* Silhueta leve de fundo sem biblioteca externa */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.07]"
+      >
+        {type === "bar" && (
+          <svg viewBox="0 0 320 140" className="h-full w-full max-w-md px-6 text-foreground" fill="currentColor">
+            {[42, 74, 52, 96, 38, 66, 48, 82].map((h, i) => (
+              <rect key={i} x={16 + i * 38} y={130 - h} width="22" height={h} rx="4" />
+            ))}
+          </svg>
+        )}
+        {type === "pie" && (
+          <svg viewBox="0 0 160 160" className="h-44 w-44 text-foreground" fill="none" stroke="currentColor">
+            <circle cx="80" cy="80" r="54" strokeWidth="18" strokeDasharray="110 12 80 12 65 12 45 12" />
+          </svg>
+        )}
+        {type === "area" && (
+          <svg viewBox="0 0 320 140" className="h-full w-full max-w-md text-foreground">
+            <path
+              d="M0 110 C50 80, 90 100, 140 60 C190 25, 240 75, 320 40 L320 140 L0 140 Z"
+              fill="currentColor"
+            />
+          </svg>
+        )}
       </div>
 
-      {/* Message Layer - Design limpo focado em legibilidade e contraste */}
-      <div className="relative z-10 flex flex-col items-center text-center px-4 max-w-[280px] space-y-4 pointer-events-none">
-        
-        {icon ? (
-          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full border border-border-strong bg-elevated">
-            {(() => {
-              const Icon = icon
-              return <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-            })()}
-          </div>
-        ) : (
-          <Zimi estado="dormindo" tamanho={56} />
-        )}
-
-        <div className="space-y-1.5">
-          <p className="text-sm font-semibold text-foreground">
-            {title}
-          </p>
-          
-          <p className="max-w-[240px] text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        </div>
-
-        {acao && <div className="pointer-events-auto">{acao}</div>}
+      <div className="relative z-10 flex max-w-xs flex-col items-center gap-2">
+        <Zimi expressao="analisando" tamanho={56} />
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-xs leading-relaxed text-fg-secondary">{description}</p>
+        {acao && <div className="pt-1">{acao}</div>}
       </div>
     </div>
   )

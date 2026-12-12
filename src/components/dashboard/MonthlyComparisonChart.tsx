@@ -1,236 +1,294 @@
 "use client"
 
-import type { ReactNode } from "react"
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
+import { useMemo, type ReactNode } from "react"
 import { BarChart3, TrendingUp } from "lucide-react"
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Valor } from "@/components/ui/valor"
+import {
+  AzimuteChart,
+  type AzimuteChartOption,
+  criarGradienteVertical,
+  tooltipBase,
+  useChartPalette,
+} from "@/components/ui/azimute-chart"
 import { MonthlyComparisonData } from "@/types/reports"
 import { cn } from "@/lib/utils"
 import { formatarMoeda, formatarMoedaDoEixo, paraCentavos } from "@/lib/dinheiro"
-import {
-    COR_DE_ENTRADA,
-    COR_DE_SAIDA,
-    COR_DO_REAL,
-    CURSOR_DO_TOOLTIP,
-    PONTO_ATUAL,
-    PROPS_DA_GRADE,
-    PROPS_DO_EIXO,
-} from "@/lib/graficos"
+import { COR_DE_ENTRADA, COR_DE_SAIDA, COR_DO_REAL } from "@/lib/graficos"
 
 import { ChartEmptyState } from "./ChartEmptyState"
-import { CaixaDoTooltip, Granularidade, ItemDaLegenda, LinhaDoTooltip } from "./partes-do-grafico"
+import { Granularidade, ItemDaLegenda } from "./partes-do-grafico"
 
 interface MonthlyComparisonChartProps {
-    data: MonthlyComparisonData[]
-    title?: string
-    description?: string
-    variant?: "bars" | "line"
-    showNumericalLabels?: boolean
-    height?: number | string
-    // Granularidade sempre indicada no título (DESIGN.md §6)
-    granularidade?: string
-    className?: string
-    // Ação do estado vazio (AZ-34); sem ela, o link para o Diário de Bordo
-    acaoVazia?: ReactNode
+  data: MonthlyComparisonData[]
+  title?: string
+  description?: string
+  variant?: "bars" | "line"
+  showNumericalLabels?: boolean
+  height?: number | string
+  granularidade?: string
+  className?: string
+  acaoVazia?: ReactNode
 }
 
 export function MonthlyComparisonChart({
-    data,
-    title,
-    description,
-    variant = "bars",
-    showNumericalLabels = false,
-    height = 300,
-    granularidade = "por mês",
-    className,
-    acaoVazia,
+  data,
+  title,
+  description,
+  variant = "bars",
+  showNumericalLabels = false,
+  height = 300,
+  granularidade = "por mês",
+  className,
+  acaoVazia,
 }: MonthlyComparisonChartProps) {
-    const isEmpty = !data || data.length === 0 || data.every(d => paraCentavos(d.income) === 0 && paraCentavos(d.expense) === 0)
+  const palette = useChartPalette()
+  const isEmpty =
+    !data ||
+    data.length === 0 ||
+    data.every((d) => paraCentavos(d.income) === 0 && paraCentavos(d.expense) === 0)
 
-    const cabecalho = (
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-2">
-            <div className="min-w-0 space-y-1">
-                {title && (
-                    <CardTitle className="flex items-center gap-2">
-                        <h3 className="truncate">{title}</h3>
-                        <Granularidade>{granularidade}</Granularidade>
-                    </CardTitle>
-                )}
-                {description && <CardDescription>{description}</CardDescription>}
-            </div>
-            {!isEmpty && (
-                <div className="flex items-center gap-3">
-                    {variant === "bars" ? (
-                        <>
-                            <ItemDaLegenda cor={COR_DE_ENTRADA} rotulo="Entradas" />
-                            <ItemDaLegenda cor={COR_DE_SAIDA} rotulo="Saídas" />
-                        </>
-                    ) : (
-                        <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo" />
-                    )}
-                </div>
-            )}
-        </CardHeader>
-    )
-
-    if (isEmpty) {
-        return (
-            <Card className={cn("flex h-full flex-col", className)}>
-                {cabecalho}
-                <CardContent className="flex-1">
-                    <ChartEmptyState
-                        type={variant === 'bars' ? 'bar' : 'area'}
-                        height="100%"
-                        icon={variant === 'bars' ? BarChart3 : TrendingUp}
-                        title="Nada registrado neste período."
-                        description={variant === 'bars' ? "As entradas e saídas de cada mês aparecem aqui." : "O saldo de cada mês aparece aqui."}
-                        {...(acaoVazia !== undefined && { acao: acaoVazia })}
-                    />
-                </CardContent>
-            </Card>
-        )
-    }
-
-    const currentEntry = data[data.length - 1]
-
-    // AZ-36: resumo do gráfico em texto, com o mês mais recente
-    const resumo = variant === "bars"
-        ? `Gráfico de barras das entradas e saídas ${granularidade}. ${currentEntry.month}: entradas de ${formatarMoeda(currentEntry.income)}, saídas de ${formatarMoeda(currentEntry.expense)}.`
-        : `Gráfico de linha do saldo ${granularidade}, em ${data.length} ${data.length === 1 ? "mês" : "meses"}. ${currentEntry.month}: ${formatarMoeda(currentEntry.balance)}.`
-
-    // CONTRATO-16: os valores chegam como texto; o Recharts precisa de número,
-    // e a conversão é só para plotar
-    const dadosDoGrafico = data.map(d => ({
+  const dadosDoGrafico = useMemo(
+    () =>
+      (data ?? []).map((d) => ({
         ...d,
         income: paraCentavos(d.income) / 100,
         expense: paraCentavos(d.expense) / 100,
         balance: paraCentavos(d.balance) / 100,
-    }))
+      })),
+    [data],
+  )
 
+  const option = useMemo<AzimuteChartOption>(() => {
+    const baseAxisX = {
+      type: "category" as const,
+      data: dadosDoGrafico.map((d) => d.month),
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: {
+        color: palette.textMuted,
+        fontFamily: palette.fontSans,
+        fontSize: 11,
+        margin: 10,
+      },
+    }
+
+    const baseAxisY = {
+      type: "value" as const,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: palette.borderSubtle, type: "dashed" as const } },
+      axisLabel: {
+        color: palette.textMuted,
+        fontFamily: palette.fontMono,
+        fontSize: 11,
+        formatter: (v: number) => formatarMoedaDoEixo(v),
+      },
+    }
+
+    const tooltipFormatter = (params: unknown) => {
+      const itens = Array.isArray(params) ? params : []
+      if (itens.length === 0) return ""
+      const mes = (itens[0] as { axisValueLabel?: string }).axisValueLabel ?? ""
+      const linhas = itens
+        .map((item) => {
+          const p = item as { seriesName?: string; color?: string; value?: number }
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;color:${palette.textSecondary};">
+              <span style="width:8px;height:8px;border-radius:999px;background:${p.color};"></span>
+              ${p.seriesName ?? ""}
+            </span>
+            <span style="font-family:${palette.fontMono};font-weight:600;color:${palette.textPrimary};">
+              ${formatarMoeda(Number(p.value ?? 0))}
+            </span>
+          </div>`
+        })
+        .join("")
+      return `<div style="font-weight:600;margin-bottom:4px;color:${palette.textPrimary};">${mes}</div>${linhas}`
+    }
+
+    if (variant === "bars") {
+      return {
+        animationDuration: 450,
+        animationEasing: "cubicOut",
+        grid: { top: 14, right: 12, left: 8, bottom: 8, containLabel: true },
+        tooltip: {
+          ...tooltipBase(palette),
+          trigger: "axis",
+          axisPointer: {
+            type: "shadow",
+            shadowStyle: {
+              color: palette.isDark ? "rgba(148, 163, 184, 0.08)" : "rgba(15, 23, 42, 0.04)",
+            },
+          },
+          formatter: tooltipFormatter,
+        },
+        xAxis: baseAxisX,
+        yAxis: baseAxisY,
+        series: [
+          {
+            name: "Entradas",
+            type: "bar",
+            data: dadosDoGrafico.map((d) => d.income),
+            barMaxWidth: 26,
+            barGap: "20%",
+            itemStyle: { color: palette.inflow, borderRadius: [6, 6, 0, 0] },
+            emphasis: { focus: "series" },
+          },
+          {
+            name: "Saídas",
+            type: "bar",
+            data: dadosDoGrafico.map((d) => d.expense),
+            barMaxWidth: 26,
+            itemStyle: { color: palette.outflow, borderRadius: [6, 6, 0, 0] },
+            emphasis: { focus: "series" },
+          },
+        ],
+      }
+    }
+
+    return {
+      animationDuration: 450,
+      animationEasing: "cubicOut",
+      grid: { top: 14, right: 16, left: 8, bottom: 8, containLabel: true },
+      tooltip: {
+        ...tooltipBase(palette),
+        trigger: "axis",
+        axisPointer: {
+          type: "line",
+          lineStyle: { color: palette.borderStrong, width: 1, type: "dashed" },
+        },
+        formatter: tooltipFormatter,
+      },
+      xAxis: { ...baseAxisX, boundaryGap: false },
+      yAxis: baseAxisY,
+      series: [
+        {
+          name: "Saldo",
+          type: "line",
+          smooth: 0.35,
+          symbol: "circle",
+          symbolSize: 7,
+          showSymbol: dadosDoGrafico.length <= 12,
+          data: dadosDoGrafico.map((d) => d.balance),
+          lineStyle: { color: palette.gold, width: 2.5 },
+          itemStyle: {
+            color: palette.gold,
+            borderColor: palette.surface,
+            borderWidth: 2,
+          },
+          areaStyle: {
+            color: criarGradienteVertical(
+              palette.isDark ? "rgba(245, 165, 36, 0.24)" : "rgba(217, 138, 24, 0.20)",
+              "rgba(245, 165, 36, 0.00)",
+            ),
+          },
+        },
+      ],
+    }
+  }, [dadosDoGrafico, palette, variant])
+
+  const cabecalho = (
+    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-2">
+      <div className="min-w-0 space-y-1">
+        {title && (
+          <CardTitle className="flex items-center gap-2">
+            <h3 className="truncate">{title}</h3>
+            <Granularidade>{granularidade}</Granularidade>
+          </CardTitle>
+        )}
+        {description && <CardDescription>{description}</CardDescription>}
+      </div>
+      {!isEmpty && (
+        <div className="flex items-center gap-3">
+          {variant === "bars" ? (
+            <>
+              <ItemDaLegenda cor={COR_DE_ENTRADA} rotulo="Entradas" />
+              <ItemDaLegenda cor={COR_DE_SAIDA} rotulo="Saídas" />
+            </>
+          ) : (
+            <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo" />
+          )}
+        </div>
+      )}
+    </CardHeader>
+  )
+
+  if (isEmpty) {
     return (
-        <Card className={cn("flex h-full w-full flex-col", className)}>
-            {cabecalho}
-            <CardContent className="flex flex-1 flex-col">
-                <div className={cn("flex flex-1 flex-col gap-4", showNumericalLabels ? "lg:flex-row lg:items-center lg:gap-8" : "")}>
-
-                    {showNumericalLabels && (
-                        <dl className="flex shrink-0 flex-row justify-between gap-4 border-b border-border pb-4 lg:min-w-[160px] lg:flex-col lg:justify-start lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
-                            <div className="space-y-1">
-                                <dt className="label text-muted-foreground">Entradas</dt>
-                                <dd><Valor valor={currentEntry.income} direcao="entrada" tamanho="l" /></dd>
-                            </div>
-                            <div className="space-y-1">
-                                <dt className="label text-muted-foreground">Saídas</dt>
-                                <dd><Valor valor={currentEntry.expense} direcao="saida" tamanho="l" /></dd>
-                            </div>
-                            <div className="hidden space-y-1 sm:block lg:border-t lg:border-border lg:pt-3">
-                                <dt className="label text-muted-foreground">Resultado</dt>
-                                <dd><Valor valor={currentEntry.balance} tamanho="l" /></dd>
-                            </div>
-                        </dl>
-                    )}
-
-                    <div role="img" aria-label={resumo} className="w-full flex-1" style={{ height: typeof height === 'number' ? `${height}px` : height, minHeight: '250px', minWidth: 0 }}>
-                        <ResponsiveContainer width="100%" height="100%">
-                            {variant === "bars" ? (
-                                <BarChart data={dadosDoGrafico} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                                    <CartesianGrid {...PROPS_DA_GRADE} />
-                                    <XAxis
-                                        dataKey="month"
-                                        {...PROPS_DO_EIXO}
-                                        dy={10}
-                                        interval={0}
-                                        padding={{ left: 20, right: 20 }}
-                                    />
-                                    <YAxis
-                                        {...PROPS_DO_EIXO}
-                                        tickFormatter={formatarMoedaDoEixo}
-                                        width={45}
-                                    />
-                                    <Tooltip
-                                        cursor={{ fill: "var(--az-elevated)" }}
-                                        content={({ active, payload, label }) => {
-                                            if (active && payload && payload.length) {
-                                                return (
-                                                    <CaixaDoTooltip titulo={label}>
-                                                        {payload.map((entry, index) => (
-                                                            <LinhaDoTooltip
-                                                                key={index}
-                                                                cor={entry.color}
-                                                                nome={entry.name}
-                                                                valor={formatarMoeda(entry.value as number)}
-                                                            />
-                                                        ))}
-                                                    </CaixaDoTooltip>
-                                                )
-                                            }
-                                            return null
-                                        }}
-                                    />
-                                    <Bar
-                                        dataKey="income"
-                                        name="Entradas"
-                                        fill={COR_DE_ENTRADA}
-                                        radius={[2, 2, 0, 0]}
-                                        barSize={showNumericalLabels ? 32 : 24}
-                                    />
-                                    <Bar
-                                        dataKey="expense"
-                                        name="Saídas"
-                                        fill={COR_DE_SAIDA}
-                                        radius={[2, 2, 0, 0]}
-                                        barSize={showNumericalLabels ? 32 : 24}
-                                    />
-                                </BarChart>
-                            ) : (
-                                <LineChart data={dadosDoGrafico} margin={{ top: 20, right: 10, left: 10, bottom: 0 }}>
-                                    <CartesianGrid {...PROPS_DA_GRADE} />
-                                    <XAxis
-                                        dataKey="month"
-                                        {...PROPS_DO_EIXO}
-                                        dy={10}
-                                        interval={0}
-                                        padding={{ left: 30, right: 30 }}
-                                    />
-                                    <YAxis
-                                        {...PROPS_DO_EIXO}
-                                        tickFormatter={formatarMoedaDoEixo}
-                                        width={45}
-                                    />
-                                    <Tooltip
-                                        cursor={CURSOR_DO_TOOLTIP}
-                                        content={({ active, payload, label }) => {
-                                            if (active && payload && payload.length) {
-                                                return (
-                                                    <CaixaDoTooltip titulo={label}>
-                                                        <LinhaDoTooltip
-                                                            cor={COR_DO_REAL}
-                                                            nome="Saldo"
-                                                            valor={<Valor valor={payload[0].value as number} />}
-                                                        />
-                                                    </CaixaDoTooltip>
-                                                )
-                                            }
-                                            return null
-                                        }}
-                                    />
-                                    <Line
-                                        type="monotone"
-                                        dataKey="balance"
-                                        stroke={COR_DO_REAL}
-                                        strokeWidth={2.5}
-                                        connectNulls={true}
-                                        dot={false}
-                                        activeDot={PONTO_ATUAL}
-                                    />
-                                </LineChart>
-                            )}
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-            </CardContent>
-        </Card>
+      <Card className={cn("flex h-full flex-col", className)}>
+        {cabecalho}
+        <CardContent className="flex-1">
+          <ChartEmptyState
+            type={variant === "bars" ? "bar" : "area"}
+            height="100%"
+            icon={variant === "bars" ? BarChart3 : TrendingUp}
+            title="Nada registrado neste período."
+            description={
+              variant === "bars"
+                ? "As entradas e saídas de cada mês aparecem aqui."
+                : "O saldo de cada mês aparece aqui."
+            }
+            {...(acaoVazia !== undefined && { acao: acaoVazia })}
+          />
+        </CardContent>
+      </Card>
     )
+  }
+
+  const currentEntry = data[data.length - 1]
+
+  const resumo =
+    variant === "bars"
+      ? `Gráfico de barras das entradas e saídas ${granularidade}. ${currentEntry.month}: entradas de ${formatarMoeda(currentEntry.income)}, saídas de ${formatarMoeda(currentEntry.expense)}.`
+      : `Gráfico de linha do saldo ${granularidade}, em ${data.length} ${data.length === 1 ? "mês" : "meses"}. ${currentEntry.month}: ${formatarMoeda(currentEntry.balance)}.`
+
+  return (
+    <Card className={cn("flex h-full w-full flex-col", className)}>
+      {cabecalho}
+      <CardContent className="flex flex-1 flex-col">
+        <div
+          className={cn(
+            "flex flex-1 flex-col gap-4",
+            showNumericalLabels ? "lg:flex-row lg:items-center lg:gap-8" : "",
+          )}
+        >
+          {showNumericalLabels && (
+            <dl className="flex shrink-0 flex-row justify-between gap-4 border-b border-border pb-4 lg:min-w-[160px] lg:flex-col lg:justify-start lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+              <div className="space-y-1">
+                <dt className="label text-muted-foreground">Entradas</dt>
+                <dd>
+                  <Valor valor={currentEntry.income} direcao="entrada" tamanho="l" />
+                </dd>
+              </div>
+              <div className="space-y-1">
+                <dt className="label text-muted-foreground">Saídas</dt>
+                <dd>
+                  <Valor valor={currentEntry.expense} direcao="saida" tamanho="l" />
+                </dd>
+              </div>
+              <div className="hidden space-y-1 sm:block lg:border-t lg:border-border lg:pt-3">
+                <dt className="label text-muted-foreground">Resultado</dt>
+                <dd>
+                  <Valor valor={currentEntry.balance} tamanho="l" />
+                </dd>
+              </div>
+            </dl>
+          )}
+
+          <div
+            className="w-full flex-1"
+            style={{
+              height: typeof height === "number" ? `${height}px` : height,
+              minHeight: "250px",
+              minWidth: 0,
+            }}
+          >
+            <AzimuteChart option={option} height="100%" ariaLabel={resumo} />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
 }
