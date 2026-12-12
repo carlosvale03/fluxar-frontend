@@ -30,6 +30,8 @@ interface MonthlyComparisonChartProps {
   granularidade?: string
   className?: string
   acaoVazia?: ReactNode
+  headerExtra?: ReactNode
+  mostrarZimiEmpty?: boolean
 }
 
 export function MonthlyComparisonChart({
@@ -42,6 +44,8 @@ export function MonthlyComparisonChart({
   granularidade = "por mês",
   className,
   acaoVazia,
+  headerExtra,
+  mostrarZimiEmpty = true,
 }: MonthlyComparisonChartProps) {
   const palette = useChartPalette()
   const isEmpty =
@@ -69,7 +73,7 @@ export function MonthlyComparisonChart({
       axisLabel: {
         color: palette.textMuted,
         fontFamily: palette.fontSans,
-        fontSize: 11,
+        fontSize: 12,
         margin: 10,
       },
     }
@@ -82,7 +86,7 @@ export function MonthlyComparisonChart({
       axisLabel: {
         color: palette.textMuted,
         fontFamily: palette.fontMono,
-        fontSize: 11,
+        fontSize: 12,
         formatter: (v: number) => formatarMoedaDoEixo(v),
       },
     }
@@ -200,18 +204,21 @@ export function MonthlyComparisonChart({
         )}
         {description && <CardDescription>{description}</CardDescription>}
       </div>
-      {!isEmpty && (
-        <div className="flex items-center gap-3">
-          {variant === "bars" ? (
-            <>
-              <ItemDaLegenda cor={COR_DE_ENTRADA} rotulo="Entradas" />
-              <ItemDaLegenda cor={COR_DE_SAIDA} rotulo="Saídas" />
-            </>
-          ) : (
-            <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo" />
-          )}
-        </div>
-      )}
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
+        {headerExtra}
+        {!isEmpty && (
+          <div className="flex items-center gap-3">
+            {variant === "bars" ? (
+              <>
+                <ItemDaLegenda cor={COR_DE_ENTRADA} rotulo="Entradas" />
+                <ItemDaLegenda cor={COR_DE_SAIDA} rotulo="Saídas" />
+              </>
+            ) : (
+              <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo" />
+            )}
+          </div>
+        )}
+      </div>
     </CardHeader>
   )
 
@@ -230,6 +237,7 @@ export function MonthlyComparisonChart({
                 ? "As entradas e saídas de cada mês aparecem aqui."
                 : "O saldo de cada mês aparece aqui."
             }
+            mostrarZimi={mostrarZimiEmpty}
             {...(acaoVazia !== undefined && { acao: acaoVazia })}
           />
         </CardContent>
