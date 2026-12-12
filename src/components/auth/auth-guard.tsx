@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { Loader2 } from "lucide-react"
 import { AvisoDeConexao } from "@/components/sessao/aviso-de-conexao"
+import { ModalAdequacaoPlano } from "@/components/planos/modal-adequacao-plano"
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading, erroDeConexao, tentarDeNovo, precisaAceitarTermos } = useAuth()
+  const { user, isAuthenticated, isLoading, erroDeConexao, tentarDeNovo, precisaAceitarTermos } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
@@ -38,5 +39,10 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     return null
   }
 
-  return <>{children}</>
+  return (
+    <>
+      {children}
+      {user?.access?.downgrade_required === true && <ModalAdequacaoPlano />}
+    </>
+  )
 }
