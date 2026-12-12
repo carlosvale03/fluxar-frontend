@@ -52,6 +52,7 @@ function configuracao(trocas: Partial<Record<string, TravaDoCatalogo["values"]>>
       description: `Descrição de ${key}`,
       values: trocas[key] ?? {
         COMMON: key !== "exportacao_pdf",
+        ESSENTIAL: true,
         PREMIUM: true,
         PREMIUM_PLUS: true,
       },
@@ -63,6 +64,7 @@ function configuracao(trocas: Partial<Record<string, TravaDoCatalogo["values"]>>
       description: `Descrição de ${key}`,
       values: trocas[key] ?? {
         COMMON: { limit: key === "limite_contas" ? 2 : null },
+        ESSENTIAL: { limit: null },
         PREMIUM: { limit: null },
         PREMIUM_PLUS: { limit: null },
       },
@@ -101,8 +103,8 @@ describe("Painel: planos e travas", () => {
       expect(within(tabela).getByText(nome(chave))).toBeInTheDocument()
       expect(within(tabela).getByText(`Descrição de ${chave}`)).toBeInTheDocument()
     }
-    expect(within(tabela).getAllByRole("switch")).toHaveLength(18 * 3)
-    expect(within(tabela).getAllByRole("spinbutton")).toHaveLength(6 * 3)
+    expect(within(tabela).getAllByRole("switch")).toHaveLength(RECURSOS.length * 4)
+    expect(within(tabela).getAllByRole("spinbutton")).toHaveLength(LIMITES.length * 4)
 
     expect(screen.getByRole("switch", { name: "Nome de exportacao_pdf no Comum" })).not.toBeChecked()
     expect(screen.getByRole("switch", { name: "Nome de exportacao_pdf no Premium" })).toBeChecked()
@@ -114,7 +116,7 @@ describe("Painel: planos e travas", () => {
 
   it("ligar ou desligar um recurso envia {key, plan, enabled} e mostra o valor devolvido", async () => {
     patch.mockResolvedValue({
-      data: configuracao({ metas: { COMMON: false, PREMIUM: true, PREMIUM_PLUS: true } }),
+      data: configuracao({ metas: { COMMON: false, ESSENTIAL: true, PREMIUM: true, PREMIUM_PLUS: true } }),
     })
     await abrirPlanos()
 
@@ -127,7 +129,7 @@ describe("Painel: planos e travas", () => {
   it("mudar um limite envia {key, plan, limit}, e \"sem limite\" envia limit null", async () => {
     patch.mockResolvedValueOnce({
       data: configuracao({
-        limite_contas: { COMMON: { limit: 5 }, PREMIUM: { limit: null }, PREMIUM_PLUS: { limit: null } },
+        limite_contas: { COMMON: { limit: 5 }, ESSENTIAL: { limit: null }, PREMIUM: { limit: null }, PREMIUM_PLUS: { limit: null } },
       }),
     })
     await abrirPlanos()

@@ -5,6 +5,7 @@ import type { ChaveDeLimite, ChaveDeRecurso, Plano, UsoDoLimite } from "@/types/
 // Só para exibir o nome do plano; nenhuma decisão de acesso usa o nome (PERM-18)
 const NOMES_DOS_PLANOS: Record<Plano, string> = {
   COMMON: "Comum",
+  ESSENTIAL: "Essencial",
   PREMIUM: "Premium",
   PREMIUM_PLUS: "Premium Plus",
 }
@@ -54,7 +55,10 @@ export function usePlan() {
     limiteAtingido,
     atualizarUso,
     plano,
+    planoEfetivo: acesso?.effective_plan ?? plano,
     nomeDoPlano: nomeDoPlano(plano),
+    trialAtivo: acesso?.trial_active === true,
+    diasRestantesDoTrial: acesso?.trial_days_left ?? 0,
     liberacaoDeTestes: acesso?.testing_unlock === true,
     ehAdmin: acesso?.is_admin === true,
   }

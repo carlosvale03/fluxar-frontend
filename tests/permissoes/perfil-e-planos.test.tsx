@@ -41,21 +41,21 @@ const CATALOGO: TravaDoCatalogo[] = [
     type: "feature",
     name: "Metas",
     description: "Metas, aportes e cofrinho",
-    values: { COMMON: false, PREMIUM: true, PREMIUM_PLUS: true },
+    values: { COMMON: false, ESSENTIAL: true, PREMIUM: true, PREMIUM_PLUS: true },
   },
   {
     key: "exportacao_pdf",
     type: "feature",
     name: "Exportação em PDF",
     description: "Transações em PDF",
-    values: { COMMON: false, PREMIUM: false, PREMIUM_PLUS: true },
+    values: { COMMON: false, ESSENTIAL: false, PREMIUM: false, PREMIUM_PLUS: true },
   },
   {
     key: "limite_contas",
     type: "limit",
     name: "Contas",
     description: "Contas ativas",
-    values: { COMMON: { limit: 2 }, PREMIUM: { limit: 5 }, PREMIUM_PLUS: { limit: null } },
+    values: { COMMON: { limit: 2 }, ESSENTIAL: { limit: 4 }, PREMIUM: { limit: 5 }, PREMIUM_PLUS: { limit: null } },
   },
 ]
 
@@ -106,9 +106,9 @@ describe("Página de planos", () => {
         .slice(1)
         .map((celula) => celula.textContent)
 
-    expect(celulas("Destinos")).toEqual(["Não incluído", "Incluído", "Incluído"])
-    expect(celulas("Exportação em PDF")).toEqual(["Não incluído", "Não incluído", "Incluído"])
-    expect(celulas("Contas")).toEqual(["Até 2", "Até 5", "Sem limite"])
+    expect(celulas("Destinos")).toEqual(["Não incluído", "Incluído", "Incluído", "Incluído"])
+    expect(celulas("Exportação em PDF")).toEqual(["Não incluído", "Não incluído", "Não incluído", "Incluído"])
+    expect(celulas("Contas")).toEqual(["Até 2", "Até 4", "Até 5", "Sem limite"])
     expect(within(linha("Contas")).getByText("Contas ativas")).toBeInTheDocument()
   })
 

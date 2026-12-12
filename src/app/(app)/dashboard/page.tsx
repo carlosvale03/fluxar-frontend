@@ -45,6 +45,7 @@ import { Valor } from "@/components/ui/valor"
 import { AnelDeProgresso } from "@/components/ui/medicao"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
+import { OnboardingRumo } from "@/components/dashboard/OnboardingRumo"
 import { NAVEGACAO_PRINCIPAL } from "@/components/layout/navegacao"
 import { DashboardCustomizer, DashboardModuleConfig, DEFAULT_CONFIG, getInitialConfig } from "@/components/dashboard/dashboard-customizer"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -354,10 +355,16 @@ export default function DashboardPage() {
     const resumo = report.summary
     const acimaDoLimite = report.budgets?.over_limit_count ?? 0
     const pertoDoLimite = report.budgets?.near_limit_count ?? 0
+    const temDadosNoMes =
+        Number(resumo.monthly_income ?? 0) > 0 ||
+        Number(resumo.monthly_expense ?? 0) > 0 ||
+        (report.budgets?.ok_count ?? 0) + pertoDoLimite + acimaDoLimite > 0
 
     return (
         <div className="mx-auto w-full max-w-[1240px] space-y-6 px-4 py-6 md:px-6 md:py-8">
             {cabecalho}
+
+            <OnboardingRumo temDadosNoMes={temDadosNoMes} />
 
             {/* 1. Posição: o número mais importante da tela (DESIGN.md §7) */}
             <section aria-labelledby="titulo-posicao" className="space-y-1">

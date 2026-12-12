@@ -1,10 +1,10 @@
 // PERM-17 e PERM-18: o acesso do usuário vem do /auth/me; o frontend não tem
 // plano nem limite escritos no código
 
-export type Plano = "COMMON" | "PREMIUM" | "PREMIUM_PLUS"
+export type Plano = "COMMON" | "ESSENTIAL" | "PREMIUM" | "PREMIUM_PLUS"
 
 // Ordem das colunas do painel e da página de planos
-export const PLANOS: Plano[] = ["COMMON", "PREMIUM", "PREMIUM_PLUS"]
+export const PLANOS: Plano[] = ["COMMON", "ESSENTIAL", "PREMIUM", "PREMIUM_PLUS"]
 
 export type ChaveDeRecurso =
   | "relatorios_avancados"
@@ -25,6 +25,8 @@ export type ChaveDeRecurso =
   | "exportacao_xlsx"
   | "gestao_do_salario"
   | "vinculos"
+  | "contas_avancadas"
+  | "categorias_customizadas"
 
 export type ChaveDeLimite =
   | "limite_contas"
@@ -33,6 +35,8 @@ export type ChaveDeLimite =
   | "limite_subcategorias"
   | "limite_tags"
   | "limite_metas"
+  | "limite_transacoes_dia"
+  | "limite_parcelas"
 
 // `used` não vem em limite_subcategorias: o uso é contado por categoria-pai na tela
 export interface UsoDoLimite {
@@ -44,6 +48,11 @@ export interface Acesso {
   is_admin: boolean
   testing_unlock: boolean
   plan: Plano
+  effective_plan?: Plano
+  trial_active?: boolean
+  trial_days_left?: number
+  trial_ends_at?: string | null
+  downgrade_required?: boolean
   features: Record<ChaveDeRecurso, boolean>
   limits: Record<ChaveDeLimite, UsoDoLimite>
 }

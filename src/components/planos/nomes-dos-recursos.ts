@@ -21,6 +21,10 @@ const NOMES: Partial<Record<ChaveDaTrava, Troca>> = {
   vinculos: ["Vínculos entre transações", "Vínculos entre lançamentos"],
   limite_tags: ["Tags", "Marcadores"],
   limite_metas: ["Metas", "Destinos"],
+  contas_avancadas: ["Contas avançadas", "Contas avançadas"],
+  categorias_customizadas: ["Categorias personalizadas", "Categorias personalizadas"],
+  limite_transacoes_dia: ["Lançamentos por dia", "Lançamentos por dia"],
+  limite_parcelas: ["Parcelas no cartão", "Parcelas no cartão"],
 }
 
 const DESCRICOES: Partial<Record<ChaveDaTrava, Troca>> = {
