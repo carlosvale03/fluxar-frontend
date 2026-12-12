@@ -58,6 +58,7 @@ export function OnboardingRumo({ temDadosNoMes }: OnboardingRumoProps) {
     try {
       setVisivel(window.localStorage.getItem(chave) !== "1")
     } catch {
+      // Ignora indisponibilidade de storage em modo privado
       setVisivel(true)
     }
   }, [chave, temDadosNoMes])
@@ -69,7 +70,7 @@ export function OnboardingRumo({ temDadosNoMes }: OnboardingRumoProps) {
     try {
       window.localStorage.setItem(chave, "1")
     } catch {
-      // Ignora indisponibilidade de storage em modo privado
+      setVisivel(false)
     }
   }
 
