@@ -38,16 +38,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-// O ResponsiveContainer mede o elemento, e o jsdom não tem layout: o
-// gráfico recebe um tamanho fixo para desenhar os eixos
-vi.mock("recharts", async (importOriginal) => {
-  const original = await importOriginal<typeof import("recharts")>()
-  return {
-    ...original,
-    ResponsiveContainer: ({ children }: { children: ReactElement }) =>
-      cloneElement(children as ReactElement<{ width: number; height: number }>, { width: 600, height: 300 }),
-  }
-})
 
 const RESUMO = {
   summary: {
@@ -131,9 +121,9 @@ describe("Formatador único", () => {
       <MonthlyComparisonChart data={[{ month: "Out", income: "800.00", expense: "800.00", balance: "0.00" }]} />,
     )
     const marcas = () =>
-      Array.from(container.querySelectorAll(".recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value")).map((marca) =>
-        marca.textContent?.replace(/\s/g, " "),
-      )
+      Array.from(container.querySelectorAll("svg text"))
+        .map((marca) => marca.textContent?.replace(/\s/g, " ") ?? "")
+        .filter((texto) => texto.startsWith("R$"))
     await vi.waitFor(() => expect(marcas()).toContain("R$ 800,00"))
     expect(marcas()).toEqual(["R$ 0,00", "R$ 200,00", "R$ 400,00", "R$ 600,00", "R$ 800,00"])
   })

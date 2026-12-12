@@ -46,14 +46,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
   useSearchParams: () => new URLSearchParams(),
 }))
-vi.mock("recharts", async (importOriginal) => {
-  const original = await importOriginal<typeof import("recharts")>()
-  return {
-    ...original,
-    ResponsiveContainer: ({ children }: { children: ReactElement }) =>
-      cloneElement(children as ReactElement<{ width: number; height: number }>, { width: 600, height: 300 }),
-  }
-})
 
 const RESUMO = {
   summary: {

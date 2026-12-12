@@ -21,10 +21,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AccountFormDialog } from "@/components/accounts/account-form-dialog"
 import { AccountType } from "@/types/accounts"
 import {
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-    LineChart, Line,
-    PieChart, Pie, Cell
-} from 'recharts'
+    GraficoAlocacaoAtivos,
+    GraficoAportesResgates,
+    GraficoGastosPorDiaSemana,
+    GraficoProjecaoLiberdade,
+} from "@/components/reports/graficos-avancados"
 import { Lock, Sparkles, TrendingUp, Wallet, Calendar, ShieldCheck, Target, Activity, Clock, PieChart as PieIcon, Eye, Plus, Search, Trash2, Tag as TagIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FocusSelectionModal } from "@/components/reports/focus-selection-modal"
@@ -34,15 +35,11 @@ import { cn } from "@/lib/utils"
 import { LucideIcon } from "@/components/ui/icon-picker"
 import { HelpInfo } from "@/components/ui/help-info"
 import { HelpTopic } from "@/constants/help-texts"
-import { formatarMoeda, formatarMoedaDoEixo, paraCentavos } from "@/lib/dinheiro"
+import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import {
     COR_DE_ENTRADA,
     COR_DE_SAIDA,
     COR_DO_PREVISTO,
-    CURSOR_DO_TOOLTIP,
-    PONTO_ATUAL,
-    PROPS_DA_GRADE,
-    PROPS_DO_EIXO,
     corDaSerie,
 } from "@/lib/graficos"
 import { tratarErro } from "@/lib/erros"
@@ -574,49 +571,18 @@ export default function ReportsPage() {
                                                         />
                                                     ) : (
                                                         <>
-                                                            <div
-                                                                role="img"
-                                                                aria-label={`Gráfico de rosca da alocação por conta. Total investido: ${formatarMoeda(advancedData.investment_analysis.total_invested)}, em ${advancedData.investment_analysis.asset_allocation.length} ${advancedData.investment_analysis.asset_allocation.length === 1 ? "conta" : "contas"}.`}
-                                                                className="h-full w-full"
-                                                            >
-                                                            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                                                                <PieChart>
-                                                                    <Pie
-                                                                        data={advancedData.investment_analysis.asset_allocation.map(a => ({ ...a, value: numero(a.value) }))}
-                                                                        innerRadius={70}
-                                                                        outerRadius={90}
-                                                                        paddingAngle={2}
-                                                                        dataKey="value"
-                                                                        stroke="var(--az-surface)"
-                                                                        strokeWidth={2}
-                                                                        onMouseEnter={(_: unknown, index: number) => setActivePieIndex(index)}
-                                                                        onMouseLeave={() => setActivePieIndex(null)}
-                                                                    >
-                                                                        {advancedData.investment_analysis.asset_allocation.map((entry, index) => (
-                                                                            <Cell
-                                                                                key={`cell-${index}`}
-                                                                                fill={entry.color}
-                                                                                opacity={activePieIndex === null || activePieIndex === index ? 1 : 0.5}
-                                                                            />
-                                                                        ))}
-                                                                    </Pie>
-                                                                    <Tooltip content={() => null} />
-                                                                </PieChart>
-                                                            </ResponsiveContainer>
+                                                            <div className="h-full w-full">
+                                                                <GraficoAlocacaoAtivos
+                                                                    dados={advancedData.investment_analysis.asset_allocation}
+                                                                    ariaLabel={`Gráfico de rosca da alocação por conta. Total investido: ${formatarMoeda(advancedData.investment_analysis.total_invested)}, em ${advancedData.investment_analysis.asset_allocation.length} ${advancedData.investment_analysis.asset_allocation.length === 1 ? "conta" : "contas"}.`}
+                                                                />
                                                             </div>
                                                             <div className="pointer-events-none absolute left-1/2 top-1/2 w-[120px] -translate-x-1/2 -translate-y-1/2 text-center">
                                                                 <span className="label block truncate text-muted-foreground">
-                                                                    {activePieIndex !== null
-                                                                        ? advancedData.investment_analysis.asset_allocation[activePieIndex].name
-                                                                        : "Total investido"
-                                                                    }
+                                                                    Total investido
                                                                 </span>
                                                                 <span className="value-m block">
-                                                                    {formatarMoeda(
-                                                                        activePieIndex !== null
-                                                                            ? advancedData.investment_analysis.asset_allocation[activePieIndex].value
-                                                                            : advancedData?.investment_analysis?.total_invested
-                                                                    )}
+                                                                    {formatarMoeda(advancedData?.investment_analysis?.total_invested)}
                                                                 </span>
                                                             </div>
                                                         </>
@@ -657,31 +623,12 @@ export default function ReportsPage() {
                                                             icon={TrendingUp}
                                                         />
                                                     ) : (
-                                                        <div role="img" aria-label={`Gráfico de barras dos aportes e resgates por mês, em ${advancedData.investment_analysis.monthly_history.length} ${advancedData.investment_analysis.monthly_history.length === 1 ? "mês" : "meses"}.`} className="h-full w-full">
-                                                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                                                        <BarChart data={advancedData.investment_analysis.monthly_history.map(m => ({ ...m, contribution: numero(m.contribution), returns: numero(m.returns) }))} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                                                            <CartesianGrid {...PROPS_DA_GRADE} />
-                                                            <XAxis dataKey="month" {...PROPS_DO_EIXO} dy={10} />
-                                                            <YAxis {...PROPS_DO_EIXO} tickFormatter={formatarMoedaDoEixo} width={45} />
-                                                            <Tooltip
-                                                                cursor={{ fill: "var(--az-elevated)" }}
-                                                                content={({ active, payload, label }) => {
-                                                                    if (active && payload && payload.length) {
-                                                                        return (
-                                                                            <CaixaDoTooltip titulo={label}>
-                                                                                <LinhaDoTooltip cor={COR_DE_ENTRADA} nome="Aporte" valor={formatarMoeda(payload[0]?.value as number)} />
-                                                                                <LinhaDoTooltip cor={COR_DE_SAIDA} nome="Resgate" valor={formatarMoeda(payload[1]?.value as number)} />
-                                                                            </CaixaDoTooltip>
-                                                                        )
-                                                                    }
-                                                                    return null
-                                                                }}
+                                                        <div className="h-full w-full">
+                                                            <GraficoAportesResgates
+                                                                dados={advancedData.investment_analysis.monthly_history}
+                                                                ariaLabel={`Gráfico de barras dos aportes e resgates por mês, em ${advancedData.investment_analysis.monthly_history.length} ${advancedData.investment_analysis.monthly_history.length === 1 ? "mês" : "meses"}.`}
                                                             />
-                                                            <Bar dataKey="contribution" name="Aportes" fill={COR_DE_ENTRADA} radius={[2, 2, 0, 0]} barSize={12} />
-                                                            <Bar dataKey="returns" name="Resgates" fill={COR_DE_SAIDA} radius={[2, 2, 0, 0]} barSize={12} />
-                                                        </BarChart>
-                                                    </ResponsiveContainer>
-                                                    </div>
+                                                        </div>
                                                     )}
                                                 </div>
                                             </div>
@@ -929,32 +876,12 @@ export default function ReportsPage() {
                                                         icon={Clock}
                                                     />
                                                 ) : (
-                                                    <div role="img" aria-label="Gráfico de barras da média de gastos por dia da semana." className="h-full w-full">
-                                                    <ResponsiveContainer width="100%" height="100%">
-                                                    <BarChart
-                                                        data={(advancedData?.spend_by_weekday || []).map(d => ({ ...d, amount: numero(d.amount) }))}
-                                                        margin={{ top: 0, right: 10, left: 10, bottom: 0 }}
-                                                    >
-                                                        <CartesianGrid {...PROPS_DA_GRADE} />
-                                                        <XAxis dataKey="label" {...PROPS_DO_EIXO} dy={10} />
-                                                        <YAxis {...PROPS_DO_EIXO} tickFormatter={formatarMoedaDoEixo} width={45} />
-                                                        <Tooltip
-                                                            cursor={{ fill: "var(--az-elevated)" }}
-                                                            content={({ active, payload }) => {
-                                                                if (active && payload && payload.length) {
-                                                                    return (
-                                                                        <CaixaDoTooltip titulo={payload[0].payload.label}>
-                                                                            <LinhaDoTooltip cor={COR_DOS_HABITOS} nome="Média diária" valor={formatarMoeda(payload[0].value as number)} />
-                                                                        </CaixaDoTooltip>
-                                                                    )
-                                                                }
-                                                                return null;
-                                                            }}
+                                                    <div className="h-full w-full">
+                                                        <GraficoGastosPorDiaSemana
+                                                            dados={advancedData?.spend_by_weekday || []}
+                                                            ariaLabel="Gráfico de barras da média de gastos por dia da semana."
                                                         />
-                                                        <Bar dataKey="amount" name="Média diária" fill={COR_DOS_HABITOS} radius={[2, 2, 0, 0]} barSize={32} />
-                                                    </BarChart>
-                                                </ResponsiveContainer>
-                                                </div>
+                                                    </div>
                                                 )
                                             )}
                                         </CardContent>
@@ -987,37 +914,12 @@ export default function ReportsPage() {
                                                 icon={TrendingUp}
                                             />
                                         ) : (
-                                            <div role="img" aria-label={`Gráfico de linha da projeção de patrimônio por ano, estimada. Último ponto: ${advancedData.financial_freedom_projection[advancedData.financial_freedom_projection.length - 1].label}, ${formatarMoeda(advancedData.financial_freedom_projection[advancedData.financial_freedom_projection.length - 1].value)}.`} className="h-full w-full">
-                                            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                                            <LineChart data={(advancedData?.financial_freedom_projection || []).map(p => ({ ...p, value: numero(p.value) }))} margin={{ top: 10, right: 10, bottom: 0, left: 10 }}>
-                                                <CartesianGrid {...PROPS_DA_GRADE} />
-                                                <XAxis dataKey="label" {...PROPS_DO_EIXO} />
-                                                <YAxis {...PROPS_DO_EIXO} tickFormatter={formatarMoedaDoEixo} width={45} />
-                                                <Tooltip
-                                                    cursor={CURSOR_DO_TOOLTIP}
-                                                    content={({ active, payload }) => {
-                                                        if (active && payload && payload.length) {
-                                                            return (
-                                                                <CaixaDoTooltip titulo={payload[0].payload.label}>
-                                                                    <LinhaDoTooltip cor={COR_DO_PREVISTO} nome="Estimado" valor={formatarMoeda(payload[0].value as number)} />
-                                                                </CaixaDoTooltip>
-                                                            )
-                                                        }
-                                                        return null
-                                                    }}
+                                            <div className="h-full w-full">
+                                                <GraficoProjecaoLiberdade
+                                                    dados={advancedData?.financial_freedom_projection || []}
+                                                    ariaLabel={`Gráfico de linha da projeção de patrimônio por ano, estimada. Último ponto: ${advancedData.financial_freedom_projection[advancedData.financial_freedom_projection.length - 1].label}, ${formatarMoeda(advancedData.financial_freedom_projection[advancedData.financial_freedom_projection.length - 1].value)}.`}
                                                 />
-                                                <Line
-                                                    type="monotone"
-                                                    dataKey="value"
-                                                    stroke={COR_DO_PREVISTO}
-                                                    strokeWidth={2}
-                                                    strokeDasharray="5 5"
-                                                    dot={false}
-                                                    activeDot={PONTO_ATUAL}
-                                                />
-                                            </LineChart>
-                                        </ResponsiveContainer>
-                                        </div>
+                                            </div>
                                         )}
                                     </CardContent>
                                 </Card>

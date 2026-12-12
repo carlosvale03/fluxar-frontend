@@ -5,16 +5,7 @@ import { TrendingUp, History, PiggyBank, ExternalLink, Zap, Clock, AlertTriangle
 import { format, differenceInDays, differenceInCalendarDays, addDays, isAfter } from "date-fns"
 import { lerData } from "@/lib/datas"
 import { ptBR } from "date-fns/locale"
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer,
-  ReferenceLine
-} from "recharts"
+import { GraficoEvolucaoDestino } from "./graficos-destino"
 
 import {
   Dialog,
@@ -34,7 +25,6 @@ import { cn, getAbsoluteUrl } from "@/lib/utils"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useAuth } from "@/hooks/use-auth"
 import { formatarMoeda, formatarPercentual, paraCentavos } from "@/lib/dinheiro"
-import { COR_DO_PREVISTO, COR_DO_REAL, CURSOR_DO_TOOLTIP, PROPS_DA_GRADE, PROPS_DO_EIXO } from "@/lib/graficos"
 import { tratarErro } from "@/lib/erros"
 
 interface GoalDetailsProps {
@@ -273,52 +263,14 @@ export function GoalDetails({
                   <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-gold-line" /> Real
                 </span>
               </div>
-              <div
-                className="flex h-[220px] min-h-[220px] w-full items-center justify-center rounded-lg border border-border p-4"
-                role="img"
-                aria-label={`Evolução do saldo do destino ${goal.name}: ${formatarMoeda(goal.current_amount)} de ${formatarMoeda(goal.target_amount)}`}
-              >
+              <div className="flex h-[220px] min-h-[220px] w-full items-center justify-center rounded-lg border border-border p-4">
                 {(open && isChartReady) ? (
                   history.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={chartData}>
-                        <CartesianGrid {...PROPS_DA_GRADE} />
-                        <XAxis dataKey="date" {...PROPS_DO_EIXO} dy={8} interval="preserveStartEnd" />
-                        <YAxis hide />
-                        <Tooltip
-                          cursor={CURSOR_DO_TOOLTIP}
-                          content={({ active, payload, label }) => {
-                            if (active && payload && payload.length) {
-                              return (
-                                <div className="min-w-[120px] rounded-md border border-border-strong bg-elevated p-3">
-                                  <p className="label mb-1 text-muted-foreground">{label}</p>
-                                  <p className="value-m">{formatarMoeda(payload[0].value as number)}</p>
-                                </div>
-                              )
-                            }
-                            return null
-                          }}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="balance"
-                          stroke={COR_DO_REAL}
-                          strokeWidth={2.5}
-                          fill={COR_DO_REAL}
-                          fillOpacity={0.08}
-                          animationDuration={400}
-                        />
-                        {/* Linha do alvo se houver data alvo */}
-                        {goal.target_date && (
-                          <ReferenceLine
-                            y={goal.target_amount}
-                            stroke={COR_DO_PREVISTO}
-                            strokeDasharray="5 5"
-                            label={{ position: 'top', value: 'Alvo', fontSize: 12, fill: COR_DO_PREVISTO }}
-                          />
-                        )}
-                      </AreaChart>
-                    </ResponsiveContainer>
+                    <GraficoEvolucaoDestino
+                      dados={chartData}
+                      alvo={goal.target_date ? paraCentavos(goal.target_amount) / 100 : null}
+                      ariaLabel={`Evolução do saldo do destino ${goal.name}: ${formatarMoeda(goal.current_amount)} de ${formatarMoeda(goal.target_amount)}`}
+                    />
                   ) : (
                     <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
                       <History className="h-5 w-5" aria-hidden="true" />

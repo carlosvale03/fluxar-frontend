@@ -16,23 +16,9 @@ import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
 import { cn, formatCurrency } from "@/lib/utils"
 import { formatarMoedaDoEixo, paraCentavos } from "@/lib/dinheiro"
-import {
-  COR_DE_ENTRADA,
-  COR_DE_SAIDA,
-  CURSOR_DO_TOOLTIP,
-  PROPS_DA_GRADE,
-  PROPS_DO_EIXO,
-} from "@/lib/graficos"
+import { COR_DE_ENTRADA, COR_DE_SAIDA } from "@/lib/graficos"
 import { percentualDaMedia, SEM_HISTORICO } from "@/lib/comparacoes"
-import {
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  AreaChart,
-  Area
-} from "recharts"
+import { GraficoAreaEntradasSaidas } from "@/components/reports/graficos-avancados"
 import {
   Dialog,
   DialogContent,
@@ -638,59 +624,13 @@ function TelaDeTags() {
                                       </div>
                                   </div>
 
-                                  <div
-                                      className="h-[240px] w-full"
-                                      role="img"
-                                      aria-label={`Entradas e saídas do marcador ${insightsData.tag_name ?? ""} por mês, nos últimos ${insightsMonths} meses`}
-                                  >
+                                  <div className="h-[240px] w-full">
                                       {isInsightsModalOpen && insightsData && (
-                                          <ResponsiveContainer width="100%" height="100%">
-                                              <AreaChart data={insightsData.history_chart.map((h: { income: string; expense: string }) => ({ ...h, income: paraCentavos(h.income) / 100, expense: paraCentavos(h.expense) / 100 }))} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                                                  <defs>
-                                                      <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
-                                                          <stop offset="5%" stopColor={COR_DE_ENTRADA} stopOpacity={0.15}/>
-                                                          <stop offset="95%" stopColor={COR_DE_ENTRADA} stopOpacity={0}/>
-                                                      </linearGradient>
-                                                      <linearGradient id="colorExpense" x1="0" y1="0" x2="0" y2="1">
-                                                          <stop offset="5%" stopColor={COR_DE_SAIDA} stopOpacity={0.15}/>
-                                                          <stop offset="95%" stopColor={COR_DE_SAIDA} stopOpacity={0}/>
-                                                      </linearGradient>
-                                                  </defs>
-                                                  <CartesianGrid {...PROPS_DA_GRADE} />
-                                                  <XAxis dataKey="month" {...PROPS_DO_EIXO} />
-                                                  <YAxis {...PROPS_DO_EIXO} tickFormatter={formatarMoedaDoEixo} />
-                                                  <Tooltip
-                                                      cursor={CURSOR_DO_TOOLTIP}
-                                                      contentStyle={{
-                                                          background: "var(--az-elevated)",
-                                                          border: "1px solid var(--az-border-strong)",
-                                                          borderRadius: "8px",
-                                                          fontFamily: "var(--font-plex-mono)",
-                                                          fontSize: "12px",
-                                                      }}
-                                                      labelStyle={{ color: "var(--az-text-secondary)" }}
-                                                      formatter={(value: any) => formatCurrency(value)}
-                                                  />
-                                                  <Area
-                                                      type="monotone"
-                                                      dataKey="income"
-                                                      name="Entradas"
-                                                      stroke={COR_DE_ENTRADA}
-                                                      strokeWidth={2}
-                                                      fillOpacity={1}
-                                                      fill="url(#colorIncome)"
-                                                  />
-                                                  <Area
-                                                      type="monotone"
-                                                      dataKey="expense"
-                                                      name="Saídas"
-                                                      stroke={COR_DE_SAIDA}
-                                                      strokeWidth={2}
-                                                      fillOpacity={1}
-                                                      fill="url(#colorExpense)"
-                                                  />
-                                              </AreaChart>
-                                          </ResponsiveContainer>
+                                          <GraficoAreaEntradasSaidas
+                                              dados={insightsData.history_chart}
+                                              height={240}
+                                              ariaLabel={`Entradas e saídas do marcador ${insightsData.tag_name ?? ""} por mês, nos últimos ${insightsMonths} meses`}
+                                          />
                                       )}
                                   </div>
                               </section>

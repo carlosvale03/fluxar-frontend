@@ -12,20 +12,10 @@ import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Info } from "lucide-react"
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer,
-  ReferenceLine,
-} from "recharts"
 import { Goal } from "@/types/goals"
 import { formatCurrency } from "@/lib/utils"
 import { paraCentavos } from "@/lib/dinheiro"
-import { COR_DO_PREVISTO, COR_DO_REAL, CURSOR_DO_TOOLTIP, PROPS_DA_GRADE, PROPS_DO_EIXO } from "@/lib/graficos"
+import { GraficoSimuladorDestino } from "./graficos-destino"
 import { addMonths, format, differenceInDays } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -249,58 +239,15 @@ export function GoalSimulator({ goal, open, onOpenChange }: GoalSimulatorProps) 
                   }
                 >
                   {(open && isChartReady) ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={chartData}>
-                        <CartesianGrid {...PROPS_DA_GRADE} />
-                        <XAxis dataKey="name" {...PROPS_DO_EIXO} dy={8} interval="preserveStartEnd" />
-                        <YAxis hide domain={[0, alvo]} />
-                        <Tooltip
-                          cursor={CURSOR_DO_TOOLTIP}
-                          content={({ active, payload, label }) => {
-                            if (active && payload && payload.length) {
-                              return (
-                                <div className="min-w-[140px] space-y-1 rounded-md border border-border-strong bg-elevated p-3">
-                                  <p className="label text-muted-foreground">{label}</p>
-                                  <div className="flex items-center justify-between gap-4 text-xs">
-                                    <span className="text-muted-foreground">Atual</span>
-                                    <span className="value-m">{formatCurrency(payload[0].value as number)}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-4 text-xs">
-                                    <span className="text-gold-line">Simulado</span>
-                                    <span className="value-m">{formatCurrency(payload[1].value as number)}</span>
-                                  </div>
-                                </div>
-                              )
-                            }
-                            return null
-                          }}
-                        />
-                        <ReferenceLine
-                          y={alvo}
-                          stroke={COR_DO_PREVISTO}
-                          strokeDasharray="5 5"
-                          label={{ position: 'top', value: 'Alvo', fontSize: 12, fill: COR_DO_PREVISTO }}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="atual"
-                          stroke={COR_DO_PREVISTO}
-                          strokeWidth={2}
-                          strokeDasharray="5 5"
-                          fill="none"
-                          animationDuration={400}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="simulado"
-                          stroke={COR_DO_REAL}
-                          strokeWidth={2.5}
-                          fill={COR_DO_REAL}
-                          fillOpacity={0.08}
-                          animationDuration={400}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
+                    <GraficoSimuladorDestino
+                      dados={chartData}
+                      alvo={alvo}
+                      ariaLabel={
+                        simulation
+                          ? `Projeção: no ritmo atual, o destino é alcançado em ${format(simulation.currentTargetDate, "MMMM 'de' yyyy", { locale: ptBR })}; com os ajustes, em ${format(simulation.simulatedTargetDate, "MMMM 'de' yyyy", { locale: ptBR })}`
+                          : "Projeção do destino"
+                      }
+                    />
                   ) : (
                     <Skeleton className="h-full w-full" aria-busy="true" />
                   )}
