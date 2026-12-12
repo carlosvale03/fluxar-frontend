@@ -54,7 +54,7 @@ const CARDS_DE_PLANO: CardDePlano[] = [
     anualTotal: "R$ 70,80/ano · economia no anual",
     itens: [
       "Lançamentos por dia ilimitados",
-      "Até 4 contas (qualquer tipo) e 2 cartões (até 12x)",
+      "Até 4 contas (qualquer tipo) e 2 cartões (até 6x)",
       "Até 8 categorias próprias, 3 subcategorias e 5 marcadores",
       "Recorrências, Calendário e 1 Destino (meta) ativo",
     ],
