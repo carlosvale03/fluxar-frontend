@@ -17,7 +17,6 @@ import {
     ArrowDown, 
     GripVertical, 
     RotateCcw,
-    TrendingUp,
     Wallet,
     Target,
     CreditCard,

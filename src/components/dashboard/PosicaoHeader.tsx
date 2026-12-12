@@ -130,27 +130,42 @@ export function PosicaoHeader({
         </div>
 
         {/* Composição do patrimônio em faixa horizontal limpa, sem cards aninhados */}
-        <dl
-          aria-label="Composição do patrimônio"
-          className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border-subtle pt-3.5 sm:grid-cols-4"
+        <section
+          aria-labelledby="titulo-patrimonio"
+          className="space-y-2.5 border-t border-border-subtle pt-3.5"
         >
-          {partes.map(({ rotulo, icone: Icone, valor, saida }) => (
-            <div key={rotulo} className="flex min-w-0 items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-elevated text-fg-muted"
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="titulo-patrimonio" className="text-xs font-medium text-fg-muted">
+              Patrimônio
+            </h3>
+            <p className="value-m text-fg-secondary">
+              {formatarMoeda(patrimonioTotal ?? saldoDisponivel ?? "0.00")}
+            </p>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            {partes.map(({ rotulo, icone: Icone, valor, saida }) => (
+              <div
+                key={rotulo}
+                role="group"
+                aria-label={rotulo}
+                className="flex min-w-0 items-center gap-2.5"
               >
-                <Icone className="h-3.5 w-3.5" />
-              </span>
-              <div className="min-w-0">
-                <dt className="truncate text-xs text-fg-muted">{rotulo}</dt>
-                <dd className="value-m truncate text-foreground">
-                  {saida ? <Valor valor={valor} direcao="saida" /> : valor}
-                </dd>
+                <span
+                  aria-hidden="true"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-elevated text-fg-muted"
+                >
+                  <Icone className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <dt className="truncate text-xs text-fg-muted">{rotulo}</dt>
+                  <dd className="value-m truncate text-foreground">
+                    {saida ? <Valor valor={valor} direcao="saida" /> : valor}
+                  </dd>
+                </div>
               </div>
-            </div>
-          ))}
-        </dl>
+            ))}
+          </dl>
+        </section>
       </div>
 
       {slotDireita && (
