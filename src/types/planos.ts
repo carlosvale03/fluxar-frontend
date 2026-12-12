@@ -44,6 +44,10 @@ export interface Acesso {
   is_admin: boolean
   testing_unlock: boolean
   plan: Plano
+  effective_plan?: Plano
+  trial_active?: boolean
+  trial_days_left?: number
+  trial_ends_at?: string | null
   features: Record<ChaveDeRecurso, boolean>
   limits: Record<ChaveDeLimite, UsoDoLimite>
 }

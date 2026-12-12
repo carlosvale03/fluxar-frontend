@@ -54,7 +54,10 @@ export function usePlan() {
     limiteAtingido,
     atualizarUso,
     plano,
+    planoEfetivo: acesso?.effective_plan ?? plano,
     nomeDoPlano: nomeDoPlano(plano),
+    trialAtivo: acesso?.trial_active === true,
+    diasRestantesDoTrial: acesso?.trial_days_left ?? 0,
     liberacaoDeTestes: acesso?.testing_unlock === true,
     ehAdmin: acesso?.is_admin === true,
   }
