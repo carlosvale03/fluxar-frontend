@@ -30,14 +30,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
   useSearchParams: () => new URLSearchParams(),
 }))
-vi.mock("recharts", async (importOriginal) => {
-  const original = await importOriginal<typeof import("recharts")>()
-  return {
-    ...original,
-    ResponsiveContainer: ({ children }: { children: ReactElement }) =>
-      cloneElement(children as ReactElement<{ width: number; height: number }>, { width: 600, height: 300 }),
-  }
-})
 
 // Independent Tests de REL-01 e REL-13: R$ 180,00 de despesas e R$ 50,00
 // "A pagar"; patrimônio de R$ 5.350,00 = 3.000 + 800 + 2.000 - 450
