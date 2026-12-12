@@ -64,7 +64,7 @@ export function ZimiTamanhoConfig() {
           <div
             role="group"
             aria-labelledby="rotulo-tamanho-zimi"
-            className="grid grid-cols-2 gap-3"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
             {OPCOES_TAMANHO_ZIMI.map((item) => {
               const ativo = preset === item.id
@@ -98,7 +98,7 @@ export function ZimiTamanhoConfig() {
         </div>
 
         {/* Prévia interativa ao vivo */}
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-border-subtle bg-canvas p-5 lg:col-span-6">
+        <div className="flex flex-col justify-between gap-4 overflow-x-clip rounded-xl border border-border-subtle bg-canvas p-4 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2">
             <span className="label text-fg-muted">Prévia ao vivo</span>
             <span className="font-mono text-xs text-fg-secondary">

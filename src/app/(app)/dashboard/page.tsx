@@ -20,6 +20,7 @@ import { BudgetSummary } from "@/components/dashboard/BudgetSummary"
 import { toast } from "sonner"
 import { tratarErro, ROTULO_TENTAR_DE_NOVO } from "@/lib/erros"
 import { usePlan } from "@/hooks/use-plan"
+import { useZimiTamanho, type ZimiTamanhoPreset } from "@/hooks/use-zimi-tamanho"
 import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
 import { Skeleton } from "@/components/ui/skeleton"
 import { CategoryDistributionChart } from "@/components/dashboard/CategoryDistributionChart"
@@ -174,6 +175,15 @@ export default function DashboardPage() {
     const [balaoAberto, setBalaoAberto] = useState(true)
     const [zimiVoando, setZimiVoando] = useState(false)
     const vooTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const { preset: tamanhoZimi } = useZimiTamanho()
+
+    // Reserva espaço acima dos KPIs em telas < lg conforme o tamanho escolhido do Zimi
+    const margemMobileZimi: Record<ZimiTamanhoPreset, string> = {
+        pequeno: "mt-24 sm:mt-24 lg:mt-0",
+        medio: "mt-28 sm:mt-32 lg:mt-0",
+        grande: "mt-32 sm:mt-40 lg:mt-0",
+        destaque: "mt-36 sm:mt-48 lg:mt-0",
+    }
 
     useEffect(() => {
         return () => {
@@ -512,7 +522,7 @@ export default function DashboardPage() {
         <LayoutGroup>
             <div
                 className={cn(
-                    "mx-auto w-full max-w-[1240px] space-y-8 px-4 py-6 transition-opacity duration-fast md:px-6 md:py-8",
+                    "mx-auto w-full max-w-[1240px] space-y-8 overflow-x-clip px-4 py-6 transition-opacity duration-fast md:px-6 md:py-8",
                     isRefreshing && "opacity-75"
                 )}
                 aria-busy={isRefreshing}
@@ -543,7 +553,7 @@ export default function DashboardPage() {
                         }
                     />
 
-                    <div className={cn("relative", zimiPonto === "indicadores" && "mt-16 lg:mt-0")}>
+                    <div className={cn("relative", zimiPonto === "indicadores" && margemMobileZimi[tamanhoZimi])}>
                         {renderZimiEm("indicadores", false, "esquerda")}
                         <DashboardKPIs data={resumo} />
                     </div>
@@ -555,7 +565,7 @@ export default function DashboardPage() {
                         Trajetória e saúde do mês
                     </h2>
 
-                    <div className="lg:col-span-8">
+                    <div className="min-h-[340px] sm:min-h-[400px] lg:col-span-8">
                         {visaoGrafico === "diario" || !comparacaoMensal ? (
                             <DailyCashFlowChart
                                 data={charts?.income_vs_expense || []}
@@ -861,7 +871,7 @@ export default function DashboardPage() {
                                             <div key={module.id} className={cn(spanClass, "relative flex flex-col")}>
                                                 {renderZimiEm("destinos", true, "esquerda")}
                                                 <Card className="flex-1">
-                                                    <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+                                                    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 pb-2">
                                                         <div className="space-y-1">
                                                             <CardTitle className="flex items-center gap-2">
                                                                 <Target className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

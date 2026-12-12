@@ -111,7 +111,7 @@ export function OnboardingRumo({ temDadosNoMes }: OnboardingRumoProps) {
             <Link
               key={passo.href}
               href={passo.href}
-              className="group flex items-start justify-between gap-3 px-5 py-4 transition-colors duration-fast hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="group flex flex-col justify-between gap-2.5 px-5 py-4 transition-colors duration-fast hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-start sm:gap-3"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2">
