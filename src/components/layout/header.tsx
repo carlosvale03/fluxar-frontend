@@ -378,7 +378,7 @@ export function Header() {
             <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl border-border-strong bg-surface p-0">
               <SheetHeader className="border-b border-border-subtle px-4 py-3 text-left">
                 <div className="flex items-center gap-3">
-                  <Zimi estado="no-rumo" tamanho={40} />
+                  <Zimi estado="no-rumo" tamanho={40} ignorarPreferencia />
                   <div>
                     <SheetTitle className="text-base">Carta de navegação</SheetTitle>
                     <SheetDescription className="text-xs">Escolha um módulo ou ajuste sua conta.</SheetDescription>

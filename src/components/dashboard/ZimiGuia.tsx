@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import { ArrowRight, Compass, MessageCircle, RotateCcw, X } from "lucide-react"
 
 import { Zimi, type ZimiEstado } from "@/components/brand/zimi"
+import { useZimiTamanho } from "@/hooks/use-zimi-tamanho"
 import { formatarMoeda, formatarPercentual, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
 import type { DashboardReport } from "@/types/reports"
@@ -246,7 +247,10 @@ export function ZimiPousado({
   className,
 }: ZimiPousadoProps) {
   const reduced = useReducedMotion()
+  const { opcao: tamanhoConfig } = useZimiTamanho()
   const balaoADireita = ladoBalao === "direita"
+  const tamanhoDesktop = compacto ? tamanhoConfig.compacto : tamanhoConfig.desktop
+  const tamanhoMobile = compacto ? Math.round(tamanhoConfig.mobile * 0.88) : tamanhoConfig.mobile
 
   return (
     <motion.div
@@ -345,19 +349,21 @@ export function ZimiPousado({
         <div className="hidden sm:block">
           <Zimi
             estado={leitura.estado}
-            tamanho={compacto ? 84 : 100}
+            tamanho={tamanhoDesktop}
             interativo
             pousado
             voando={voando}
+            ignorarPreferencia
           />
         </div>
         <div className="sm:hidden">
           <Zimi
             estado={leitura.estado}
-            tamanho={compacto ? 68 : 76}
+            tamanho={tamanhoMobile}
             interativo
             pousado
             voando={voando}
+            ignorarPreferencia
           />
         </div>
       </div>

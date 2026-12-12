@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion"
+import { useZimiTamanho } from "@/hooks/use-zimi-tamanho"
 import { cn } from "@/lib/utils"
 
 export type ZimiEstado =
@@ -22,6 +23,8 @@ export interface ZimiProps {
   pousado?: boolean
   /** Quando true, ativa a animação de voo batendo asas (ex.: ao mudar de card) */
   voando?: boolean
+  /** Quando true, usa exatamente o `tamanho` passado sem aplicar a escala das configurações */
+  ignorarPreferencia?: boolean
   className?: string
   label?: string
 }
@@ -68,11 +71,16 @@ export function Zimi({
   interativo = false,
   pousado = false,
   voando = false,
+  ignorarPreferencia = false,
   className,
   label,
 }: ZimiProps) {
   const rawId = useId().replace(/:/g, "")
   const reduced = useReducedMotion()
+  const { opcao: tamanhoConfig } = useZimiTamanho()
+  const tamanhoEfetivo = ignorarPreferencia
+    ? tamanho
+    : Math.round(tamanho * tamanhoConfig.escala)
 
   const ref = useRef<HTMLDivElement>(null)
   const leftWingRef = useRef<SVGGElement>(null)
@@ -509,13 +517,13 @@ export function Zimi({
         interativo && "cursor-pointer",
         className
       )}
-      style={{ width: tamanho, height: tamanho }}
+      style={{ width: tamanhoEfetivo, height: tamanhoEfetivo }}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 200 200"
-        width={tamanho}
-        height={tamanho}
+        width={tamanhoEfetivo}
+        height={tamanhoEfetivo}
         fill="none"
         className="overflow-visible"
       >
@@ -866,6 +874,7 @@ export function Zimi({
               rx="6.2"
               ry="3.4"
               fill="#FB7185"
+              initial={false}
               animate={{ opacity: cheekOpacity }}
               transition={{ duration: 0.38 }}
             />
@@ -875,6 +884,7 @@ export function Zimi({
               rx="6.2"
               ry="3.4"
               fill="#FB7185"
+              initial={false}
               animate={{ opacity: cheekOpacity }}
               transition={{ duration: 0.38 }}
             />
