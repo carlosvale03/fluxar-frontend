@@ -152,7 +152,7 @@ export function Header() {
             <Link href="/" aria-label="Azimute, página inicial" className="flex items-center gap-2">
               <Logo tamanho={26} />
             </Link>
-            <span className="hidden items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2 py-1 font-mono text-[11px] text-fg-muted xl:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2 py-1 font-mono text-xs text-fg-muted xl:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-inflow" aria-hidden="true" />
               000° N
             </span>
