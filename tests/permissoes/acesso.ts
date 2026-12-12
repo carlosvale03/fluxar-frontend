@@ -23,6 +23,8 @@ export const RECURSOS: ChaveDeRecurso[] = [
   "exportacao_xlsx",
   "gestao_do_salario",
   "vinculos",
+  "contas_avancadas",
+  "categorias_customizadas",
 ]
 
 export const LIMITES: ChaveDeLimite[] = [
@@ -32,6 +34,8 @@ export const LIMITES: ChaveDeLimite[] = [
   "limite_subcategorias",
   "limite_tags",
   "limite_metas",
+  "limite_transacoes_dia",
+  "limite_parcelas",
 ]
 
 interface Trocas {
