@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azimute · Proa &amp; Esteira — Kit de Assets</title>
+  <style>
+    :root {
+      --bg: #07090F;
+      --surface: #101622;
+      --border: rgba(248, 250, 252, 0.08);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --amber: #F5A524;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      padding: 40px 24px 64px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+    h1 { font-size: 24px; font-weight: 700; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.wide { grid-column: span 2; }
+    @media (max-width: 600px) { .card.wide { grid-column: span 1; } }
+    .preview {
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .preview.dark { background: #090D14; }
+    .preview.light { background: #F8FAFC; }
+    .meta {
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .name { font-size: 13px; font-weight: 600; }
+    .file { font-size: 11px; color: var(--muted); font-family: monospace; margin-top: 2px; }
+    a.dl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--amber);
+      text-decoration: none;
+      border: 1px solid rgba(245, 165, 36, 0.35);
+      padding: 5px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">Azimute · Brand Assets (Proa &amp; Esteira)</div>
+      <h1>Kit Proa &amp; Esteira — Versões para Integração</h1>
+      <p class="sub">Salvo em <code>public/brand/proa-esteira/</code> para alinhamento na <code>Logo</code> e no <code>icon.svg</code>.</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="preview dark"><img src="proa-esteira-escuro.svg" width="84" height="84" alt="Escuro" /></div>
+        <div class="meta">
+          <div><div class="name">Principal (Escuro)</div><div class="file">proa-esteira-escuro.svg</div></div>
+          <a class="dl" href="proa-esteira-escuro.svg" download>SVG</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="preview light"><img src="proa-esteira-claro.svg" width="84" height="84" alt="Claro" /></div>
+        <div class="meta">
+          <div><div class="name">Principal (Claro)</div><div class="file">proa-esteira-claro.svg</div></div>
+          <a class="dl" href="proa-esteira-claro.svg" download>SVG</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="preview dark"><img src="proa-esteira-mono-escuro.svg" width="84" height="84" alt="Mono Escuro" /></div>
+        <div class="meta">
+          <div><div class="name">Mono (Escuro)</div><div class="file">proa-esteira-mono-escuro.svg</div></div>
+          <a class="dl" href="proa-esteira-mono-escuro.svg" download>SVG</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="preview light"><img src="proa-esteira-mono-claro.svg" width="84" height="84" alt="Mono Claro" /></div>
+        <div class="meta">
+          <div><div class="name">Mono (Claro)</div><div class="file">proa-esteira-mono-claro.svg</div></div>
+          <a class="dl" href="proa-esteira-mono-claro.svg" download>SVG</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="preview dark"><img src="proa-esteira-app-icon.svg" width="84" height="84" alt="App Icon" /></div>
+        <div class="meta">
+          <div><div class="name">Ícone de App / Favicon</div><div class="file">proa-esteira-app-icon.svg</div></div>
+          <a class="dl" href="proa-esteira-app-icon.svg" download>SVG</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="preview light"><img src="proa-esteira-current-color.svg" width="84" height="84" alt="currentColor" /></div>
+        <div class="meta">
+          <div><div class="name">currentColor (React)</div><div class="file">proa-esteira-current-color.svg</div></div>
+          <a class="dl" href="proa-esteira-current-color.svg" download>SVG</a>
+        </div>
+      </div>
+
+      <div class="card wide">
+        <div class="preview dark"><img src="proa-esteira-lockup-escuro.svg" height="72" alt="Lockup Escuro" /></div>
+        <div class="meta">
+          <div><div class="name">Lockup Horizontal (Escuro)</div><div class="file">proa-esteira-lockup-escuro.svg</div></div>
+          <a class="dl" href="proa-esteira-lockup-escuro.svg" download>SVG</a>
+        </div>
+      </div>
+
+      <div class="card wide">
+        <div class="preview light"><img src="proa-esteira-lockup-claro.svg" height="72" alt="Lockup Claro" /></div>
+        <div class="meta">
+          <div><div class="name">Lockup Horizontal (Claro)</div><div class="file">proa-esteira-lockup-claro.svg</div></div>
+          <a class="dl" href="proa-esteira-lockup-claro.svg" download>SVG</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

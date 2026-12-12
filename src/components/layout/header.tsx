@@ -3,10 +3,20 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ChevronDown, Loader2, LogOut, MoreHorizontal, Settings, Sparkles, User, LayoutDashboard } from "lucide-react"
+import {
+  CaretDown,
+  CircleNotch,
+  CrownSimple,
+  GearSix,
+  Layout,
+  SignOut,
+  SquaresFour,
+  UserCircle,
+} from "@phosphor-icons/react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Logo } from "@/components/layout/logo"
+import { Zimi } from "@/components/brand/zimi"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -17,7 +27,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
 import {
   NAVEGACAO_ADMIN,
   NAVEGACAO_MAIS,
@@ -33,23 +51,61 @@ type Usuario = NonNullable<ReturnType<typeof useAuth>["user"]>
 
 function AvatarDoUsuario({ user, tamanho = "h-8 w-8" }: { user: Usuario; tamanho?: string }) {
   return (
-    <Avatar className={cn(tamanho, "border border-border-strong")}>
+    <Avatar className={cn(tamanho, "border border-gold/60")}>
       <AvatarImage src={getAbsoluteUrl(user.avatar_url) || ""} alt="" />
-      <AvatarFallback className="bg-elevated font-mono text-xs text-foreground">
+      <AvatarFallback className="bg-elevated font-mono text-xs font-semibold text-foreground">
         {user.name.charAt(0).toUpperCase()}
       </AvatarFallback>
     </Avatar>
   )
 }
 
-interface ItemDaListaProps extends Omit<React.ComponentPropsWithoutRef<typeof Link>, "href"> {
+interface ItemDoMegaMenuProps extends Omit<React.ComponentPropsWithoutRef<typeof Link>, "href"> {
   item: ItemDeNavegacao
   ativo: boolean
 }
 
-// Item da lista do menu "Mais" e do painel do celular: ícone, nome e linha de apoio.
-// Repassa ref e props para o Link, porque é usado com asChild (menuitem do Radix, SheetClose).
-const ItemDaLista = React.forwardRef<HTMLAnchorElement, ItemDaListaProps>(({ item, ativo, className, ...props }, ref) => {
+const ItemDoMegaMenu = React.forwardRef<HTMLAnchorElement, ItemDoMegaMenuProps>(
+  ({ item, ativo, className, ...props }, ref) => {
+    const Icone = item.icone
+    return (
+      <Link
+        ref={ref}
+        href={item.href}
+        aria-current={ativo ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors duration-fast",
+          ativo ? "bg-elevated text-foreground" : "text-fg-secondary hover:bg-elevated hover:text-foreground",
+          className
+        )}
+        {...props}
+      >
+        <span
+          className={cn(
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors duration-fast",
+            ativo || item.destaque
+              ? "border-gold/30 bg-gold/10 text-gold-line"
+              : "border-border-subtle bg-elevated text-fg-secondary"
+          )}
+        >
+          <Icone size={17} weight="duotone" aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm font-medium leading-tight text-foreground">{item.nome}</span>
+          <span className="truncate text-xs text-muted-foreground">{item.apoio}</span>
+        </span>
+      </Link>
+    )
+  }
+)
+ItemDoMegaMenu.displayName = "ItemDoMegaMenu"
+
+interface TileMobileProps extends Omit<React.ComponentPropsWithoutRef<typeof Link>, "href"> {
+  item: ItemDeNavegacao
+  ativo: boolean
+}
+
+const TileMobile = React.forwardRef<HTMLAnchorElement, TileMobileProps>(({ item, ativo, className, ...props }, ref) => {
   const Icone = item.icone
   return (
     <Link
@@ -57,24 +113,23 @@ const ItemDaLista = React.forwardRef<HTMLAnchorElement, ItemDaListaProps>(({ ite
       href={item.href}
       aria-current={ativo ? "page" : undefined}
       className={cn(
-        "flex items-center gap-3 rounded-md px-3 py-2 transition-colors duration-fast",
-        ativo ? "bg-elevated text-foreground" : "text-fg-secondary hover:bg-elevated hover:text-foreground",
+        "flex items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors duration-fast",
+        ativo
+          ? "border-gold/40 bg-elevated text-foreground"
+          : "border-border-subtle bg-canvas text-fg-secondary hover:bg-elevated hover:text-foreground",
         className
       )}
       {...props}
     >
-      <Icone className={cn("h-4 w-4 shrink-0", ativo ? "text-gold-line" : "text-muted-foreground")} aria-hidden="true" />
-      <span className="flex min-w-0 flex-col">
-        <span className="text-sm">{item.nome}</span>
-        <span className="truncate text-xs text-muted-foreground">{item.apoio}</span>
-      </span>
+      <Icone size={18} weight="duotone" className={cn("shrink-0", ativo || item.destaque ? "text-gold-line" : "text-gold-line/85")} aria-hidden="true" />
+      <span className="truncate text-xs font-medium text-foreground">{item.nome}</span>
     </Link>
   )
 })
-ItemDaLista.displayName = "ItemDaLista"
+TileMobile.displayName = "TileMobile"
 
-// AZ-21 (PRODUCT.md §4, D-12): cinco destinos na barra, o resto no menu "Mais",
-// conta e saída no avatar. No celular, menu inferior com quatro destinos e "Mais".
+// AZ-21 (PRODUCT.md §4, D-12): cinco destinos na barra em cápsula de instrumento,
+// o restante agrupado em 2 colunas no mega-menu "Mais". No celular, 4 destinos curtos + "Mais".
 export function Header() {
   const { user, logout, isLoading } = useAuth()
   const pathname = usePathname()
@@ -86,19 +141,30 @@ export function Header() {
   const ativoAdmin = itemAtivo(pathname, NAVEGACAO_ADMIN)
   const ehAdmin = user?.role === "ADMIN"
 
+  const grupoOperacao = NAVEGACAO_MAIS.filter((item) => item.grupo === "operacao")
+  const grupoPlanejamento = NAVEGACAO_MAIS.filter((item) => item.grupo === "planejamento")
+
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-border bg-background">
-        <div className="container mx-auto flex h-16 items-center gap-4 px-4">
-          <div className="flex flex-1 items-center">
+      <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-background/90 backdrop-blur-md">
+        <div className="container mx-auto flex h-16 items-center justify-between gap-3 px-4">
+          <div className="flex items-center gap-3">
             <Link href="/" aria-label="Azimute, página inicial" className="flex items-center gap-2">
               <Logo tamanho={26} />
             </Link>
+            <span className="hidden items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2 py-1 font-mono text-[11px] text-fg-muted xl:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-inflow" aria-hidden="true" />
+              000° N
+            </span>
           </div>
 
           {user && (
-            <nav aria-label="Navegação principal" className="hidden items-center gap-1 md:flex">
+            <nav
+              aria-label="Navegação principal"
+              className="hidden items-center gap-0.5 rounded-xl border border-border-subtle bg-surface p-1 md:flex"
+            >
               {NAVEGACAO_PRINCIPAL.map((item) => {
+                const Icone = item.icone
                 const ativo = ativoPrincipal === item.href
                 return (
                   <Link
@@ -107,44 +173,89 @@ export function Header() {
                     title={item.apoio}
                     aria-current={ativo ? "page" : undefined}
                     className={cn(
-                      "whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors duration-fast",
+                      "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
                       ativo
-                        ? "bg-elevated text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]"
-                        : "text-fg-secondary hover:bg-elevated hover:text-foreground"
+                        ? "bg-elevated text-foreground shadow-[inset_0_0_0_1px_var(--az-border-strong)]"
+                        : "text-fg-secondary hover:bg-elevated/70 hover:text-foreground"
                     )}
                   >
-                    {item.nome}
+                    <Icone
+                      size={16}
+                      weight={ativo ? "duotone" : "regular"}
+                      className={cn("shrink-0", ativo ? "text-gold-line" : "text-fg-muted")}
+                      aria-hidden="true"
+                    />
+                    <span>{item.nome}</span>
+                    {ativo && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-3 -bottom-[5px] h-0.5 rounded-full bg-gold"
+                      />
+                    )}
                   </Link>
                 )
               })}
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn("h-9 gap-1", ativoMais && "bg-elevated text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]")}
+                  <button
+                    type="button"
+                    className={cn(
+                      "relative inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
+                      ativoMais
+                        ? "bg-elevated text-foreground shadow-[inset_0_0_0_1px_var(--az-border-strong)]"
+                        : "text-fg-secondary hover:bg-elevated/70 hover:text-foreground"
+                    )}
                   >
-                    Mais
-                    <ChevronDown aria-hidden="true" />
-                  </Button>
+                    <SquaresFour
+                      size={16}
+                      weight={ativoMais ? "duotone" : "regular"}
+                      className={cn("shrink-0", ativoMais ? "text-gold-line" : "text-fg-muted")}
+                      aria-hidden="true"
+                    />
+                    <span>Mais</span>
+                    <CaretDown size={12} weight="bold" className="text-fg-muted" aria-hidden="true" />
+                    {ativoMais && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-3 -bottom-[5px] h-0.5 rounded-full bg-gold"
+                      />
+                    )}
+                  </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72">
-                  {NAVEGACAO_MAIS.map((item) => (
-                    <DropdownMenuItem key={item.href} asChild className="p-0">
-                      <ItemDaLista item={item} ativo={ativoMais === item.href} />
-                    </DropdownMenuItem>
-                  ))}
+                <DropdownMenuContent align="center" sideOffset={10} className="w-[540px] rounded-xl border-border-strong bg-surface p-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="label px-2.5 pb-1.5 text-fg-muted">Operação &amp; Fluxo</p>
+                      <div className="space-y-0.5">
+                        {grupoOperacao.map((item) => (
+                          <DropdownMenuItem key={item.href} asChild className="p-0 focus:bg-transparent">
+                            <ItemDoMegaMenu item={item} ativo={ativoMais === item.href} />
+                          </DropdownMenuItem>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="label px-2.5 pb-1.5 text-fg-muted">Planejamento &amp; Dados</p>
+                      <div className="space-y-0.5">
+                        {grupoPlanejamento.map((item) => (
+                          <DropdownMenuItem key={item.href} asChild className="p-0 focus:bg-transparent">
+                            <ItemDoMegaMenu item={item} ativo={ativoMais === item.href} />
+                          </DropdownMenuItem>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 </DropdownMenuContent>
               </DropdownMenu>
             </nav>
           )}
 
-          <div className="flex flex-1 items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-2">
             <ThemeToggle />
 
             {isLoading ? (
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Carregando" />
+              <CircleNotch size={20} className="animate-spin text-muted-foreground" aria-label="Carregando" />
             ) : user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -152,7 +263,7 @@ export function Header() {
                     <AvatarDoUsuario user={user} />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-64" align="end">
+                <DropdownMenuContent className="w-64 rounded-xl" align="end">
                   <DropdownMenuLabel className="flex items-center gap-3 font-normal">
                     <AvatarDoUsuario user={user} tamanho="h-9 w-9" />
                     <span className="flex min-w-0 flex-col">
@@ -163,30 +274,29 @@ export function Header() {
                   <DropdownMenuSeparator />
                   {ehAdmin && (
                     <DropdownMenuItem asChild>
-                      <Link href="/admin/dashboard">
-                        <LayoutDashboard aria-hidden="true" /> Painel Admin
+                      <Link href="/admin/dashboard" className="flex items-center gap-2">
+                        <Layout size={16} weight="duotone" aria-hidden="true" /> Painel Admin
                       </Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
-                    <Link href="/perfil">
-                      <User aria-hidden="true" /> Meu Perfil
-                    </Link>
-                  </DropdownMenuItem>
-                  {/* PERM-27: a página de planos */}
-                  <DropdownMenuItem asChild>
-                    <Link href="/planos">
-                      <Sparkles aria-hidden="true" /> Planos
+                    <Link href="/perfil" className="flex items-center gap-2">
+                      <UserCircle size={16} weight="duotone" aria-hidden="true" /> Meu Perfil
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/configuracoes">
-                      <Settings aria-hidden="true" /> Configurações
+                    <Link href="/planos" className="flex items-center gap-2">
+                      <CrownSimple size={16} weight="duotone" className="text-gold-line" aria-hidden="true" /> Planos
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/configuracoes" className="flex items-center gap-2">
+                      <GearSix size={16} weight="duotone" aria-hidden="true" /> Configurações
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={logout} className="text-outflow focus:text-outflow">
-                    <LogOut aria-hidden="true" /> Sair da Conta
+                  <DropdownMenuItem onClick={logout} className="flex items-center gap-2 text-outflow focus:text-outflow">
+                    <SignOut size={16} weight="duotone" aria-hidden="true" /> Sair da Conta
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -202,7 +312,7 @@ export function Header() {
       {user && (
         <nav
           aria-label="Navegação principal"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border-subtle bg-surface/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
         >
           {NAVEGACAO_PRINCIPAL.slice(0, 4).map((item) => {
             const Icone = item.icone
@@ -211,14 +321,24 @@ export function Header() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-label={item.nome}
                 aria-current={ativo ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-xs leading-tight transition-colors duration-fast",
-                  ativo ? "text-foreground shadow-[inset_0_2px_0_var(--az-gold)]" : "text-muted-foreground"
+                  "flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-1.5 transition-colors duration-fast",
+                  ativo ? "text-foreground" : "text-fg-muted"
                 )}
               >
-                <Icone className={cn("h-5 w-5", ativo && "text-gold-line")} aria-hidden="true" />
-                <span className="text-center">{item.nome}</span>
+                <span
+                  className={cn(
+                    "flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-fast",
+                    ativo ? "bg-gold/15 text-gold-line" : "text-fg-muted"
+                  )}
+                >
+                  <Icone size={20} weight={ativo ? "duotone" : "regular"} aria-hidden="true" />
+                </span>
+                <span className={cn("whitespace-nowrap text-[11px] leading-none", ativo ? "font-semibold text-foreground" : "font-medium")}>
+                  {item.nomeCurto ?? item.nome}
+                </span>
               </Link>
             )
           })}
@@ -229,57 +349,89 @@ export function Header() {
                 type="button"
                 aria-label="Mais módulos e conta"
                 className={cn(
-                  "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 text-xs text-muted-foreground",
-                  (ativoMais || ativoPrincipal === "/relatorios") && "text-foreground shadow-[inset_0_2px_0_var(--az-gold)]"
+                  "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1.5 transition-colors duration-fast",
+                  ativoMais || ativoPrincipal === "/relatorios" ? "text-foreground" : "text-fg-muted"
                 )}
               >
-                <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
-                Mais
+                <span
+                  className={cn(
+                    "flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-fast",
+                    ativoMais || ativoPrincipal === "/relatorios" ? "bg-gold/15 text-gold-line" : "text-fg-muted"
+                  )}
+                >
+                  <SquaresFour
+                    size={20}
+                    weight={ativoMais || ativoPrincipal === "/relatorios" ? "duotone" : "regular"}
+                    aria-hidden="true"
+                  />
+                </span>
+                <span
+                  className={cn(
+                    "whitespace-nowrap text-[11px] leading-none",
+                    ativoMais || ativoPrincipal === "/relatorios" ? "font-semibold text-foreground" : "font-medium"
+                  )}
+                >
+                  Mais
+                </span>
               </button>
             </SheetTrigger>
-            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-lg p-0">
-              <SheetHeader className="border-b border-border p-4 text-left">
-                <SheetTitle>Mais</SheetTitle>
-                <SheetDescription>Os outros módulos, a sua conta e a saída.</SheetDescription>
+            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl border-border-strong bg-surface p-0">
+              <SheetHeader className="border-b border-border-subtle px-4 py-3 text-left">
+                <div className="flex items-center gap-3">
+                  <Zimi estado="no-rumo" tamanho={40} />
+                  <div>
+                    <SheetTitle className="text-base">Carta de navegação</SheetTitle>
+                    <SheetDescription className="text-xs">Escolha um módulo ou ajuste sua conta.</SheetDescription>
+                  </div>
+                </div>
               </SheetHeader>
-              <div className="space-y-4 p-3">
-                <div className="grid gap-1">
+              <div className="space-y-4 p-3.5">
+                <div className="grid grid-cols-2 gap-2">
                   {[NAVEGACAO_PRINCIPAL[4], ...NAVEGACAO_MAIS].map((item) => (
                     <SheetClose key={item.href} asChild>
-                      <ItemDaLista item={item} ativo={ativoMais === item.href || ativoPrincipal === item.href} />
+                      <TileMobile item={item} ativo={ativoMais === item.href || ativoPrincipal === item.href} />
                     </SheetClose>
                   ))}
                 </div>
 
                 {ehAdmin && (
-                  <div className="grid gap-1 border-t border-border pt-3">
-                    <p className="label px-3 text-muted-foreground">Administração</p>
-                    {NAVEGACAO_ADMIN.map((item) => (
-                      <SheetClose key={item.href} asChild>
-                        <ItemDaLista item={item} ativo={ativoAdmin === item.href} />
-                      </SheetClose>
-                    ))}
+                  <div className="space-y-2 border-t border-border-subtle pt-3">
+                    <p className="label px-1 text-muted-foreground">Administração</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {NAVEGACAO_ADMIN.map((item) => (
+                        <SheetClose key={item.href} asChild>
+                          <TileMobile item={item} ativo={ativoAdmin === item.href} />
+                        </SheetClose>
+                      ))}
+                    </div>
                   </div>
                 )}
 
-                <div className="grid gap-1 border-t border-border pt-3">
+                <div className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-3">
                   <SheetClose asChild>
-                    <ItemDaLista item={{ nome: "Meu Perfil", apoio: "Dados e foto", href: "/perfil", icone: User }} ativo={pathname === "/perfil"} />
+                    <TileMobile
+                      item={{ nome: "Meu Perfil", apoio: "Dados e foto", href: "/perfil", icone: UserCircle }}
+                      ativo={pathname === "/perfil"}
+                    />
                   </SheetClose>
                   <SheetClose asChild>
-                    <ItemDaLista item={{ nome: "Planos", apoio: "O que cada plano libera", href: "/planos", icone: Sparkles }} ativo={pathname === "/planos"} />
+                    <TileMobile
+                      item={{ nome: "Planos", apoio: "O que cada plano libera", href: "/planos", icone: CrownSimple, destaque: true }}
+                      ativo={pathname === "/planos"}
+                    />
                   </SheetClose>
                   <SheetClose asChild>
-                    <ItemDaLista
-                      item={{ nome: "Configurações", apoio: "Tema, segurança e privacidade", href: "/configuracoes", icone: Settings }}
+                    <TileMobile
+                      item={{ nome: "Configurações", apoio: "Tema e segurança", href: "/configuracoes", icone: GearSix }}
                       ativo={pathname === "/configuracoes"}
+                      className="col-span-2"
                     />
                   </SheetClose>
                 </div>
 
-                <div className="border-t border-border pt-3">
+                <div className="border-t border-border-subtle pt-3">
                   <Button variant="destructive" className="w-full" onClick={logout}>
-                    <LogOut aria-hidden="true" /> Sair da Conta
+                    <SignOut size={16} weight="duotone" aria-hidden="true" /> Sair da Conta
                   </Button>
                 </div>
               </div>

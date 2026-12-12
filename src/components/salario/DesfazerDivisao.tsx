@@ -40,7 +40,7 @@ export function DesfazerDivisao({ divisao, onOpenChange, onDesfeita }: DesfazerD
     setDesfazendo(true)
     try {
       const desfeita = await salarioService.desfazer(divisao.id)
-      toast.success("Divisão desfeita. O salário voltou para a lista de salários a dividir.")
+      toast.success("Divisão desfeita. A entrada voltou a ficar a dividir.")
       onDesfeita(desfeita)
     } catch (erro) {
       tratarErro(erro, { mensagemPadrao: "Não foi possível desfazer a divisão. Tente de novo." })
@@ -79,7 +79,7 @@ export function DesfazerDivisao({ divisao, onOpenChange, onDesfeita }: DesfazerD
                   <p className="text-sm font-medium">
                     {transacao.kind === "GOAL_DEPOSIT" ? "Aporte" : "Transferência"}: {transacao.part_name}
                   </p>
-                  <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                  <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
                     <span>{transacao.origin_account.name}</span>
                     <ArrowRight aria-hidden="true" className="h-3 w-3" />
                     <span>{transacao.destination_name}</span>

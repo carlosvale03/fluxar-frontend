@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azimute · Proposta de Header Desktop &amp; Mobile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+  <style>
+    :root {
+      --canvas: #F4F5F7;
+      --surface: #FFFFFF;
+      --elevated: #ECEFF3;
+      --border-subtle: #E2E6EC;
+      --border-strong: #CBD2DC;
+      --fg: #0B1220;
+      --fg-secondary: #4A5568;
+      --fg-muted: #5E6A7D;
+      --gold: #F5A524;
+      --gold-line: #9A5B00;
+      --gold-ink: #0A0D14;
+      --gold-soft: rgba(245, 165, 36, 0.14);
+      --inflow: #0B7A55;
+      --glass: rgba(255, 255, 255, 0.86);
+      --shadow-pop: 0 18px 44px rgba(11, 18, 32, 0.12);
+    }
+    html.dark {
+      --canvas: #07090F;
+      --surface: #0D121C;
+      --elevated: #151C2B;
+      --border-subtle: #1E2738;
+      --border-strong: #2E3A52;
+      --fg: #ECEEF2;
+      --fg-secondary: #A4ADBE;
+      --fg-muted: #7A8599;
+      --gold: #F5A524;
+      --gold-line: #F5A524;
+      --gold-ink: #0A0D14;
+      --gold-soft: rgba(245, 165, 36, 0.13);
+      --inflow: #3ED6A0;
+      --glass: rgba(13, 18, 28, 0.86);
+      --shadow-pop: 0 22px 54px rgba(2, 4, 8, 0.65);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--fg);
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding: 28px 24px 72px;
+    }
+    .font-display { font-family: 'Outfit', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .container { max-width: 1240px; margin: 0 auto; }
+
+    .top-controls {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 28px; padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .badge-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 12px; border-radius: 999px;
+      background: var(--gold-soft); color: var(--gold-line);
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+    }
+    .btn-theme {
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+      padding: 8px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--fg);
+      font-size: 13px; font-weight: 500;
+    }
+    .btn-theme:hover { background: var(--elevated); }
+
+    .section-title {
+      font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 600; margin: 32px 0 6px;
+    }
+    .section-sub { font-size: 13px; color: var(--fg-secondary); margin: 0 0 16px; }
+
+    /* ================= DESKTOP HEADER ================= */
+    .desktop-frame {
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      background: var(--canvas);
+      overflow: visible;
+      box-shadow: var(--shadow-pop);
+    }
+    .az-header {
+      height: 64px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+      border-radius: 14px 14px 0 0;
+      position: relative;
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 12px; }
+    .brand-lockup { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); }
+    .brand-name {
+      font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 16px;
+      letter-spacing: 0.1em; text-transform: uppercase;
+    }
+    .bearing-chip {
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;
+      padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--border-subtle); background: var(--surface);
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--fg-muted);
+    }
+    .bearing-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--inflow); }
+
+    /* Cápsula central de navegação */
+    .nav-dock {
+      display: flex; align-items: center; gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+    }
+    .nav-item {
+      display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex-shrink: 0;
+      padding: 7px 12px; border-radius: 7px;
+      font-size: 13.5px; font-weight: 500; color: var(--fg-secondary);
+      text-decoration: none; cursor: pointer; border: none; background: transparent;
+      transition: background 120ms ease, color 120ms ease;
+      position: relative;
+    }
+    .nav-item:hover { color: var(--fg); background: var(--elevated); }
+    .nav-item.active {
+      color: var(--fg);
+      background: var(--elevated);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+    .nav-item.active i { color: var(--gold-line); }
+    .nav-item.active::after {
+      content: ""; position: absolute; left: 12px; right: 12px; bottom: -5px; height: 2px;
+      border-radius: 2px; background: var(--gold);
+    }
+    .nav-item i { font-size: 17px; }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .btn-primary-mini {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 34px; padding: 0 12px; border-radius: 8px;
+      background: var(--gold); color: var(--gold-ink);
+      font-size: 13px; font-weight: 600; border: none; cursor: pointer;
+    }
+    .btn-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid var(--border-subtle); background: var(--surface); color: var(--fg-secondary);
+      cursor: pointer; font-size: 17px;
+    }
+    .btn-icon:hover { background: var(--elevated); color: var(--fg); }
+    .avatar-ring {
+      width: 34px; height: 34px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--elevated); border: 1.5px solid var(--gold);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; color: var(--fg);
+      cursor: pointer;
+    }
+
+    /* Mega-menu "Mais" em 2 colunas agrupadas */
+    .desktop-stage {
+      padding: 28px 24px 36px;
+      min-height: 360px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      background:
+        radial-gradient(600px 220px at 50% 0%, rgba(245, 165, 36, 0.06), transparent 70%);
+    }
+    .mega-menu {
+      width: 560px;
+      max-width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow-pop);
+    }
+    .mega-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .mega-col-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--fg-muted);
+      padding: 4px 8px 8px;
+    }
+    .mega-item {
+      display: flex; align-items: center; gap: 11px;
+      padding: 8px 9px; border-radius: 8px; text-decoration: none;
+      transition: background 120ms ease;
+    }
+    .mega-item:hover { background: var(--elevated); }
+    .mega-icon {
+      width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--elevated); border: 1px solid var(--border-subtle);
+      color: var(--fg-secondary); font-size: 18px;
+    }
+    .mega-item.highlight .mega-icon {
+      background: var(--gold-soft); border-color: rgba(245,165,36,0.3); color: var(--gold-line);
+    }
+    .mega-title { font-size: 13.5px; font-weight: 500; color: var(--fg); display: block; }
+    .mega-desc { font-size: 11.5px; color: var(--fg-muted); display: block; margin-top: 1px; }
+    .mega-footer {
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+      background: var(--elevated); border: 1px solid var(--border-subtle);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12px; color: var(--fg-secondary);
+    }
+    .mega-footer strong { color: var(--fg); }
+
+    /* ================= MOBILE ================= */
+    .mobile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 24px;
+      align-items: start;
+    }
+    .phone-mock {
+      width: 375px; max-width: 100%; margin: 0 auto;
+      border: 1px solid var(--border-strong);
+      border-radius: 28px;
+      background: var(--canvas);
+      overflow: hidden;
+      box-shadow: var(--shadow-pop);
+    }
+    .phone-top {
+      height: 56px; padding: 0 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--glass); border-bottom: 1px solid var(--border-subtle);
+    }
+    .phone-body {
+      padding: 18px 16px;
+      min-height: 280px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    }
+    .mini-card {
+      padding: 16px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border-subtle);
+    }
+    .phone-bottom {
+      height: 68px;
+      padding: 6px 8px 8px;
+      background: var(--surface);
+      border-top: 1px solid var(--border-subtle);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 2px;
+    }
+    .mob-tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; border-radius: 10px; text-decoration: none; border: none; background: transparent;
+      color: var(--fg-muted); cursor: pointer; padding: 4px 2px;
+    }
+    .mob-tab-pill {
+      width: 44px; height: 28px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 120ms ease;
+    }
+    .mob-tab i { font-size: 20px; }
+    .mob-tab span { font-size: 11px; font-weight: 500; white-space: nowrap; }
+    .mob-tab.active .mob-tab-pill { background: var(--gold-soft); color: var(--gold-line); }
+    .mob-tab.active span { color: var(--fg); font-weight: 600; }
+
+    /* Mobile Drawer "Mais" */
+    .drawer-sheet {
+      background: var(--surface);
+      border-top: 1px solid var(--border-strong);
+      border-radius: 18px 18px 0 0;
+      padding: 10px 14px 18px;
+    }
+    .drawer-handle {
+      width: 36px; height: 4px; border-radius: 999px;
+      background: var(--border-strong); margin: 0 auto 12px;
+    }
+    .drawer-zimi {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px;
+      background: var(--elevated); border: 1px solid var(--border-subtle);
+      margin-bottom: 12px;
+    }
+    .drawer-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .drawer-tile {
+      display: flex; align-items: center; gap: 9px;
+      padding: 10px; border-radius: 10px;
+      background: var(--canvas); border: 1px solid var(--border-subtle);
+      text-decoration: none; color: var(--fg);
+    }
+    .drawer-tile i { font-size: 18px; color: var(--gold-line); }
+    .drawer-tile span { font-size: 12.5px; font-weight: 500; }
+
+    /* Icon comparison */
+    .icon-compare {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;
+    }
+    .icon-box {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border-subtle);
+    }
+    .icon-box .ph-duotone { font-size: 24px; color: var(--gold-line); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-controls">
+      <div>
+        <span class="badge-pill">PROPOSTA VISUAL · HEADER &amp; ÍCONES PHOSPHOR DUOTONE</span>
+        <h1 class="font-display" style="font-size:24px; margin:10px 0 4px;">Novo Header Desktop, Mega-menu "Mais" e Barra Mobile</h1>
+        <p style="margin:0; font-size:13.5px; color:var(--fg-secondary);">
+          Preservando a paleta oficial do Azimute, logo Proa &amp; Esteira, tipografia Outfit/Inter/JetBrains Mono e substituindo Lucide por <strong>Phosphor Icons (Duotone + Regular)</strong>.
+        </p>
+      </div>
+      <button class="btn-theme" onclick="document.documentElement.classList.toggle('dark')">
+        <i class="ph-duotone ph-sun-horizon"></i> Alternar Tema Claro / Escuro
+      </button>
+    </div>
+
+    <!-- 1. DESKTOP -->
+    <h2 class="section-title">1. Header Desktop + Mega-menu "Mais" agrupado</h2>
+    <p class="section-sub">
+      Em vez de uma lista comprida de 8 linhas cobrindo o painel, os itens centrais ganham uma cápsula de instrumento com ícones Phosphor e o "Mais" abre em <strong>2 colunas lógicas</strong> (Operação vs. Organização), sem apertar textos.
+    </p>
+
+    <div class="desktop-frame">
+      <header class="az-header">
+        <div class="brand-wrap">
+          <a href="#" class="brand-lockup">
+            <svg width="26" height="26" viewBox="0 0 120 120" fill="none">
+              <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524"/>
+              <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="currentColor"/>
+            </svg>
+            <span class="brand-name">Azimute</span>
+          </a>
+          <span class="bearing-chip"><span class="bearing-dot"></span> 000° N · NO RUMO</span>
+        </div>
+
+        <nav class="nav-dock">
+          <a href="#" class="nav-item active"><i class="ph-duotone ph-compass"></i> Ponte de Comando</a>
+          <a href="#" class="nav-item"><i class="ph ph-book-open-text"></i> Diário de Bordo</a>
+          <a href="#" class="nav-item"><i class="ph ph-path"></i> Rotas</a>
+          <a href="#" class="nav-item"><i class="ph ph-flag-pennant"></i> Destinos</a>
+          <a href="#" class="nav-item"><i class="ph ph-map-trifold"></i> Cartas</a>
+          <button class="nav-item"><i class="ph ph-squares-four"></i> Mais <i class="ph ph-caret-down" style="font-size:12px;"></i></button>
+        </nav>
+
+        <div class="header-actions">
+          <button class="btn-primary-mini"><i class="ph-bold ph-plus"></i> Registrar</button>
+          <button class="btn-icon" title="Alternar tema"><i class="ph-duotone ph-moon-stars"></i></button>
+          <button class="avatar-ring" title="Conta">C</button>
+        </div>
+      </header>
+
+      <div class="desktop-stage">
+        <div class="mega-menu">
+          <div class="mega-grid">
+            <div>
+              <div class="mega-col-title">Operação &amp; Fluxo</div>
+              <a href="#" class="mega-item">
+                <span class="mega-icon"><i class="ph-duotone ph-vault"></i></span>
+                <span><span class="mega-title">Contas</span><span class="mega-desc">Saldos das contas e carteiras</span></span>
+              </a>
+              <a href="#" class="mega-item">
+                <span class="mega-icon"><i class="ph-duotone ph-credit-card"></i></span>
+                <span><span class="mega-title">Cartões</span><span class="mega-desc">Faturas abertas e parcelamentos</span></span>
+              </a>
+              <a href="#" class="mega-item">
+                <span class="mega-icon"><i class="ph-duotone ph-arrows-clockwise"></i></span>
+                <span><span class="mega-title">Recorrentes</span><span class="mega-desc">Lançamentos fixos e séries</span></span>
+              </a>
+              <a href="#" class="mega-item highlight">
+                <span class="mega-icon"><i class="ph-duotone ph-scales"></i></span>
+                <span><span class="mega-title">Partilha</span><span class="mega-desc">Divisão planejada do salário</span></span>
+              </a>
+            </div>
+            <div>
+              <div class="mega-col-title">Planejamento &amp; Dados</div>
+              <a href="#" class="mega-item">
+                <span class="mega-icon"><i class="ph-duotone ph-calendar-blank"></i></span>
+                <span><span class="mega-title">Calendário</span><span class="mega-desc">Vencimentos e fechamentos</span></span>
+              </a>
+              <a href="#" class="mega-item">
+                <span class="mega-icon"><i class="ph-duotone ph-stack"></i></span>
+                <span><span class="mega-title">Categorias</span><span class="mega-desc">Categorias e classes de gasto</span></span>
+              </a>
+              <a href="#" class="mega-item">
+                <span class="mega-icon"><i class="ph-duotone ph-tag"></i></span>
+                <span><span class="mega-title">Marcadores</span><span class="mega-desc">Tags transversais livres</span></span>
+              </a>
+              <a href="#" class="mega-item highlight">
+                <span class="mega-icon"><i class="ph-duotone ph-file-arrow-up"></i></span>
+                <span><span class="mega-title">Importar &amp; Exportar</span><span class="mega-desc">Extratos OFX, CSV e XLSX</span></span>
+              </a>
+            </div>
+          </div>
+          <div class="mega-footer">
+            <span><strong>Dica de navegação:</strong> acompanhe a Partilha e o Importar como núcleo da rotina mensal.</span>
+            <span class="font-mono" style="font-size:11px; color:var(--gold-line); white-space:nowrap;">ALT + M</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. MOBILE -->
+    <h2 class="section-title">2. Mobile Header + Barra Inferior + Drawer "Mais"</h2>
+    <p class="section-sub">
+      Rótulos curtos em <strong>1 linha só</strong> (sem quebrar "Ponte de Comando" em duas linhas), pílula dourada no item ativo e drawer inferior em grade 2x4 mais fácil de tocar com o polegar.
+    </p>
+
+    <div class="mobile-grid">
+      <!-- Tela principal mobile -->
+      <div class="phone-mock">
+        <div class="phone-top">
+          <span class="brand-lockup">
+            <svg width="22" height="22" viewBox="0 0 120 120" fill="none">
+              <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524"/>
+              <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="currentColor"/>
+            </svg>
+            <span class="brand-name" style="font-size:14px;">Azimute</span>
+          </span>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button class="btn-primary-mini" style="height:30px; padding:0 10px; font-size:12px;"><i class="ph-bold ph-plus"></i> Lançar</button>
+            <button class="avatar-ring" style="width:30px; height:30px; font-size:11px;">C</button>
+          </div>
+        </div>
+
+        <div class="phone-body">
+          <div class="mini-card">
+            <div class="font-mono" style="font-size:10.5px; color:var(--fg-muted); letter-spacing:0.08em;">POSIÇÃO CONSOLIDADA</div>
+            <div class="font-display" style="font-size:28px; font-weight:600; margin-top:4px; font-variant-numeric:tabular-nums;">R$ 6.879,02</div>
+            <div style="font-size:12px; color:var(--inflow); margin-top:4px;">000° N · Dentro da tolerância</div>
+          </div>
+          <div style="font-size:12px; color:var(--fg-muted); text-align:center;">
+            Barra inferior limpa, ícones em pílula e textos em 1 linha
+          </div>
+        </div>
+
+        <nav class="phone-bottom">
+          <a href="#" class="mob-tab active">
+            <span class="mob-tab-pill"><i class="ph-duotone ph-compass"></i></span>
+            <span>Comando</span>
+          </a>
+          <a href="#" class="mob-tab">
+            <span class="mob-tab-pill"><i class="ph ph-book-open-text"></i></span>
+            <span>Diário</span>
+          </a>
+          <a href="#" class="mob-tab">
+            <span class="mob-tab-pill"><i class="ph ph-path"></i></span>
+            <span>Rotas</span>
+          </a>
+          <a href="#" class="mob-tab">
+            <span class="mob-tab-pill"><i class="ph ph-flag-pennant"></i></span>
+            <span>Destinos</span>
+          </a>
+          <button class="mob-tab">
+            <span class="mob-tab-pill"><i class="ph ph-squares-four"></i></span>
+            <span>Mais</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Drawer Mais mobile -->
+      <div class="phone-mock">
+        <div class="phone-top" style="opacity:0.45;">
+          <span class="brand-lockup">
+            <span class="brand-name" style="font-size:14px;">Azimute</span>
+          </span>
+        </div>
+        <div class="drawer-sheet">
+          <div class="drawer-handle"></div>
+          <div class="drawer-zimi">
+            <img src="mascote/papagaio-01-no-rumo.svg" alt="Zimi" width="40" height="40" />
+            <div>
+              <div style="font-size:13px; font-weight:600;">Carta de navegação</div>
+              <div style="font-size:11.5px; color:var(--fg-secondary);">Escolha um módulo ou ajuste sua conta</div>
+            </div>
+          </div>
+          <div class="drawer-grid">
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-map-trifold"></i><span>Cartas</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-scales"></i><span>Partilha</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-vault"></i><span>Contas</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-credit-card"></i><span>Cartões</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-arrows-clockwise"></i><span>Recorrentes</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-calendar-blank"></i><span>Calendário</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-stack"></i><span>Categorias</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-file-arrow-up"></i><span>Importar</span></a>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-user-circle"></i><span>Perfil</span></a>
+            <a href="#" class="drawer-tile"><i class="ph-duotone ph-crown-simple"></i><span>Planos</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Biblioteca de Ícones -->
+    <h2 class="section-title">3. Biblioteca recomendada: Phosphor Icons (`@phosphor-icons/react`)</h2>
+    <p class="section-sub">
+      Gratuita (MIT), leve (tree-shaking), com peso <strong>Duotone</strong> nativo que usa duas camadas de cor — ideal para o tema ouro + azul-noturno do Azimute.
+    </p>
+    <div class="icon-compare">
+      <div class="icon-box"><i class="ph-duotone ph-compass"></i><div><div style="font-size:13px; font-weight:600;">Compass</div><div style="font-size:11px; color:var(--fg-muted);">Ponte de Comando</div></div></div>
+      <div class="icon-box"><i class="ph-duotone ph-book-open-text"></i><div><div style="font-size:13px; font-weight:600;">BookOpenText</div><div style="font-size:11px; color:var(--fg-muted);">Diário de Bordo</div></div></div>
+      <div class="icon-box"><i class="ph-duotone ph-path"></i><div><div style="font-size:13px; font-weight:600;">Path</div><div style="font-size:11px; color:var(--fg-muted);">Rotas (Orçamentos)</div></div></div>
+      <div class="icon-box"><i class="ph-duotone ph-flag-pennant"></i><div><div style="font-size:13px; font-weight:600;">FlagPennant</div><div style="font-size:11px; color:var(--fg-muted);">Destinos (Metas)</div></div></div>
+      <div class="icon-box"><i class="ph-duotone ph-map-trifold"></i><div><div style="font-size:13px; font-weight:600;">MapTrifold</div><div style="font-size:11px; color:var(--fg-muted);">Cartas (Relatórios)</div></div></div>
+      <div class="icon-box"><i class="ph-duotone ph-scales"></i><div><div style="font-size:13px; font-weight:600;">Scales</div><div style="font-size:11px; color:var(--fg-muted);">Partilha (Salário)</div></div></div>
+    </div>
+  </div>
+</body>
+</html>

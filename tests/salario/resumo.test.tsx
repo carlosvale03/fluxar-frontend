@@ -8,11 +8,14 @@ import { api } from "@/services/apiClient"
 import type { ParteDoPlano, PlanoDoSalario } from "@/types/salario"
 
 import { usuario } from "../permissoes/acesso"
-import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, PLANO_SALVO, SEM_PLANO, parte, recebimento, referencias, resposta } from "./dados"
+import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, PLANO_SALVO, parte, planoDoMes, referencias, resposta } from "./dados"
 
-// O plano salvo aparece como uma barra de 100% com a legenda das partes e o
-// livre; "Editar plano" abre o editor no mesmo lugar, "Cancelar" volta ao
-// plano salvo, e "Trocar de modelo" pede confirmação quando há mudanças.
+// Fluxo da Partilha, etapa 1: o modelo do plano, a barra de 100% da divisão
+// e os potes numa grade de blocos da mesma altura, cada um com a cor, o nome,
+// a regra, o destino e a explicação. "Editar plano" abre o editor no mesmo
+// lugar, "Cancelar" volta ao plano salvo, e "Trocar de modelo" pede
+// confirmação quando há mudanças. A base da barra é o salário do mês; o campo
+// "Simular com" saiu (AD-064).
 
 const auth = vi.hoisted(() => ({ user: null as User | null }))
 const estadoDoAuth = () => ({ user: auth.user, isLoading: false, refreshUser: vi.fn() })
@@ -37,9 +40,10 @@ Element.prototype.scrollIntoView ??= () => {}
 const get = vi.mocked(api.get)
 const put = vi.mocked(api.put)
 
-function comPlano(plano: PlanoDoSalario, pendentes: unknown[] = []) {
+// Com `total`, o mês tem o salário confirmado; sem ele, não há plano do mês
+function comPlano(plano: PlanoDoSalario, total: string | null = null) {
   const dados: Record<string, unknown> = {
-    "/salary/pending/": pendentes,
+    "/salary/month-plan/": total ? planoDoMes({ total }) : null,
     "/salary/references/": referencias(),
     "/salary/plan/": plano,
     "/salary/models/": MODELOS,
@@ -64,7 +68,7 @@ const PLANO_COM_LIVRE: PlanoDoSalario = {
 }
 
 const regiaoDoPlano = () => screen.findByRole("region", { name: "Plano de divisão" })
-const partes = () => screen.getByRole("list", { name: "Partes do plano" })
+const partes = () => screen.getByRole("list", { name: "Potes do plano" })
 const legenda = (nome: string) => within(partes()).getByRole("listitem", { name: nome })
 const barra = () => screen.getByRole("img", { name: /^Divisão do salário/ })
 
@@ -77,95 +81,69 @@ beforeEach(() => {
 
 // A página inteira é pesada no jsdom quando a suíte roda em paralelo
 describe("Resumo e edição do plano", { timeout: 15000 }, () => {
-  it("o campo da simulação já vem com o valor do salário recebido mais recente", async () => {
-    comPlano(PLANO_SALVO, [recebimento({ amount: "4200.00" })])
-    render(<SalarioPage />)
-
-    const campo = await screen.findByLabelText("Valor do salário")
-
-    await vi.waitFor(() => expect((campo as HTMLInputElement).value).toMatch(/4\.200,00/))
-  })
-
-  it("limpo pelo usuário, o campo não volta a se preencher quando os salários são relidos", async () => {
-    let pendentes = [recebimento({ amount: "4200.00" })]
-    const dados: Record<string, unknown> = {
-      "/salary/references/": referencias(),
-      "/salary/plan/": PLANO_SALVO,
-      "/salary/models/": MODELOS,
-      "/accounts/": CONTAS,
-      "/goals/": METAS,
-      "/categories/": CATEGORIAS_DE_RECEITA,
-    }
-    get.mockImplementation(((url: string) => resposta(url === "/salary/pending/" ? pendentes : (dados[url] ?? []))) as typeof api.get)
-    put.mockImplementation(((_url: string, corpo: unknown) => resposta({ ...PLANO_SALVO, ...(corpo as object) })) as typeof api.put)
-    render(<SalarioPage />)
-    const campo = (await screen.findByLabelText("Valor do salário")) as HTMLInputElement
-    await vi.waitFor(() => expect(campo.value).toMatch(/4\.200,00/))
-
-    await userEvent.clear(campo)
-    await userEvent.tab()
-    // Salvar as receitas de salário relê os salários a dividir, agora com outro mais recente
-    pendentes = [recebimento({ id: "rec-2", amount: "5000.00", date: "2026-10-09" }), ...pendentes]
-    const receitas = screen.getByRole("region", { name: "Entradas do salário" })
-    await userEvent.click(await within(receitas).findByRole("button", { name: "Alterar entradas do salário" }))
-    await userEvent.click(within(receitas).getByRole("checkbox", { name: "Freelance" }))
-    await userEvent.click(within(receitas).getByRole("button", { name: "Salvar" }))
-    await vi.waitFor(() => expect(get.mock.calls.filter(([url]) => url === "/salary/pending/")).toHaveLength(2))
-    await screen.findByText(/^Com o salário recebido \(R\$\s5\.000,00\)/)
-
-    expect((screen.getByLabelText("Valor do salário") as HTMLInputElement).value).toBe("")
-  })
-
-  it("sem salário recebido, o campo da simulação começa vazio", async () => {
-    render(<SalarioPage />)
-
-    const campo = await screen.findByLabelText("Valor do salário")
-
-    expect((campo as HTMLInputElement).value).toBe("")
-  })
-
-  it("o cabeçalho diz qual é o plano ativo, ou que ainda não há plano", async () => {
+  it("a etapa 1 diz o modelo do plano, com a obra, ou quantos potes o plano personalizado tem", async () => {
     const { unmount } = render(<SalarioPage />)
-    expect(await screen.findByText("Plano ativo: 50/30/20")).toBeInTheDocument()
+    const plano = await regiaoDoPlano()
+    expect(plano).toHaveTextContent("Modelo 50/30/20")
+    expect(plano).toHaveTextContent("Elizabeth Warren e Amelia Warren Tyagi, All Your Worth (2005)")
     unmount()
 
-    comPlano(SEM_PLANO)
+    comPlano(PLANO_COM_LIVRE)
     render(<SalarioPage />)
-    expect(await screen.findByText("Sem plano ainda")).toBeInTheDocument()
+    expect(await regiaoDoPlano()).toHaveTextContent("Modelo Personalizado, com 3 potes")
   })
 
-  it("o plano salvo vira uma barra de 100% e a legenda com destino e regra", async () => {
+  it("o plano salvo vira a barra de 100% e uma grade de potes com a cor, a regra, o destino e a explicação", async () => {
     render(<SalarioPage />)
     await regiaoDoPlano()
 
     expect(barra()).toHaveAccessibleName("Divisão do salário: Essenciais 50%, Dispensáveis 30%, Guardar 20%")
-    expect(legenda("Essenciais")).toHaveTextContent("Fica na conta do salário")
+    // A barra vem antes da grade
+    expect(barra().compareDocumentPosition(partes()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Blocos da mesma altura, em 1, 2 ou 3 colunas conforme a largura
+    expect(partes()).toHaveClass("grid", "grid-cols-1", "sm:auto-rows-fr", "sm:grid-cols-2", "lg:grid-cols-3")
+    expect(legenda("Essenciais")).toHaveTextContent("Fica na conta onde a entrada caiu")
     expect(legenda("Essenciais")).toHaveTextContent("50%")
-    expect(legenda("Essenciais")).toHaveTextContent("62,0% no seu histórico")
-    expect(legenda("Guardar")).toHaveTextContent("Destino: Viagem")
+    expect(legenda("Essenciais")).toHaveTextContent(
+      "O que você precisa pagar todo mês mesmo se a renda cair: moradia, contas da casa, mercado",
+    )
+    expect(legenda("Guardar")).toHaveTextContent("Meta Viagem")
     expect(legenda("Guardar")).toHaveTextContent("20%")
-    // Tudo dividido: não sobra livre
-    expect(within(partes()).queryByRole("listitem", { name: "Livre" })).not.toBeInTheDocument()
-    // Fora da edição, nenhum campo das partes
+    expect(legenda("Guardar")).toHaveTextContent("A meta pede R$ 250,00 por mês até 30/06/2027")
+    // A cor do pote na ordem do plano, a mesma das outras etapas
+    expect(legenda("Dispensáveis").querySelector(".bg-\\[var\\(--az-serie-2\\)\\]")).not.toBeNull()
+    // Fora da edição, nenhum campo dos potes
     expect(screen.queryByLabelText("Percentual de Guardar")).not.toBeInTheDocument()
   })
 
-  it("o que não vai para nenhuma parte aparece como Livre, e a parte sem destino é avisada", async () => {
+  it('a explicação longa fica em 3 linhas com "Saber mais", que abre o texto inteiro', async () => {
+    render(<SalarioPage />)
+    await regiaoDoPlano()
+
+    const texto = within(legenda("Essenciais")).getByText(/^O que você precisa pagar/)
+    expect(texto).toHaveClass("line-clamp-3")
+    await userEvent.click(within(legenda("Essenciais")).getByRole("button", { name: "Saber mais sobre Essenciais" }))
+    expect(texto).not.toHaveClass("line-clamp-3")
+    expect(legenda("Essenciais")).toHaveTextContent("Fonte: Elizabeth Warren e Amelia Warren Tyagi")
+    expect(within(legenda("Essenciais")).getByRole("button", { name: "Mostrar menos sobre Essenciais" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    )
+    // A explicação curta não tem "Saber mais"
+    expect(within(legenda("Guardar")).queryByRole("button", { name: /Saber mais/ })).not.toBeInTheDocument()
+  })
+
+  it("o que não vai para nenhum pote aparece como Livre na barra, e o pote sem destino é avisado", async () => {
     comPlano(PLANO_COM_LIVRE)
     render(<SalarioPage />)
     await regiaoDoPlano()
 
     expect(barra()).toHaveAccessibleName("Divisão do salário: Essenciais 45%, Guardar 27%, Reserva 10%, Livre 18%")
-    const livre = legenda("Livre")
-    expect(livre).toHaveTextContent("R$ 540,00")
-    expect(livre).toHaveTextContent("18%")
-    // O livre fica por último, com o ponto cinza
-    expect(within(partes()).getAllByRole("listitem").at(-1)).toBe(livre)
-    expect(livre.querySelector(".bg-muted-foreground\\/30")).not.toBeNull()
     expect(within(legenda("Guardar")).getByRole("button", { name: "Escolher para onde vai Guardar" })).toBeInTheDocument()
     expect(within(legenda("Essenciais")).queryByRole("button", { name: /Escolher para onde vai/ })).not.toBeInTheDocument()
     expect(legenda("Reserva")).toHaveTextContent("R$ 300,00")
-    expect(screen.getByText("Plano ativo: 3 partes")).toBeInTheDocument()
+    // O pote que não é de um modelo diz que foi criado por você
+    expect(legenda("Reserva")).toHaveTextContent("Pote criado por você.")
   })
 
   it("\"Escolher destino\" abre o editor com o foco no destino da parte", async () => {
@@ -189,44 +167,32 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
         ...PLANO_SALVO.parts,
       ],
     }
-    comPlano(comFixa, [recebimento()])
+    comPlano(comFixa, "3000.00")
     render(<SalarioPage />)
     await regiaoDoPlano()
 
-    await vi.waitFor(() => expect(legenda("Essenciais")).toHaveTextContent("R$ 1.250,00"))
-    expect(legenda("Essenciais")).toHaveTextContent("50%")
-    expect(legenda("Dispensáveis")).toHaveTextContent("R$ 750,00")
-    expect(legenda("Guardar")).toHaveTextContent("R$ 500,00")
-    expect(legenda("Aluguel")).toHaveTextContent("R$ 500,00")
-    expect(screen.getByText(/^Com o salário recebido \(R\$\s3\.000,00\)/)).toHaveTextContent("Os percentuais valem sobre o que sobra")
-    expect(within(partes()).queryByRole("listitem", { name: "Livre" })).not.toBeInTheDocument()
+    // R$ 500,00 de R$ 3.000,00 é 16,67%; os percentuais valem sobre R$ 2.500,00
+    await vi.waitFor(() =>
+      expect(barra()).toHaveAccessibleName("Divisão do salário: Aluguel 16,67%, Essenciais 41,67%, Dispensáveis 25%, Guardar 16,66%"),
+    )
+    expect(screen.getByText(/Com o salário de novembro \(R\$\s3\.000,00\)/)).toHaveTextContent("Os percentuais valem sobre o que sobra")
+    expect(screen.queryByLabelText("Valor do salário")).not.toBeInTheDocument()
 
-    // O valor digitado muda as prévias antes de simular
-    const campo = screen.getByLabelText("Valor do salário")
-    await userEvent.clear(campo)
-    await userEvent.type(campo, "1500")
-    expect(screen.getByText(/^Simulando com R\$\s1\.500,00/)).toBeInTheDocument()
-    expect(legenda("Essenciais")).toHaveTextContent("R$ 500,00")
-    expect(legenda("Guardar")).toHaveTextContent("R$ 200,00")
-
-    // No editor, o mesmo valor e o quanto cada parte recebe, antes de salvar
+    // No editor, o quanto cada pote recebe sobre o salário do mês, antes de salvar
     await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
-    expect((screen.getByLabelText("Valor do salário") as HTMLInputElement).value).toMatch(/1\.500,00/)
-    expect(within(partes()).getByRole("listitem", { name: "Essenciais" })).toHaveTextContent("Recebe R$ 500,00")
-    await userEvent.clear(screen.getByLabelText("Valor do salário"))
-    await userEvent.type(screen.getByLabelText("Valor do salário"), "3000")
     expect(within(partes()).getByRole("listitem", { name: "Essenciais" })).toHaveTextContent("Recebe R$ 1.250,00")
     expect(within(partes()).getByRole("listitem", { name: "Dispensáveis" })).toHaveTextContent("Recebe R$ 750,00")
     expect(put).not.toHaveBeenCalled()
     expect(vi.mocked(api.post)).not.toHaveBeenCalled()
   })
 
-  it("sem salário recebido nem simulado, as prévias usam a média do histórico e dizem isso", async () => {
+  it("sem salário no mês, as prévias usam a média do histórico e dizem isso", async () => {
     render(<SalarioPage />)
     await regiaoDoPlano()
 
-    expect(await screen.findByText(/^Com a média do seu salário \(R\$\s3\.000,00\)/)).toBeInTheDocument()
-    expect(legenda("Essenciais")).toHaveTextContent("R$ 1.500,00")
+    expect(await screen.findByText(/Com a média do seu salário \(R\$\s3\.000,00\)/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
+    expect(within(partes()).getByRole("listitem", { name: "Essenciais" })).toHaveTextContent("Recebe R$ 1.500,00")
   })
 
   it("editar muda a barra na hora, e Cancelar volta ao plano salvo sem gravar", async () => {
@@ -281,7 +247,10 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
     // SALARIO-61: do resumo, a escolha abre com a volta ao plano salvo
     await userEvent.click(screen.getByRole("button", { name: "Trocar de modelo" }))
     expect(screen.getByRole("region", { name: "Escolha do modelo" })).toBeInTheDocument()
-    expect(screen.getByText("Plano ativo: 50/30/20")).toBeInTheDocument()
+    // PMES-22: avisa que as categorias voltam para "A distribuir"
+    expect(screen.getByRole("region", { name: "Escolha do modelo" })).toHaveTextContent(
+      "As categorias voltam para A distribuir com as sugestões do novo modelo.",
+    )
     await userEvent.click(screen.getByRole("button", { name: "Voltar ao meu plano" }))
     expect(legenda("Essenciais")).toHaveTextContent("50%")
 
@@ -306,7 +275,7 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
       "Diversão",
       "Doações",
     ])
-    expect(await screen.findByText("Plano ativo: Seis potes")).toBeInTheDocument()
+    expect(await regiaoDoPlano()).toHaveTextContent("Modelo Seis potes")
   })
 
   it("trocar de modelo sem mudanças vai direto à escolha", async () => {
@@ -322,8 +291,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
   it("trocar de modelo com mudanças pede confirmação antes de descartar", async () => {
     render(<SalarioPage />)
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
-    await userEvent.clear(screen.getByLabelText("Nome da parte 3"))
-    await userEvent.type(screen.getByLabelText("Nome da parte 3"), "Viagem")
+    await userEvent.clear(screen.getByLabelText("Nome do pote 3"))
+    await userEvent.type(screen.getByLabelText("Nome do pote 3"), "Viagem")
 
     await userEvent.click(screen.getByRole("button", { name: "Trocar de modelo" }))
     let confirmacao = await screen.findByRole("alertdialog")
@@ -331,7 +300,7 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
     await userEvent.click(within(confirmacao).getByRole("button", { name: "Continuar editando" }))
 
     await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
-    expect(screen.getByLabelText("Nome da parte 3")).toHaveValue("Viagem")
+    expect(screen.getByLabelText("Nome do pote 3")).toHaveValue("Viagem")
 
     await userEvent.click(screen.getByRole("button", { name: "Trocar de modelo" }))
     confirmacao = await screen.findByRole("alertdialog")
@@ -339,5 +308,62 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
 
     expect(await screen.findByRole("region", { name: "Escolha do modelo" })).toBeInTheDocument()
     expect(put).not.toHaveBeenCalled()
+  })
+
+  // AD-066: as contas de cada pote, a primeira recebe as transferências
+  it('cada pote mostra as contas: a primeira "recebe as transferências", as outras "também guarda"', async () => {
+    const reserva = {
+      ...PLANO_COM_LIVRE.parts[2],
+      accounts: [
+        { id: "conta-reserva", name: "Reserva", primary: true },
+        { id: "conta-salario", name: "Banco Azul", primary: false },
+      ],
+      extra_accounts: ["conta-salario"],
+    }
+    comPlano({ ...PLANO_COM_LIVRE, parts: [PLANO_COM_LIVRE.parts[0], PLANO_COM_LIVRE.parts[1], reserva] })
+    render(<SalarioPage />)
+    await regiaoDoPlano()
+
+    const contas = within(legenda("Reserva")).getByRole("list", { name: "Contas de Reserva" })
+    expect(within(contas).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Reservarecebe as transferências",
+      "Banco Azultambém guarda",
+    ])
+    expect(legenda("Essenciais")).toHaveTextContent("Fica na conta onde a entrada caiu")
+  })
+
+  it("no editor, o pote com conta escolhe contas a mais, sem repetir a primeira, e envia extra_accounts", async () => {
+    comPlano(PLANO_COM_LIVRE)
+    render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+
+    const reserva = within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: "Reserva" })
+    // Os potes sem conta não têm a escolha
+    expect(screen.queryByRole("button", { name: "Outras contas de Essenciais" })).not.toBeInTheDocument()
+    await userEvent.click(within(reserva).getByRole("button", { name: "Outras contas de Reserva" }))
+    const caixas = within(reserva).getAllByRole("checkbox")
+    // Só as contas ativas, sem a Reserva (a primeira) e sem o cofrinho da meta
+    expect(caixas.map((c) => document.querySelector(`label[for="${c.id}"]`)?.textContent)).toEqual(["Banco Azul"])
+    await userEvent.click(within(reserva).getByRole("checkbox", { name: "Banco Azul" }))
+    expect(within(reserva).getByRole("button", { name: "Outras contas de Reserva" })).toHaveTextContent("Também guarda em 1 conta")
+    await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
+
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+    const enviadas = (put.mock.calls[0][1] as { parts: Record<string, unknown>[] }).parts
+    expect(enviadas[2]).toMatchObject({ name: "Reserva", destination_type: "ACCOUNT", account: "conta-reserva", extra_accounts: ["conta-salario"] })
+    expect(enviadas[0].extra_accounts).toEqual([])
+  })
+
+  it("o erro das contas a mais aparece no pote certo", async () => {
+    comPlano(PLANO_COM_LIVRE)
+    put.mockRejectedValue({
+      response: { status: 400, data: { parts: [{}, {}, { extra_accounts: ["A conta Banco Azul aparece duas vezes no pote."] }] } },
+    })
+    render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
+
+    const reserva = within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: "Reserva" })
+    expect(await within(reserva).findByText("A conta Banco Azul aparece duas vezes no pote.")).toBeInTheDocument()
   })
 })

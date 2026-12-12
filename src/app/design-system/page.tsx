@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Logo } from "@/components/layout/logo"
+import { Zimi, type ZimiEstado } from "@/components/brand/zimi"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
 import { AnelDeProgresso, BarraDeRota, Bussola } from "@/components/ui/medicao"
@@ -90,7 +91,7 @@ const ESCALA: { classe: string; uso: string; exemplo: string }[] = [
   { classe: "display-s", uso: "Título de card", exemplo: "Rotas" },
   { classe: "value-l", uso: "Indicadores", exemplo: "+ R$ 12.400,00" },
   { classe: "value-m", uso: "Valores em tabela", exemplo: "− 412,37" },
-  { classe: "text-sm", uso: "Corpo e interface (Plex Sans)", exemplo: "Desvio de 18% em Mercado. Corrija até dia 25." },
+  { classe: "text-sm", uso: "Corpo e interface (Inter)", exemplo: "Desvio de 18% em Mercado. Corrija até dia 25." },
   { classe: "label", uso: "Rótulos, cabeçalhos de tabela, pílulas", exemplo: "Posição · outubro 2026" },
 ]
 
@@ -180,7 +181,7 @@ export default function DesignSystemPage() {
 
       <Secao titulo="Tipografia">
         <p className="text-sm text-fg-secondary">
-          Archivo largo nos títulos, IBM Plex Sans no corpo e IBM Plex Mono nos números e rótulos.
+          Outfit nos títulos e saldos em destaque, Inter no corpo e JetBrains Mono nos números e rótulos.
         </p>
         <div className="divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface">
           {ESCALA.map((estilo) => (
@@ -192,6 +193,37 @@ export default function DesignSystemPage() {
               <p className={estilo.classe}>{estilo.exemplo}</p>
             </div>
           ))}
+        </div>
+      </Secao>
+
+      <Secao titulo="Marca e mascote Zimi">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-6 rounded-lg border border-border-subtle bg-surface p-5">
+            <Logo tamanho={36} />
+            <Logo tamanho={28} semNome />
+            <span className="text-sm text-fg-muted">Proa & Esteira (ouro + foreground nos dois temas)</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {(
+              [
+                ["no-rumo", "No rumo"],
+                ["destino", "Destino"],
+                ["desvio", "Desvio"],
+                ["analisando", "Analisando"],
+                ["boas-vindas", "Boas-vindas"],
+                ["dormindo", "Dormindo"],
+              ] as [ZimiEstado, string][]
+            ).map(([estado, titulo]) => (
+              <div
+                key={estado}
+                className="flex flex-col items-center gap-2 rounded-lg border border-border-subtle bg-surface p-4 text-center"
+              >
+                <Zimi estado={estado} tamanho={64} interativo />
+                <p className="text-xs font-medium text-fg">{titulo}</p>
+                <p className="value-m text-fg-muted">{estado}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </Secao>
 

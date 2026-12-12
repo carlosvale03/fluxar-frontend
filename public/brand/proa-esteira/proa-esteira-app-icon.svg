@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <!-- Azimute · Proa & Esteira (Icone de App / Favicon) -->
+  <rect x="2" y="2" width="116" height="116" rx="26" fill="#07090F" stroke="#1E293B" stroke-width="2"/>
+  <g transform="translate(60, 60) scale(0.72) translate(-60, -59)">
+    <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524"/>
+    <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="#F8FAFC"/>
+  </g>
+</svg>

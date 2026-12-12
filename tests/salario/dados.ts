@@ -1,7 +1,13 @@
+import { screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+
 import type {
+  CategoriaDoPlanoDoMes,
   DivisaoDoSalario,
+  EntradaDoMes,
   ModeloDeDivisao,
   ParteDoPlano,
+  PlanoDoMes,
   PlanoDoSalario,
   RecebimentoDoSalario,
   ReferenciasDoSalario,
@@ -114,6 +120,7 @@ export function referencias(trocas: { months_used?: number } = {}): ReferenciasD
         { class_id: "classe-dis", class_name: "Dispensável", reference: "DISPENSAVEL", average: "640.00" },
       ],
     },
+    month_salary: null,
   }
 }
 
@@ -172,6 +179,8 @@ export function saida(trocas: Partial<SaidaDoSalario> = {}): SaidaDoSalario {
     category_name: "Alimentação",
     suggested_part_id: null,
     part_id: null,
+    split: [],
+    after_transfer: null,
     ...trocas,
   }
 }
@@ -214,4 +223,93 @@ export function divisao(trocas: Partial<DivisaoDoSalario> = {}): DivisaoDoSalari
 // Como na rede, cada resposta chega numa tarefa própria
 export function resposta<T>(data: T) {
   return new Promise<{ data: T }>((resolve) => setTimeout(() => resolve({ data }), 0))
+}
+
+// Planejamento das partes: uma categoria no plano do mês (contrato de T11 e
+// T12); PMES-35 e PMES-53: média de agosto a outubro de 2026
+export function categoriaDoMes(trocas: Partial<CategoriaDoPlanoDoMes> = {}): CategoriaDoPlanoDoMes {
+  return {
+    category: "cat-mercado",
+    category_name: "Mercado",
+    category_icon: "ShoppingCart",
+    category_color: "#3ED6A0",
+    part: "p-ess",
+    average: "400.00",
+    average_months: [
+      { year: 2026, month: 8, spent: "380.00" },
+      { year: 2026, month: 9, spent: "400.00" },
+      { year: 2026, month: 10, spent: "420.00" },
+    ],
+    forecast_origin: "media",
+    last_month: null,
+    certain_total: "0.00",
+    certain: [],
+    planned: [],
+    adjusted: null,
+    forecast: "400.00",
+    spent: null,
+    deviation: null,
+    ...trocas,
+  }
+}
+
+// Fluxo da Partilha: uma entrada do mês (o mesmo id do recebimento), ainda
+// sem divisão
+export function entradaDoMes(trocas: Partial<EntradaDoMes> = {}): EntradaDoMes {
+  return {
+    id: "rec-1",
+    date: "2026-10-05",
+    description: "Salário de outubro",
+    account: "conta-salario",
+    account_name: "Banco Azul",
+    category: "cat-salario",
+    category_name: "Salário",
+    amount: "3000.00",
+    status: "COMPLETED",
+    division: null,
+    can_divide: true,
+    ...trocas,
+  }
+}
+
+// O plano do mês de novembro de 2026 com os potes do PLANO_SALVO e uma
+// entrada a dividir
+export function planoDoMes(trocas: Partial<PlanoDoMes> = {}): PlanoDoMes {
+  const pote = (id: string, name: string, amount: string) => ({
+    id,
+    name,
+    amount,
+    forecast_total: "0.00",
+    free: amount,
+    excess: "0.00",
+    spent: null,
+    deviation: null,
+    categories: [],
+  })
+  return {
+    year: 2026,
+    month: 11,
+    editable: true,
+    is_current_month: true,
+    has_plan: true,
+    applied: false,
+    applied_at: null,
+    first_time: false,
+    total: "3000.00",
+    total_origin: "entradas",
+    incomes: [entradaDoMes()],
+    incomes_confirmed: true,
+    expected_amount: null,
+    to_distribute: [],
+    apply_preview: { create: 0, update: 0 },
+    parts: [pote("p-ess", "Essenciais", "1500.00"), pote("p-dis", "Dispensáveis", "900.00"), pote("p-gua", "Guardar", "600.00")],
+    unassigned: { forecast_total: "0.00", spent: null, deviation: null, categories: [], without_forecast: [] },
+    ...trocas,
+  }
+}
+
+// Na etapa 4, "Dividir" da entrada abre a revisão da divisão dela
+export async function dividirPelaPagina(descricao = "Salário de outubro") {
+  const linha = await screen.findByRole("region", { name: "Dinheiro nos potes" })
+  await userEvent.click(await within(linha).findByRole("button", { name: `Dividir ${descricao}` }))
 }

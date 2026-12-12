@@ -1,0 +1,422 @@
+"use client"
+
+import { useId, useRef, useState } from "react"
+import { motion, useReducedMotion } from "framer-motion"
+import { cn } from "@/lib/utils"
+
+export type ZimiEstado =
+  | "no-rumo"
+  | "destino"
+  | "desvio"
+  | "analisando"
+  | "boas-vindas"
+  | "dormindo"
+
+export interface ZimiProps {
+  estado?: ZimiEstado
+  tamanho?: number
+  interativo?: boolean
+  className?: string
+  label?: string
+}
+
+const TITULOS: Record<ZimiEstado, string> = {
+  "no-rumo": "Zimi no rumo",
+  destino: "Zimi comemorando destino alcançado",
+  desvio: "Zimi alertando desvio na rota",
+  analisando: "Zimi analisando extrato",
+  "boas-vindas": "Zimi dando boas-vindas",
+  dormindo: "Zimi em repouso",
+}
+
+export function Zimi({
+  estado = "no-rumo",
+  tamanho = 64,
+  interativo = false,
+  className,
+  label,
+}: ZimiProps) {
+  const rawId = useId().replace(/:/g, "")
+  const reduced = useReducedMotion()
+  const ref = useRef<HTMLDivElement>(null)
+  const [olhar, setOlhar] = useState({ x: 0, y: 0 })
+  const [pulo, setPulo] = useState(false)
+
+  const idBody = `pbody-${rawId}`
+  const idWing = `pwing-${rawId}`
+  const idBeak = `pbeak-${rawId}`
+  const idCrest = `pcrest-${rawId}`
+  const idBelly = `pbelly-${rawId}`
+  const idPatch = `ppatch-${rawId}`
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!interativo || reduced || !ref.current) return
+    const rect = ref.current.getBoundingClientRect()
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2
+    setOlhar({
+      x: Math.max(-2.2, Math.min(2.2, nx * 2.2)),
+      y: Math.max(-1.8, Math.min(1.8, ny * 1.8)),
+    })
+  }
+
+  const handleMouseLeave = () => {
+    if (olhar.x !== 0 || olhar.y !== 0) setOlhar({ x: 0, y: 0 })
+  }
+
+  const handleClick = () => {
+    if (!interativo || reduced) return
+    setPulo(true)
+    setTimeout(() => setPulo(false), 380)
+  }
+
+  const crestMidColor =
+    estado === "destino"
+      ? "#3ED6A0"
+      : estado === "desvio"
+        ? "#FF6B6B"
+        : estado === "analisando"
+          ? "#38BDF8"
+          : estado === "dormindo"
+            ? "#7A8599"
+            : "#F5A524"
+
+  const bodyAnimate = reduced
+    ? undefined
+    : pulo
+      ? { y: [0, -10, 0], scale: [1, 0.98, 1] }
+      : estado === "destino"
+        ? { y: [0, -8, 0], scale: [1, 0.99, 1] }
+        : estado === "desvio"
+          ? { rotate: [0, -2.5, 2.5, -1.5, 0], y: [0, -2, -1, 0, 0] }
+          : estado === "dormindo"
+            ? { y: [0, 1.5, 0], scaleY: [1, 0.985, 1] }
+            : { y: [0, -3, 0] }
+
+  const bodyTransition = reduced
+    ? undefined
+    : pulo
+      ? { duration: 0.36, ease: "easeOut" as const }
+      : {
+          duration: estado === "destino" ? 1.4 : estado === "desvio" ? 2.1 : estado === "dormindo" ? 4.6 : 3.4,
+          repeat: Infinity,
+          ease: "easeInOut" as const,
+        }
+
+  const headTransform =
+    estado === "analisando"
+      ? "rotate(-6 100 95)"
+      : estado === "boas-vindas"
+        ? "rotate(5 100 95)"
+        : estado === "dormindo"
+          ? "translate(0 3) rotate(-4 100 95)"
+          : undefined
+
+  return (
+    <div
+      ref={ref}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      onClick={handleClick}
+      aria-hidden={label ? undefined : "true"}
+      aria-label={label}
+      role={label ? "img" : undefined}
+      className={cn(
+        "inline-flex shrink-0 select-none items-center justify-center",
+        interativo && "cursor-pointer",
+        className
+      )}
+      style={{ width: tamanho, height: tamanho }}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 200 200"
+        width={tamanho}
+        height={tamanho}
+        fill="none"
+        className="overflow-visible"
+      >
+        <title>{label ?? TITULOS[estado]}</title>
+        <defs>
+          <linearGradient id={idBody} x1="100" y1="36" x2="100" y2="174" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#34D399" />
+            <stop offset="46%" stopColor="#16A34A" />
+            <stop offset="100%" stopColor="#0B7A55" />
+          </linearGradient>
+          <linearGradient id={idWing} x1="50" y1="105" x2="50" y2="160" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#15803D" />
+            <stop offset="100%" stopColor="#0D4A2E" />
+          </linearGradient>
+          <linearGradient id={idBeak} x1="100" y1="84" x2="100" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFB84D" />
+            <stop offset="55%" stopColor="#F5A524" />
+            <stop offset="100%" stopColor="#B45309" />
+          </linearGradient>
+          <linearGradient id={idCrest} x1="100" y1="12" x2="100" y2="46" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FDE68A" />
+            <stop offset="55%" stopColor={crestMidColor} />
+            <stop offset="100%" stopColor="#9A5B00" />
+          </linearGradient>
+          <linearGradient id={idBelly} x1="100" y1="108" x2="100" y2="169" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#DCE2EC" />
+          </linearGradient>
+          <linearGradient id={idPatch} x1="79" y1="70" x2="79" y2="93" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#2E3A52" />
+            <stop offset="45%" stopColor="#151C2B" />
+            <stop offset="100%" stopColor="#07090F" />
+          </linearGradient>
+        </defs>
+
+        <ellipse cx="100" cy="185" rx="34" ry="5.5" fill="#020408" opacity="0.42" />
+
+        <motion.g
+          style={{ transformOrigin: "100px 170px" }}
+          animate={bodyAnimate}
+          transition={bodyTransition}
+        >
+          {/* Cauda */}
+          <g>
+            <path d="M 88 164 L 80 181 L 100 175 L 120 181 L 112 164 Z" fill="#0B4F37" />
+            <path d="M 85 173 L 80 181 L 91 178 Z" fill="#F5A524" opacity="0.85" />
+            <path d="M 115 173 L 120 181 L 109 178 Z" fill="#0D121C" opacity="0.85" />
+          </g>
+
+          {/* Pés */}
+          <g fill="#F5A524">
+            <ellipse cx="82" cy="171" rx="8" ry="4.5" />
+            <ellipse cx="118" cy="171" rx="8" ry="4.5" />
+            <circle cx="76" cy="172" r="2.6" />
+            <circle cx="82" cy="173" r="2.6" />
+            <circle cx="88" cy="172" r="2.6" />
+            <circle cx="112" cy="172" r="2.6" />
+            <circle cx="118" cy="173" r="2.6" />
+            <circle cx="124" cy="172" r="2.6" />
+          </g>
+
+          {/* Crista */}
+          <g
+            transform={
+              estado === "desvio"
+                ? "rotate(22 100 44)"
+                : estado === "dormindo"
+                  ? "rotate(-14 100 44)"
+                  : undefined
+            }
+          >
+            <path d="M 94 44 C 82 32, 79 22, 84 19 C 89 17, 95 27, 98 41 Z" fill="#22C55E" />
+            <path d="M 104 44 C 113 33, 117 24, 112 21 C 108 19, 102 28, 100 41 Z" fill="#151C2B" />
+            <path d="M 94 43 C 96 22, 102 10, 107 12 C 111 14, 111 30, 106 43 Z" fill={`url(#${idCrest})`} />
+            <path d="M 103 16 L 100 32" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" opacity="0.5" />
+          </g>
+
+          {/* Corpo e barriga com símbolo Proa & Esteira */}
+          <path
+            d="M 100 40 C 132 40, 147 62, 146 92 C 146 112, 149 132, 144 150 C 139 164, 122 170, 100 170 C 78 170, 61 164, 56 150 C 51 132, 54 112, 54 92 C 53 62, 68 40, 100 40 Z"
+            fill={`url(#${idBody})`}
+          />
+          <path d="M 74 47 Q 100 42 126 47" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.22" />
+          <path
+            d="M 65 112 C 68 103, 132 103, 135 112 C 136 147, 124 168, 100 168 C 76 168, 64 147, 65 112 Z"
+            fill={`url(#${idBelly})`}
+          />
+          <g transform="translate(100, 138) scale(0.32) translate(-60, -59)">
+            <polygon points="60,14 82,64 60,48 38,64" fill="#F5A524" />
+            <polygon points="33,75 60,59 87,75 100,104 82,104 60,79 38,104 20,104" fill="#0B1220" />
+          </g>
+
+          {/* Asa esquerda */}
+          <motion.g
+            style={{ transformOrigin: "55px 115px" }}
+            animate={
+              reduced
+                ? undefined
+                : estado === "destino" || estado === "boas-vindas"
+                  ? { rotate: [0, 28, 0] }
+                  : { rotate: [0, 3, 0] }
+            }
+            transition={
+              reduced
+                ? undefined
+                : { duration: estado === "destino" ? 0.85 : estado === "boas-vindas" ? 1.1 : 3.4, repeat: Infinity }
+            }
+          >
+            <path
+              d="M 55 110 C 40 116, 36 142, 47 154 C 54 161, 63 151, 61 134 Z"
+              fill={`url(#${idWing})`}
+              stroke="#3ED6A0"
+              strokeWidth="0.9"
+              strokeOpacity="0.35"
+            />
+            <path d="M 44 139 C 43 147, 46 153, 50 154 C 54 155, 57 150, 58 144 Z" fill="#0D121C" />
+            <path d="M 45 141 Q 50 145 57 142" stroke="#F5A524" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+            <path d="M 52 121 C 48 128, 47 135, 49 139" stroke="#3ED6A0" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
+          </motion.g>
+
+          {/* Asa direita */}
+          <motion.g
+            style={{ transformOrigin: "145px 115px" }}
+            animate={
+              reduced
+                ? undefined
+                : estado === "destino"
+                  ? { rotate: [0, -28, 0] }
+                  : estado === "analisando"
+                    ? { rotate: -26, x: -4, y: -8 }
+                    : { rotate: [0, -3, 0] }
+            }
+            transition={
+              reduced ? undefined : { duration: estado === "destino" ? 0.85 : 3.4, repeat: estado === "analisando" ? 0 : Infinity }
+            }
+          >
+            <path
+              d="M 145 110 C 160 116, 164 142, 153 154 C 146 161, 137 151, 139 134 Z"
+              fill={`url(#${idWing})`}
+              stroke="#3ED6A0"
+              strokeWidth="0.9"
+              strokeOpacity="0.35"
+            />
+            <path d="M 156 139 C 157 147, 154 153, 150 154 C 146 155, 143 150, 142 144 Z" fill="#0D121C" />
+            <path d="M 155 141 Q 150 145 143 142" stroke="#F5A524" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+            <path d="M 148 121 C 152 128, 153 135, 151 139" stroke="#3ED6A0" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
+          </motion.g>
+
+          {/* Rosto / Cabeça */}
+          <g transform={headTransform}>
+            <path d="M 54 75 Q 72 78 88 71 Q 112 61 130 50" stroke="#0B1220" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+            <path d="M 55 74 Q 72 77 88 70 Q 112 60 129 49.5" stroke="#F5A524" strokeWidth="0.95" strokeLinecap="round" opacity="0.55" fill="none" />
+            <path
+              d="M 100 69 C 109 56, 139 59, 139 83 C 140 103, 121 108, 100 102 C 79 108, 60 103, 61 83 C 61 59, 91 56, 100 69 Z"
+              fill="#F8FAFC"
+            />
+            <path d="M 61 76 Q 74 78 88 71 Q 100 66 112 60" stroke="#0B1220" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+
+            {/* Bochechas */}
+            <ellipse
+              cx="69"
+              cy="95"
+              rx="6.2"
+              ry="3.4"
+              fill="#FB7185"
+              opacity={estado === "destino" ? 0.52 : estado === "boas-vindas" ? 0.42 : estado === "desvio" ? 0 : 0.25}
+            />
+            <ellipse
+              cx="131"
+              cy="95"
+              rx="6.2"
+              ry="3.4"
+              fill="#FB7185"
+              opacity={estado === "destino" ? 0.52 : estado === "boas-vindas" ? 0.42 : estado === "desvio" ? 0 : 0.25}
+            />
+
+            {/* Tapa-olho */}
+            <g transform={estado === "destino" ? "rotate(-4 79 81)" : estado === "desvio" ? "rotate(6 79 81)" : undefined}>
+              <path
+                d="M 67 74 C 67 69, 91 69, 91 74 C 92 87, 86 93, 79 93 C 72 93, 66 87, 67 74 Z"
+                fill={`url(#${idPatch})`}
+                stroke="#2E3A52"
+                strokeWidth="1.4"
+              />
+              <path d="M 71 74 Q 79 72 86 74" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.22" />
+              <circle cx="70" cy="75" r="1.6" fill="#F5A524" />
+            </g>
+
+            {/* Olho direito por estado */}
+            {estado === "destino" ? (
+              <path d="M 111 83 Q 121 71 131 83" stroke="#0B1220" strokeWidth="4.2" strokeLinecap="round" fill="none" />
+            ) : estado === "boas-vindas" ? (
+              <path d="M 111 82 Q 121 71 131 82" stroke="#0B1220" strokeWidth="4" strokeLinecap="round" fill="none" />
+            ) : estado === "dormindo" ? (
+              <path d="M 112 82 Q 121 89 130 82" stroke="#0B1220" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+            ) : (
+              <g transform={`translate(${olhar.x}, ${olhar.y})`}>
+                <circle cx="121" cy="81" r={estado === "analisando" ? 8.8 : 8.5} fill="#0B1220" />
+                <circle cx="118.2" cy="77.8" r="2.9" fill="#FFFFFF" />
+                {estado === "no-rumo" && <circle cx="123.8" cy="84" r="1.4" fill="#FFFFFF" opacity="0.65" />}
+              </g>
+            )}
+
+            {estado === "desvio" && (
+              <path d="M 132 70 L 112 74" stroke="#0B1220" strokeWidth="3.2" strokeLinecap="round" />
+            )}
+
+            {/* Bico */}
+            <path d="M 93 97 Q 100 108 107 97 Z" fill="#9A5B00" />
+            <path
+              d="M 90 88 C 90 81, 110 81, 110 88 C 110 96, 104 103, 100 103 C 96 103, 90 96, 90 88 Z"
+              fill={`url(#${idBeak})`}
+            />
+            <path d="M 95 86 Q 100 84 104 87" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.5" />
+
+            {/* Lupa no estado analisando */}
+            {estado === "analisando" && (
+              <g transform="translate(122, 81)">
+                <circle cx="0" cy="0" r="14.5" fill="rgba(56, 189, 248, 0.22)" stroke="#F5A524" strokeWidth="3.2" />
+                <path d="M -6 -6 Q -2 -9 4 -7" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" opacity="0.75" />
+                <line x1="10.5" y1="10.5" x2="21.5" y2="23.5" stroke="#9A5B00" strokeWidth="4.2" strokeLinecap="round" />
+              </g>
+            )}
+          </g>
+
+          {/* Detalhes externos por estado */}
+          {estado === "destino" && (
+            <>
+              <motion.path
+                d="M 38 50 L 41 42 L 44 50 L 52 53 L 44 56 L 41 64 L 38 56 L 30 53 Z"
+                fill="#3ED6A0"
+                animate={reduced ? undefined : { y: [4, -12], opacity: [0, 1, 0] }}
+                transition={reduced ? undefined : { duration: 1.7, repeat: Infinity }}
+              />
+              <motion.path
+                d="M 160 44 L 162 38 L 164 44 L 170 46 L 164 48 L 162 54 L 160 48 L 154 46 Z"
+                fill="#F5A524"
+                animate={reduced ? undefined : { y: [4, -12], opacity: [0, 1, 0] }}
+                transition={reduced ? undefined : { duration: 1.7, delay: 0.6, repeat: Infinity }}
+              />
+            </>
+          )}
+
+          {estado === "desvio" && (
+            <motion.circle
+              cx="144"
+              cy="48"
+              r="5.5"
+              fill="#FF6B6B"
+              animate={reduced ? undefined : { opacity: [0.45, 1, 0.45], scale: [0.95, 1.12, 0.95] }}
+              transition={reduced ? undefined : { duration: 1.3, repeat: Infinity }}
+            />
+          )}
+
+          {estado === "dormindo" && (
+            <>
+              <motion.text
+                x="142"
+                y="56"
+                fill="#7A8599"
+                fontFamily="system-ui, sans-serif"
+                fontSize="14"
+                fontWeight="700"
+                animate={reduced ? undefined : { x: [0, 8], y: [4, -14], opacity: [0, 0.9, 0] }}
+                transition={reduced ? undefined : { duration: 2.6, repeat: Infinity }}
+              >
+                z
+              </motion.text>
+              <motion.text
+                x="155"
+                y="42"
+                fill="#7A8599"
+                fontFamily="system-ui, sans-serif"
+                fontSize="10"
+                fontWeight="700"
+                animate={reduced ? undefined : { x: [0, 8], y: [4, -14], opacity: [0, 0.9, 0] }}
+                transition={reduced ? undefined : { duration: 2.6, delay: 1.1, repeat: Infinity }}
+              >
+                z
+              </motion.text>
+            </>
+          )}
+        </motion.g>
+      </svg>
+    </div>
+  )
+}

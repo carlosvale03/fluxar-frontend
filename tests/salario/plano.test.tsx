@@ -38,12 +38,10 @@ Element.prototype.releasePointerCapture ??= () => {}
 Element.prototype.scrollIntoView ??= () => {}
 
 const get = vi.mocked(api.get)
-const post = vi.mocked(api.post)
 const put = vi.mocked(api.put)
 
 function comPlano(plano: PlanoDoSalario, { contas = CONTAS, metas = METAS }: { contas?: unknown[]; metas?: unknown[] } = {}) {
   const dados: Record<string, unknown> = {
-    "/salary/pending/": [],
     "/salary/references/": referencias(),
     "/salary/plan/": plano,
     "/salary/models/": MODELOS,
@@ -55,7 +53,7 @@ function comPlano(plano: PlanoDoSalario, { contas = CONTAS, metas = METAS }: { c
 }
 
 const parteNoEditor = (nome: string) =>
-  within(screen.getByRole("list", { name: "Partes do plano" })).getByRole("listitem", { name: nome })
+  within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: nome })
 
 const corpoDoPut = () => put.mock.calls[0][1] as { parts: Record<string, unknown>[]; salary_categories: string[] }
 
@@ -86,18 +84,13 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     expect(cartoes[1]).toHaveTextContent("62,0% no seu histórico")
   })
 
-  it("sem plano, o guia mostra as etapas e cada modelo com a proporção das partes", async () => {
+  // O guia de 3 etapas do plano saiu: o indicador das 4 etapas da página
+  // marca o Plano como a da vez (pagina.test.tsx)
+  it("sem plano, a escolha mostra cada modelo com a proporção dos potes", async () => {
     render(<SalarioPage />)
 
     const modelos = await screen.findByRole("list", { name: "Modelos" })
-    const etapas = screen.getByRole("list", { name: "Etapas do plano" })
-    const itens = within(etapas).getAllByRole("listitem")
-    expect(itens).toHaveLength(3)
-    expect(itens[0]).toHaveTextContent("Etapa 1: Entradas do salário")
-    expect(itens[1]).toHaveTextContent("Etapa 2: Modelo")
-    expect(itens[2]).toHaveTextContent("Etapa 3: Partes")
-    expect(within(etapas).getAllByRole("listitem")[1]).toHaveAttribute("aria-current", "step")
-    expect(await screen.findByText("Contam como salário: Salário.")).toBeInTheDocument()
+    expect(screen.queryByRole("list", { name: "Etapas do plano" })).not.toBeInTheDocument()
 
     const linha = (nome: string) => within(modelos).getByRole("listitem", { name: nome })
     expect(within(linha("50/30/20")).getByRole("img")).toHaveAccessibleName(
@@ -108,23 +101,17 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     expect(within(linha("Personalizado")).queryByRole("img")).not.toBeInTheDocument()
 
     await usarModelo("Seis potes")
-    expect(within(screen.getByRole("list", { name: "Etapas do plano" })).getAllByRole("listitem")[2]).toHaveAttribute("aria-current", "step")
-
-    // "Alterar entradas" leva às entradas do salário, com o foco na primeira categoria
-    await userEvent.click(screen.getByRole("button", { name: "Alterar entradas" }))
-    expect(document.activeElement).toBe(
-      within(screen.getByRole("region", { name: "Entradas do salário" })).getByRole("checkbox", { name: "Salário" }),
-    )
+    expect(screen.getByLabelText("Percentual de Necessidades")).toHaveValue("55")
   })
 
   it("o 50/30/20 enche o editor, e subir uma parte muda a ordem enviada", async () => {
     render(<SalarioPage />)
     await usarModelo("50/30/20")
 
-    const partes = within(screen.getByRole("list", { name: "Partes do plano" })).getAllByRole("listitem")
+    const partes = within(screen.getByRole("list", { name: "Potes do plano" })).getAllByRole("listitem")
     expect(partes.map((p) => p.getAttribute("aria-label"))).toEqual(["Essenciais", "Dispensáveis", "Guardar"])
     expect(screen.getByLabelText("Percentual de Essenciais")).toHaveValue("50")
-    expect(within(parteNoEditor("Essenciais")).getByLabelText("Para onde vai Essenciais")).toHaveTextContent("Fica na conta do salário")
+    expect(within(parteNoEditor("Essenciais")).getByLabelText("Para onde vai Essenciais")).toHaveTextContent("Fica na conta onde a entrada caiu")
     expect(parteNoEditor("Guardar")).toHaveTextContent("Escolha para onde vai antes de dividir.")
 
     await userEvent.click(screen.getByRole("button", { name: "Subir Guardar" }))
@@ -157,7 +144,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     await userEvent.click(screen.getByLabelText("Para onde vai Guardar"))
     const opcoes = (await screen.findAllByRole("option")).map((o) => o.textContent)
     // SALARIO-76: o Cofrinho Casa é o da meta Viagem e aparece só como a meta
-    expect(opcoes).toEqual(["Fica na conta do salário", "Banco Azul", "Reserva", "Viagem no Cofrinho Casa"])
+    expect(opcoes).toEqual(["Fica na conta onde a entrada caiu", "Banco Azul", "Reserva", "Viagem no Cofrinho Casa"])
     await userEvent.click(screen.getByRole("option", { name: "Viagem no Cofrinho Casa" }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
 
@@ -171,80 +158,14 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     render(<SalarioPage />)
 
     const noResumo = await vi.waitFor(() => parteNoEditor("Guardar"))
-    expect(noResumo).toHaveTextContent("O destino pede R$ 250,00 por mês até 30/06/2027")
-    expect(noResumo).toHaveTextContent("Destino: Viagem")
+    expect(noResumo).toHaveTextContent("A meta pede R$ 250,00 por mês até 30/06/2027")
+    expect(noResumo).toHaveTextContent("Meta Viagem")
     expect(screen.queryByRole("list", { name: "Modelos" })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
     const guardar = parteNoEditor("Guardar")
     expect(guardar).toHaveTextContent("O destino pede R$ 250,00 por mês até 30/06/2027")
     expect(within(guardar).getByLabelText("Para onde vai Guardar")).toHaveTextContent("Destino: Viagem")
-  })
-
-  it("simular R$ 3.000,00 mostra o valor de cada parte e o livre, sem salvar", async () => {
-    comPlano(PLANO_SALVO)
-    post.mockImplementation((() =>
-      resposta({
-        amount: "3000.00",
-        items: [
-          { part_id: null, name: "Essenciais", destination_type: "SALARY_ACCOUNT", destination_name: null, amount: "1500.00", reduced: false, adjusted: false, generates_transaction: false },
-          { part_id: null, name: "Dispensáveis", destination_type: "SALARY_ACCOUNT", destination_name: null, amount: "900.00", reduced: false, adjusted: false, generates_transaction: false },
-          { part_id: null, name: "Guardar", destination_type: "GOAL", destination_name: "Viagem", amount: "600.00", reduced: false, adjusted: false, generates_transaction: true },
-        ],
-        total: "600.00",
-        free: "2400.00",
-      })) as typeof api.post)
-    render(<SalarioPage />)
-    await vi.waitFor(() => parteNoEditor("Guardar"))
-
-    await userEvent.type(screen.getByLabelText("Valor do salário"), "3000")
-    await userEvent.click(screen.getByRole("button", { name: "Simular" }))
-
-    // O valor de cada parte entra na própria legenda do plano
-    await vi.waitFor(() => expect(parteNoEditor("Essenciais")).toHaveTextContent("R$ 1.500,00"))
-    expect(parteNoEditor("Dispensáveis")).toHaveTextContent("R$ 900,00")
-    expect(parteNoEditor("Guardar")).toHaveTextContent("R$ 600,00")
-    // O que fica na conta inclui as partes que ficam nela, e o livre da
-    // legenda é só o que não vai para nenhuma parte
-    const resultado = screen.getByRole("group", { name: "Resultado da simulação" })
-    expect(within(resultado).getByText("Sai em transferências e aportes").parentElement).toHaveTextContent("R$ 600,00")
-    expect(within(resultado).getByText("Fica na conta do salário").parentElement).toHaveTextContent("R$ 2.400,00")
-    expect(within(screen.getByRole("list", { name: "Partes do plano" })).queryByRole("listitem", { name: "Livre" })).not.toBeInTheDocument()
-    // Sem as partes, o backend simula pelo plano salvo, mesmo com um destino inativado depois
-    expect(post).toHaveBeenCalledWith("/salary/simulate/", { amount: "3000.00" })
-    expect(put).not.toHaveBeenCalled()
-  })
-
-  it("só a resposta da última simulação entra na tela", async () => {
-    comPlano(PLANO_SALVO)
-    const pedidos: { amount: string; responder: (dados: unknown) => void }[] = []
-    post.mockImplementation(((_url: string, corpo: { amount: string }) =>
-      new Promise<{ data: unknown }>((resolve) => pedidos.push({ amount: corpo.amount, responder: (dados) => resolve({ data: dados }) }))) as unknown as typeof api.post)
-    const simulacao = (amount: string, livre: string) => ({
-      amount,
-      items: PLANO_SALVO.parts.map((p) => ({ part_id: p.id, name: p.name, destination_type: p.destination_type, destination_name: null, amount: "0.00", reduced: false, adjusted: false, generates_transaction: false })),
-      total: "0.00",
-      free: livre,
-    })
-    render(<SalarioPage />)
-    await vi.waitFor(() => parteNoEditor("Guardar"))
-    const campo = screen.getByLabelText("Valor do salário")
-
-    await userEvent.type(campo, "3000")
-    await userEvent.click(screen.getByRole("button", { name: "Simular" }))
-    await userEvent.clear(campo)
-    await userEvent.type(campo, "1500")
-    await userEvent.click(screen.getByRole("button", { name: "Simular" }))
-    expect(pedidos.map((p) => p.amount)).toEqual(["3000.00", "1500.00"])
-
-    pedidos[1].responder(simulacao("1500.00", "1500.00"))
-    const resultado = await screen.findByRole("group", { name: "Resultado da simulação" })
-    expect(within(resultado).getByText("Fica na conta do salário").parentElement).toHaveTextContent("R$ 1.500,00")
-    pedidos[0].responder(simulacao("3000.00", "3000.00"))
-    await new Promise((resolve) => setTimeout(resolve, 20))
-
-    expect(within(screen.getByRole("group", { name: "Resultado da simulação" })).getByText("Fica na conta do salário").parentElement).toHaveTextContent("R$ 1.500,00")
-    expect(screen.getByRole("button", { name: "Simular" })).toBeEnabled()
   })
 
   it("o erro do backend aparece na parte certa", async () => {
@@ -289,9 +210,9 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     render(<SalarioPage />)
     await usarModelo("Personalizado")
 
-    expect(screen.getByText(/Nenhuma parte ainda/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar parte" }))
-    await userEvent.type(screen.getByLabelText("Nome da parte 1"), "Aluguel")
+    expect(screen.getByText(/Nenhum pote ainda/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
+    await userEvent.type(screen.getByLabelText("Nome do pote 1"), "Aluguel")
     await userEvent.click(within(parteNoEditor("Aluguel")).getByRole("button", { name: "R$" }))
     await userEvent.type(screen.getByLabelText("Valor de Aluguel"), "1200")
     await userEvent.click(screen.getByLabelText("Para onde vai Aluguel"))
@@ -304,11 +225,15 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     ])
   })
 
-  // As categorias saíram do editor: o painel Receitas de salário grava só elas
+  // As categorias saíram do editor: o painel "Categorias de salário" da etapa 2
+  // grava só elas
   it("desmarcar e marcar categorias de salário muda as categorias enviadas", async () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
-    const painel = await screen.findByRole("region", { name: "Entradas do salário" })
+    await userEvent.click(
+      within(screen.getByRole("region", { name: "Entradas" })).getByRole("button", { name: "Categorias de salário" }),
+    )
+    const painel = await screen.findByRole("dialog", { name: "Categorias de salário" })
 
     expect(await within(painel).findByRole("checkbox", { name: "Salário" })).toBeChecked()
     expect(within(painel).getByRole("checkbox", { name: "Freelance" })).not.toBeChecked()
@@ -361,7 +286,7 @@ describe("Destinos das partes agrupados por tipo", { timeout: 15000 }, () => {
     const grupos = within(lista).getAllByRole("group").map((g) => g.getAttribute("aria-labelledby"))
     const rotulos = grupos.map((id) => document.getElementById(id ?? "")?.textContent)
     expect(rotulos).toEqual(["Contas correntes", "Poupanças", "Carteiras", "Investimentos", "Cofrinhos", "Destinos"])
-    expect(within(lista).getAllByRole("option")[0]).toHaveTextContent("Fica na conta do salário")
+    expect(within(lista).getAllByRole("option")[0]).toHaveTextContent("Fica na conta onde a entrada caiu")
   })
 
   it("as contas de cada grupo vêm por nome, sem diferenciar acento nem maiúscula", async () => {

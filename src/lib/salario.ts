@@ -1,3 +1,4 @@
+import { nomeDoMes } from "@/lib/datas"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import type { ModeloDeDivisao, ReferenciaDaParte, ReferenciasDoSalario, RegraDaParte, SaidaDescontada } from "@/types/salario"
 
@@ -242,11 +243,17 @@ export function baseDaPrevia(
 }
 
 // O texto da base das prévias, que diz de onde ela vem: "Simulando com R$
-// 4.200,00", "Com o salário recebido (R$ 3.000,00)" ou "Com a média do seu
-// salário (R$ 3.000,00)"
-export function textoDaBase(base: { centavos: number; origem: OrigemDaBase }): string {
+// 4.200,00", "Com o salário de novembro (R$ 4.437,00)" (PMES-50), "Com o
+// salário recebido (R$ 3.000,00)" ou "Com a média do seu salário (R$ 3.000,00)"
+export function textoDaBase(
+  base: { centavos: number; origem: OrigemDaBase },
+  salarioDoMes?: { month: number; amount: string } | null,
+): string {
   const valor = formatarMoeda(deCentavos(base.centavos))
   if (base.origem === "simulado") return `Simulando com ${valor}`
+  if (base.origem === "recebido" && salarioDoMes && paraCentavos(salarioDoMes.amount) === base.centavos) {
+    return `Com o salário de ${nomeDoMes(salarioDoMes.month)} (${valor})`
+  }
   if (base.origem === "recebido") return `Com o salário recebido (${valor})`
   return `Com a média do seu salário (${valor})`
 }
@@ -254,4 +261,9 @@ export function textoDaBase(base: { centavos: number; origem: OrigemDaBase }): s
 // Centésimos de ponto percentual para o texto ("50%", "33,33%")
 export function textoDoPercentual(centesimos: number): string {
   return `${percentualParaCampo(deCentavos(centesimos))}%`
+}
+
+// PMES-04 e PMES-11: "outubro de 2026", como nas mensagens da API
+export function mesDeAno({ year, month }: { year: number; month: number }): string {
+  return `${nomeDoMes(month)} de ${year}`
 }

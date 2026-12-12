@@ -5,10 +5,10 @@
 
 
 @theme {
-  /* Fontes (AZ-03): as variáveis vêm do next/font no <html> */
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
-  --font-display: var(--font-archivo), var(--font-plex-sans), ui-sans-serif, sans-serif;
+  /* Fontes (AZ-03): Outfit + Inter + JetBrains Mono (variáveis vêm do next/font no <html>) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-display: var(--font-outfit), var(--font-inter), ui-sans-serif, sans-serif;
 
   /* Semânticos do Azimute (DESIGN.md §3) */
   --color-canvas: var(--az-canvas);
@@ -232,9 +232,9 @@ body {
 
 /* Escala tipográfica (AZ-04, DESIGN.md §4): celular primeiro, desktop a partir de 768px */
 @utility display-xl {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.02em;
   font-size: 2rem;
   line-height: 2.375rem;
@@ -245,7 +245,6 @@ body {
 }
 @utility display-l {
   font-family: var(--font-display);
-  font-stretch: 125%;
   font-weight: 600;
   letter-spacing: -0.01em;
   font-size: 1.5rem;
@@ -257,7 +256,6 @@ body {
 }
 @utility display-m {
   font-family: var(--font-display);
-  font-stretch: 125%;
   font-weight: 600;
   letter-spacing: -0.01em;
   font-size: 1.125rem;
@@ -269,7 +267,6 @@ body {
 }
 @utility display-s {
   font-family: var(--font-display);
-  font-stretch: 125%;
   font-weight: 600;
   letter-spacing: -0.01em;
   font-size: 1rem;
@@ -341,6 +338,58 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Movimento do Plano do mês (DESIGN.md §5 e §7.1): só transform, opacity e
+   clip-path. Os componentes só aplicam estas classes sem movimento reduzido. */
+/* motion-enter: os blocos entram em sequência, subindo 10px; o atraso de
+   cada bloco vem no style */
+@utility animate-az-enter {
+  animation: az-subir 500ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes az-subir {
+  from { opacity: 0; transform: translateY(10px); }
+}
+/* motion-fill: o líquido do pote sobe até o nível */
+@utility animate-az-fill {
+  animation: az-encher 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes az-encher {
+  from { transform: translateY(100%); }
+}
+/* motion-draw: o fluxo do dinheiro se desenha da esquerda para a direita */
+@utility animate-az-draw {
+  animation: az-desenhar 900ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+@keyframes az-desenhar {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+/* motion-done: o selo de concluído com um pulso único em volta */
+@utility animate-az-done {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 2px solid var(--az-inflow);
+    pointer-events: none;
+    opacity: 0;
+    animation: az-pulso 900ms ease-out 1;
+  }
+}
+@keyframes az-pulso {
+  from { opacity: 0.6; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.18); }
+}
+/* A onda no topo do líquido, o único movimento contínuo */
+@utility animate-az-onda {
+  animation: az-onda 3.2s linear infinite;
+}
+@keyframes az-onda {
+  from { transform: translateX(0); }
+  to { transform: translateX(-22px); }
 }
 
 @utility animate-spin-slow {

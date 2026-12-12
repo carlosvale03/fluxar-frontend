@@ -9,11 +9,13 @@ import { api } from "@/services/apiClient"
 import type { PlanoDoSalario } from "@/types/salario"
 
 import { usuario } from "../permissoes/acesso"
-import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, PLANO_SALVO, SEM_PLANO, recebimento, referencias, resposta } from "./dados"
+import { CATEGORIAS_DE_RECEITA, CONTAS, METAS, MODELOS, PLANO_SALVO, SEM_PLANO, planoDoMes, referencias, resposta } from "./dados"
 
-// SALARIO-14: as receitas de salário ficam num painel próprio, visível com ou
-// sem plano, que grava só as categorias (PUT /salary/categories/) e relê os
-// salários a dividir
+// SALARIO-14 no fluxo da Partilha, etapa 2: as categorias que contam como
+// salário (para a sugestão das entradas) abrem num painel lateral pelo
+// "Categorias de salário" do cabeçalho da etapa, com ou sem plano. Grava só as
+// categorias (PUT /salary/categories/) e relê o plano do mês. A seção
+// "Entradas do salário" da coluna lateral, que recolhia e abria, saiu (AD-064).
 
 const auth = vi.hoisted(() => ({ user: null as User | null }))
 const estadoDoAuth = () => ({ user: auth.user, isLoading: false, refreshUser: vi.fn() })
@@ -49,147 +51,98 @@ const CATEGORIAS = [
   CATEGORIAS_DE_RECEITA[1],
 ]
 
-let pendentes: () => unknown[]
-
 function comPlano(plano: PlanoDoSalario) {
   const dados: Record<string, unknown> = {
     "/salary/references/": referencias(),
     "/salary/plan/": plano,
     "/salary/models/": MODELOS,
+    "/salary/month-plan/": planoDoMes({ has_plan: plano.has_plan }),
     "/accounts/": CONTAS,
     "/goals/": METAS,
     "/categories/": CATEGORIAS,
   }
-  get.mockImplementation(((url: string) => resposta(url === "/salary/pending/" ? pendentes() : (dados[url] ?? []))) as typeof api.get)
+  get.mockImplementation(((url: string) => resposta(dados[url] ?? [])) as typeof api.get)
 }
 
-const chamadasDosPendentes = () => get.mock.calls.filter(([url]) => url === "/salary/pending/")
-const painel = () => screen.findByRole("region", { name: "Entradas do salário" })
+const chamadasDoMes = () => get.mock.calls.filter(([url]) => url === "/salary/month-plan/")
+
+// "Categorias de salário" fica no cabeçalho da etapa 2 e abre o painel
+async function abrirPainel() {
+  render(<SalarioPage />)
+  const etapa = screen.getByRole("region", { name: "Entradas" })
+  await userEvent.click(within(etapa).getByRole("button", { name: "Categorias de salário" }))
+  const painel = await screen.findByRole("dialog", { name: "Categorias de salário" })
+  await within(painel).findAllByRole("checkbox")
+  return painel
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
   auth.user = usuario()
-  pendentes = () => []
   comPlano(SEM_PLANO)
   put.mockImplementation(((url: string, corpo: unknown) =>
     resposta(url === "/salary/categories/" ? { ...SEM_PLANO, ...(corpo as object) } : { ...PLANO_SALVO, ...(corpo as object) })) as typeof api.put)
 })
 
 // A página inteira é pesada no jsdom quando a suíte roda em paralelo
-describe("Entradas do salário", { timeout: 15000 }, () => {
-  it("sem plano, mostra as categorias de receita com as subcategorias e as salvas marcadas", async () => {
-    render(<SalarioPage />)
-    const receitas = await painel()
+describe("Categorias de salário", { timeout: 15000 }, () => {
+  it("sem plano, o painel mostra as categorias de receita com as subcategorias e as salvas marcadas", async () => {
+    const painel = await abrirPainel()
 
-    expect(receitas).toHaveTextContent("As entradas nestas categorias aparecem para dividir.")
-    const caixas = await within(receitas).findAllByRole("checkbox")
+    expect(painel).toHaveTextContent("As receitas nestas categorias entram na sugestão das entradas de cada mês.")
+    const caixas = within(painel).getAllByRole("checkbox")
     expect(caixas.map((c) => c.getAttribute("id"))).toEqual([
       "categoria-do-salario-cat-salario",
       "categoria-do-salario-cat-bonus",
       "categoria-do-salario-cat-freela",
     ])
-    expect(within(receitas).getByRole("checkbox", { name: "Salário" })).toBeChecked()
-    expect(within(receitas).getByRole("checkbox", { name: "Bônus" })).not.toBeChecked()
-    expect(within(receitas).getByRole("checkbox", { name: "Freelance" })).not.toBeChecked()
+    expect(within(painel).getByRole("checkbox", { name: "Salário" })).toBeChecked()
+    expect(within(painel).getByRole("checkbox", { name: "Bônus" })).not.toBeChecked()
+    expect(within(painel).getByRole("checkbox", { name: "Freelance" })).not.toBeChecked()
   })
 
   it("Salvar só habilita quando a escolha muda", async () => {
-    render(<SalarioPage />)
-    const receitas = await painel()
-    const salvar = await within(receitas).findByRole("button", { name: "Salvar" })
+    const painel = await abrirPainel()
+    const salvar = within(painel).getByRole("button", { name: "Salvar" })
 
     expect(salvar).toBeDisabled()
-    await userEvent.click(within(receitas).getByRole("checkbox", { name: "Freelance" }))
+    await userEvent.click(within(painel).getByRole("checkbox", { name: "Freelance" }))
     expect(salvar).toBeEnabled()
-    await userEvent.click(within(receitas).getByRole("checkbox", { name: "Freelance" }))
+    await userEvent.click(within(painel).getByRole("checkbox", { name: "Freelance" }))
     expect(salvar).toBeDisabled()
   })
 
-  it("salvar envia só as categorias e relê os salários a dividir", async () => {
-    render(<SalarioPage />)
-    const receitas = await painel()
-    await vi.waitFor(() => expect(chamadasDosPendentes()).toHaveLength(1))
-    // Com Freelance marcada, o freela passa a aparecer para dividir
-    pendentes = () => [recebimento({ id: "rec-freela", description: "Freela de outubro", category: "cat-freela", category_name: "Freelance" })]
+  it("salvar envia só as categorias, fecha o painel e relê o plano do mês", async () => {
+    comPlano(PLANO_SALVO)
+    const painel = await abrirPainel()
+    await vi.waitFor(() => expect(chamadasDoMes()).toHaveLength(1))
 
-    await userEvent.click(await within(receitas).findByRole("checkbox", { name: "Freelance" }))
-    await userEvent.click(within(receitas).getByRole("checkbox", { name: "Salário" }))
-    await userEvent.click(within(receitas).getByRole("button", { name: "Salvar" }))
+    await userEvent.click(within(painel).getByRole("checkbox", { name: "Freelance" }))
+    await userEvent.click(within(painel).getByRole("checkbox", { name: "Salário" }))
+    await userEvent.click(within(painel).getByRole("button", { name: "Salvar" }))
 
     await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1))
     expect(put).toHaveBeenCalledWith("/salary/categories/", { salary_categories: ["cat-freela"] })
-    await vi.waitFor(() => expect(chamadasDosPendentes()).toHaveLength(2))
-    expect(await screen.findByRole("list", { name: "Salários a dividir" })).toHaveTextContent("Freela de outubro")
-    expect(toast.success).toHaveBeenCalledWith("Entradas do salário salvas.")
-    // SALARIO-62: salvo, a seção recolhe com o nome escolhido e o foco no "Alterar"
-    const alterar = await within(receitas).findByRole("button", { name: "Alterar entradas do salário" })
-    expect(alterar).toHaveAttribute("aria-expanded", "false")
-    expect(document.activeElement).toBe(alterar)
-    expect(receitas).toHaveTextContent("Freelance")
-    expect(within(receitas).queryByRole("checkbox")).not.toBeInTheDocument()
-    // Aberta de novo, o botão está desabilitado com a nova escolha marcada
-    await userEvent.click(alterar)
-    expect(within(receitas).getByRole("button", { name: "Salvar" })).toBeDisabled()
-    expect(within(receitas).getByRole("checkbox", { name: "Freelance" })).toBeChecked()
+    expect(toast.success).toHaveBeenCalledWith("Categorias de salário salvas.")
+    await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: "Categorias de salário" })).not.toBeInTheDocument())
+    // A sugestão das entradas depende das categorias: o mês é relido
+    await vi.waitFor(() => expect(chamadasDoMes()).toHaveLength(2))
+
+    // Aberto de novo, a nova escolha vem marcada e Salvar desabilitado
+    await userEvent.click(within(screen.getByRole("region", { name: "Entradas" })).getByRole("button", { name: "Categorias de salário" }))
+    const denovo = await screen.findByRole("dialog", { name: "Categorias de salário" })
+    expect(await within(denovo).findByRole("checkbox", { name: "Freelance" })).toBeChecked()
+    expect(within(denovo).getByRole("checkbox", { name: "Salário" })).not.toBeChecked()
+    expect(within(denovo).getByRole("button", { name: "Salvar" })).toBeDisabled()
   })
 
-  it("com categorias escolhidas e salário a dividir, a seção começa recolhida com os nomes e \"Alterar\"", async () => {
-    pendentes = () => [recebimento()]
-    comPlano({ ...SEM_PLANO, salary_categories: ["cat-salario", "cat-bonus"] })
-    render(<SalarioPage />)
-    const receitas = await painel()
+  it("salvar o plano grava só os potes, sem reenviar as categorias", async () => {
+    const painel = await abrirPainel()
 
-    const alterar = await within(receitas).findByRole("button", { name: "Alterar entradas do salário" })
-    expect(alterar).toHaveTextContent("Alterar")
-    expect(alterar).toHaveAttribute("aria-expanded", "false")
-    const conteudo = document.getElementById(alterar.getAttribute("aria-controls")!)
-    expect(conteudo).not.toBeNull()
-    expect(conteudo).not.toBeVisible()
-    expect(receitas).toHaveTextContent("Salário, Bônus")
-    expect(within(receitas).queryByRole("checkbox")).not.toBeInTheDocument()
-
-    await userEvent.click(alterar)
-
-    const recolher = within(receitas).getByRole("button", { name: "Recolher entradas do salário" })
-    expect(recolher).toHaveAttribute("aria-expanded", "true")
-    expect(conteudo).toBeVisible()
-    expect(within(receitas).getByRole("checkbox", { name: "Bônus" })).toBeChecked()
-    await userEvent.click(recolher)
-    expect(within(receitas).queryByRole("checkbox")).not.toBeInTheDocument()
-  })
-
-  it("sem categorias escolhidas, a seção começa aberta mesmo com salário a dividir", async () => {
-    pendentes = () => [recebimento()]
-    comPlano({ ...SEM_PLANO, salary_categories: [] })
-    render(<SalarioPage />)
-    const receitas = await painel()
-
-    expect(await within(receitas).findByRole("checkbox", { name: "Salário" })).not.toBeChecked()
-    expect(within(receitas).getByRole("button", { name: "Recolher entradas do salário" })).toHaveAttribute("aria-expanded", "true")
-  })
-
-  it("com a seção recolhida, \"Escolher entradas do salário\" abre e põe o foco na primeira categoria", async () => {
-    render(<SalarioPage />)
-    const receitas = await painel()
-    await userEvent.click(await within(receitas).findByRole("checkbox", { name: "Freelance" }))
-    await userEvent.click(within(receitas).getByRole("button", { name: "Salvar" }))
-    await within(receitas).findByRole("button", { name: "Alterar entradas do salário" })
-
-    await userEvent.click(await screen.findByRole("button", { name: "Escolher entradas do salário" }))
-
-    expect(within(receitas).getByRole("button", { name: "Recolher entradas do salário" })).toHaveAttribute("aria-expanded", "true")
-    expect(document.activeElement).toBe(within(receitas).getByRole("checkbox", { name: "Salário" }))
-  })
-
-  it("salvar o plano grava só as partes, sem reenviar as categorias", async () => {
-    render(<SalarioPage />)
-    const receitas = await painel()
-
-    await userEvent.click(await within(receitas).findByRole("checkbox", { name: "Freelance" }))
-    await userEvent.click(within(receitas).getByRole("button", { name: "Salvar" }))
+    await userEvent.click(within(painel).getByRole("checkbox", { name: "Freelance" }))
+    await userEvent.click(within(painel).getByRole("button", { name: "Salvar" }))
     await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1))
-    // Salvas, a seção recolhe
-    await within(receitas).findByRole("button", { name: "Alterar entradas do salário" })
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
 
     await userEvent.click(await screen.findByRole("button", { name: "Usar o modelo 50/30/20" }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
@@ -201,45 +154,28 @@ describe("Entradas do salário", { timeout: 15000 }, () => {
 
   it("uma categoria salva que foi inativada não aparece nem vai no envio", async () => {
     comPlano({ ...SEM_PLANO, salary_categories: ["cat-salario", "cat-inativada"] })
-    render(<SalarioPage />)
-    const receitas = await painel()
+    const painel = await abrirPainel()
 
-    const salvar = await within(receitas).findByRole("button", { name: "Salvar" })
-    expect(within(receitas).getByText("1 marcada")).toBeInTheDocument()
+    const salvar = within(painel).getByRole("button", { name: "Salvar" })
+    expect(within(painel).getByText("1 marcada")).toBeInTheDocument()
     expect(salvar).toBeDisabled()
-    await userEvent.click(within(receitas).getByRole("checkbox", { name: "Freelance" }))
+    await userEvent.click(within(painel).getByRole("checkbox", { name: "Freelance" }))
     await userEvent.click(salvar)
 
     await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1))
     expect(put).toHaveBeenCalledWith("/salary/categories/", { salary_categories: ["cat-salario", "cat-freela"] })
   })
 
-  it("sem salário a dividir, explica e leva ao painel com o foco na primeira categoria", async () => {
-    render(<SalarioPage />)
-
-    const faixa = await screen.findByRole("region", { name: "Salário recebido" })
-    expect(await within(faixa).findByText("Nenhum salário a dividir neste mês ou no anterior.")).toBeInTheDocument()
-    expect(faixa).toHaveTextContent("Suas entradas de salário estão em outra categoria?")
-    const receitas = await painel()
-    await within(receitas).findByRole("checkbox", { name: "Salário" })
-
-    await userEvent.click(within(faixa).getByRole("button", { name: "Escolher entradas do salário" }))
-
-    expect(receitas).toContainElement(document.activeElement as HTMLElement)
-    expect(document.activeElement).toBe(within(receitas).getByRole("checkbox", { name: "Salário" }))
-  })
-
-  it("a categoria recusada pelo backend aparece no toast, e a escolha continua", async () => {
+  it("a categoria recusada pelo backend aparece no toast, e a escolha continua no painel", async () => {
     put.mockRejectedValue({ response: { status: 400, data: { salary_categories: ["Categoria não encontrada."] } } })
-    render(<SalarioPage />)
-    const receitas = await painel()
+    const painel = await abrirPainel()
 
-    await userEvent.click(await within(receitas).findByRole("checkbox", { name: "Freelance" }))
-    await userEvent.click(within(receitas).getByRole("button", { name: "Salvar" }))
+    await userEvent.click(within(painel).getByRole("checkbox", { name: "Freelance" }))
+    await userEvent.click(within(painel).getByRole("button", { name: "Salvar" }))
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Categoria não encontrada."))
-    expect(within(receitas).getByRole("checkbox", { name: "Freelance" })).toBeChecked()
-    expect(within(receitas).getByRole("button", { name: "Salvar" })).toBeEnabled()
-    expect(chamadasDosPendentes()).toHaveLength(1)
+    expect(screen.getByRole("dialog", { name: "Categorias de salário" })).toBeInTheDocument()
+    expect(within(painel).getByRole("checkbox", { name: "Freelance" })).toBeChecked()
+    expect(within(painel).getByRole("button", { name: "Salvar" })).toBeEnabled()
   })
 })

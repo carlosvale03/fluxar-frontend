@@ -32,7 +32,7 @@ export const EXPLICACOES_DOS_MODELOS: Record<string, ExplicacaoDoModelo> = {
       {
         nome: "Guardar",
         percentual: "10",
-        significado: "A parte que é sua para ficar; vai para a reserva ou para investimentos antes de qualquer gasto.",
+        significado: "O pote que é seu para ficar; vai para a reserva ou para investimentos antes de qualquer gasto.",
       },
     ],
   },
@@ -91,7 +91,7 @@ export const EXPLICACOES_DOS_MODELOS: Record<string, ExplicacaoDoModelo> = {
     codigo: "personalizado",
     nome: "Personalizado",
     fonte: null,
-    descricao: "Monte as partes do seu jeito. Comece pelo que precisa pagar e pelo que quer guardar.",
+    descricao: "Monte os potes do seu jeito. Comece pelo que precisa pagar e pelo que quer guardar.",
     partes: [],
   },
 }

@@ -14,6 +14,9 @@ export const COR_DO_LIVRE = "bg-muted-foreground/30"
 
 export const corDaParte = (indice: number) => CORES[indice % CORES.length]
 
+// A mesma cor como valor de CSS, para borda, fill de SVG e fundos tingidos
+export const varDaParte = (indice: number) => `var(--az-serie-${(indice % CORES.length) + 1})`
+
 export function PontoDaCor({ className }: { className: string }) {
   return <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full", className)} />
 }
@@ -23,7 +26,7 @@ export function PontoDaCor({ className }: { className: string }) {
 export function BarraDaDivisao({ barra, className }: { barra: Barra; className?: string }) {
   const visiveis = barra.fatias.filter((f) => f.centesimos > 0)
   const descricao = [
-    ...visiveis.map((f) => `${f.nome || "Parte sem nome"} ${textoDoPercentual(f.centesimos)}`),
+    ...visiveis.map((f) => `${f.nome || "Pote sem nome"} ${textoDoPercentual(f.centesimos)}`),
     ...(barra.livre > 0 ? [`Livre ${textoDoPercentual(barra.livre)}`] : []),
   ].join(", ")
 

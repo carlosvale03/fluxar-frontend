@@ -12,19 +12,22 @@ interface EscolhaDoModeloProps {
   referencias: ReferenciasDoSalario | null
   onEscolher: (modelo: ModeloDeDivisao) => void
   onCancelar?: () => void
+  // Já existe um plano salvo: trocar de modelo zera o mapa de categorias (AD-059, AD-061)
+  temPlanoSalvo?: boolean
 }
 
 // SALARIO-01 e SALARIO-57: os três modelos da literatura, cada um com a obra
 // de origem, a proporção das partes e "Como funciona", e o Personalizado.
 // SALARIO-54: ao lado das partes que correspondem a uma classe, quanto essa
 // classe ocupou do salário no histórico. A linha inteira escolhe o modelo.
-export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar }: EscolhaDoModeloProps) {
+// PMES-22: com um plano salvo, avisa antes que as categorias voltam para "A distribuir".
+export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, temPlanoSalvo }: EscolhaDoModeloProps) {
   return (
     <div role="region" aria-label="Escolha do modelo" className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-0.5">
           <h3 className="text-sm font-medium">Escolha um modelo</h3>
-          <p className="text-sm text-muted-foreground">Comece por um modelo conhecido e ajuste as partes depois.</p>
+          <p className="text-sm text-muted-foreground">Comece por um modelo conhecido e ajuste os potes depois.</p>
         </div>
         {onCancelar && (
           <Button variant="ghost" className="h-10 shrink-0 rounded-md px-3 self-start" onClick={onCancelar}>
@@ -32,6 +35,12 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar }
           </Button>
         )}
       </div>
+
+      {temPlanoSalvo && (
+        <p role="note" className="rounded-md bg-warn/10 px-3 py-2 text-sm text-warn">
+          As categorias voltam para A distribuir com as sugestões do novo modelo.
+        </p>
+      )}
 
       {modelos === null ? (
         <div className="space-y-2">
@@ -52,7 +61,7 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar }
                 <div className="min-w-0 flex-1 space-y-2.5">
                   <div className="space-y-0.5">
                     <p className="text-sm font-medium">{modelo.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[13px] text-muted-foreground">
                       {modelo.book ? (
                         <>
                           {modelo.author}, <em>{modelo.book}</em>
@@ -72,7 +81,7 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar }
                           null,
                         )}
                       />
-                      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
                         {modelo.parts.map((parte, indice) => {
                           const historico = porcentagemNoHistorico(parte.reference, referencias)
                           return (

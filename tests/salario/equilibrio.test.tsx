@@ -170,31 +170,31 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
     expect(campo("Essenciais").parentElement).toHaveTextContent("%")
 
     // Com 100% já repartidos, a parte nova começa vazia
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar parte" }))
-    expect(screen.getByLabelText("Percentual de parte 4")).toHaveValue("")
-    expect(document.activeElement).toBe(screen.getByLabelText("Nome da parte 4"))
-    await userEvent.click(screen.getByRole("button", { name: "Remover parte 4" }))
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
+    expect(screen.getByLabelText("Percentual de pote 4")).toHaveValue("")
+    expect(document.activeElement).toBe(screen.getByLabelText("Nome do pote 4"))
+    await userEvent.click(screen.getByRole("button", { name: "Remover pote 4" }))
 
     await userEvent.click(screen.getByRole("button", { name: "Travar Essenciais" }))
     await userEvent.click(screen.getByRole("button", { name: "Travar Dispensáveis" }))
     await digitar("Guardar", "7,5")
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar parte" }))
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
 
-    expect(screen.getByLabelText("Percentual de parte 4")).toHaveValue("12,5")
-    expect(document.activeElement).toBe(screen.getByLabelText("Nome da parte 4"))
+    expect(screen.getByLabelText("Percentual de pote 4")).toHaveValue("12,5")
+    expect(document.activeElement).toBe(screen.getByLabelText("Nome do pote 4"))
     expect(screen.getByText(/^Soma: 100%/)).toBeInTheDocument()
     await userEvent.keyboard("Viagem")
-    expect(screen.getByLabelText("Nome da parte 4")).toHaveValue("Viagem")
+    expect(screen.getByLabelText("Nome do pote 4")).toHaveValue("Viagem")
   })
 
   it("no Personalizado, a primeira parte começa com 100%", async () => {
     render(<SalarioPage />)
     await userEvent.click(await screen.findByRole("button", { name: "Usar o modelo Personalizado" }))
 
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar parte" }))
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
 
-    expect(screen.getByLabelText("Percentual de parte 1")).toHaveValue("100")
-    expect(document.activeElement).toBe(screen.getByLabelText("Nome da parte 1"))
+    expect(screen.getByLabelText("Percentual de pote 1")).toHaveValue("100")
+    expect(document.activeElement).toBe(screen.getByLabelText("Nome do pote 1"))
   })
 
   it("depois de remover uma parte, a próxima edição volta a somar 100%", async () => {
@@ -280,8 +280,8 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
   it("as partes em R$ nunca são ajustadas, e as travas não vão para o plano", async () => {
     render(<SalarioPage />)
     await userEvent.click(await screen.findByRole("button", { name: "Usar o modelo 50/30/20" }))
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar parte" }))
-    await userEvent.type(screen.getByLabelText("Nome da parte 4"), "Aluguel")
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
+    await userEvent.type(screen.getByLabelText("Nome do pote 4"), "Aluguel")
     await userEvent.click(within(screen.getByRole("listitem", { name: "Aluguel" })).getByRole("button", { name: "R$" }))
     await userEvent.type(screen.getByLabelText("Valor de Aluguel"), "800")
     await userEvent.tab()
@@ -297,7 +297,7 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
     const partes = (put.mock.calls[0][1] as { parts: Record<string, unknown>[] }).parts
     expect(partes.map((p) => p.value)).toEqual(["40.00", "40.00", "20.00", "800.00"])
     for (const enviada of partes) {
-      expect(Object.keys(enviada).sort()).toEqual(["account", "destination_type", "goal", "name", "reference", "rule_type", "value"])
+      expect(Object.keys(enviada).sort()).toEqual(["account", "destination_type", "extra_accounts", "goal", "name", "reference", "rule_type", "value"])
     }
   })
 })

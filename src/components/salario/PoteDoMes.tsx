@@ -1,0 +1,502 @@
+"use client"
+
+import { useEffect, useId, useRef, useState } from "react"
+import { AnimatePresence, motion } from "framer-motion"
+import { AlertTriangle, ArrowRightLeft, ChevronDown, Landmark, Plus } from "lucide-react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { BarraDeRota } from "@/components/ui/medicao"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
+import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
+import { ContasDoPote, FICA_NA_CONTA_DA_ENTRADA, ondeOPoteGuarda, type DestinoDoPote } from "@/components/salario/ContasDoPote"
+import { LinhaDaExplicacao, SobreAParte } from "@/components/salario/SobreOModelo"
+import { useMovimentoReduzido } from "@/hooks/use-midia"
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
+import { tratarErro } from "@/lib/erros"
+import { cn } from "@/lib/utils"
+import { salarioService } from "@/services/salario"
+import type { GastoPlanejado, MesDoPlano, ParteDoPlanoDoMes, PlanoDoMes } from "@/types/salario"
+
+// Uma categoria do plano, com o pote atual: o id, null para "Fora dos potes"
+// e undefined para "A distribuir"
+export interface CategoriaParaOPote {
+  id: string
+  name: string
+  part: string | null | undefined
+}
+
+interface PoteDoMesProps {
+  parte: ParteDoPlanoDoMes
+  // A posição do pote no plano, que escolhe a cor (a mesma da etapa 1)
+  indice: number
+  // A regra do pote no plano de divisão ("55%" ou "R$ 500,00")
+  regra?: string | null
+  // O modelo do plano, para a explicação do pote (a mesma da etapa 1)
+  codigoDoModelo?: string | null
+  // Os potes do plano, na ordem, para "Mudar de pote"
+  potes: { id: string; name: string }[]
+  // PMES-21: todas as categorias do plano; as que já estão no pote ficam fora
+  categorias: CategoriaParaOPote[]
+  mes: MesDoPlano
+  // PLANO-25: falso nos meses passados
+  editavel: boolean
+  // O plano do mês que a API devolveu depois de um ajuste
+  onPlano: (plano: PlanoDoMes) => void
+  // Uma categoria mudou de pote: o plano do mês é relido
+  onMovida: () => void
+  onAbrirGasto?: (gasto: GastoPlanejado) => void
+  // Abre já na montagem (no desktop, os potes com categorias); o pote que
+  // passa do valor vem aberto sempre
+  abertoDeInicio?: boolean
+  // AD-066: o destino do pote no plano salvo (as contas ou a meta)
+  destino?: DestinoDoPote | null
+  // Alguma entrada do mês já foi dividida: mostra quanto chegou às contas do pote
+  comDivisao?: boolean
+}
+
+// AD-065 e AD-066: depois de alguma divisão no mês, "R$ X já transferidos de
+// R$ Y" ou, quando a divisão descontou saídas do pote, "R$ X transferidos +
+// R$ Z já gastos = R$ X+Z de R$ Y"
+function JaTransferido({ parte, comDivisao }: { parte: ParteDoPlanoDoMes; comDivisao: boolean }) {
+  if (!comDivisao || parte.transferred === undefined || parte.amount === null) return null
+  const jaGasto = paraCentavos(parte.already_spent ?? "0")
+  const valor = (texto: string, forte = false) => (
+    <span className={cn("font-mono tabular-nums", forte && "font-medium text-fg")}>{texto}</span>
+  )
+  return (
+    <p className="flex items-center gap-1.5 text-[14px] text-fg-secondary">
+      <ArrowRightLeft aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+      {jaGasto > 0 ? (
+        <span>
+          {valor(formatarMoeda(parte.transferred), true)} transferidos + {valor(formatarMoeda(deCentavos(jaGasto)), true)} já
+          gastos = {valor(formatarMoeda(deCentavos(paraCentavos(parte.transferred) + jaGasto)), true)} de{" "}
+          {valor(formatarMoeda(parte.amount))}
+        </span>
+      ) : (
+        <span>
+          {valor(formatarMoeda(parte.transferred), true)} já transferidos de {valor(formatarMoeda(parte.amount))}
+        </span>
+      )}
+    </p>
+  )
+}
+
+// AD-066 e AD-068: num pote com mais de uma conta, uma linha por conta com o
+// papel dela e quanto cabe nela no mês ("Banco Inter · recebe as
+// transferências · R$ 1.940,35") e, quando já chegou dinheiro nela, "R$ X de
+// R$ Y já está nela". Substitui a lista das contas do pote
+function DivisaoNasContas({ parte }: { parte: ParteDoPlanoDoMes }) {
+  const contas = parte.accounts_split ?? []
+  if (contas.length < 2) return null
+  return (
+    <ul aria-label={`Quanto cabe em cada conta de ${parte.name}`} className="space-y-0.5 text-[14px]">
+      {contas.map((conta) => (
+        <li key={conta.id} className="flex flex-wrap items-center gap-x-1.5">
+          <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+          <span className="font-medium">{conta.name}</span>
+          <span className="text-[13px] text-fg-secondary">
+            · {conta.primary ? "recebe as transferências" : "também guarda"} ·
+          </span>
+          <span className="font-mono font-medium tabular-nums">{formatarMoeda(conta.amount)}</span>
+          {paraCentavos(conta.received) > 0 && (
+            <span className="text-[13px] text-fg-secondary">
+              (<span className="font-mono tabular-nums">{formatarMoeda(conta.received)}</span> de{" "}
+              <span className="font-mono tabular-nums">{formatarMoeda(conta.amount)}</span> já está nela)
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const quantidadeDeCategorias = (n: number) => `${n} ${n === 1 ? "categoria" : "categorias"}`
+
+// PMES-60 e o "Pote" do DESIGN.md: recipiente na cor do pote com o líquido
+// no nível do previsto sobre o valor, limitado a 100%, e a onda no topo. Acima
+// do valor, borda e líquido em alerta. O nível sobe por transform (motion-fill).
+function NivelDoPote({ indice, nivel, passa }: { indice: number; nivel: number; passa: boolean }) {
+  const reduzido = useMovimentoReduzido()
+  const recipiente = useRef<HTMLSpanElement>(null)
+  // A onda só roda com o pote na tela
+  const [visivel, setVisivel] = useState(true)
+
+  useEffect(() => {
+    const alvo = recipiente.current
+    if (!alvo || typeof IntersectionObserver === "undefined") return
+    const observador = new IntersectionObserver(([entrada]) => setVisivel(entrada.isIntersecting))
+    observador.observe(alvo)
+    return () => observador.disconnect()
+  }, [])
+
+  const cor = passa ? "var(--az-warn)" : varDaParte(indice)
+
+  return (
+    <span
+      ref={recipiente}
+      aria-hidden="true"
+      data-pote=""
+      className="relative block h-[52px] w-11 shrink-0 overflow-hidden rounded-[10px_10px_14px_14px] border-2 bg-canvas"
+      style={{ borderColor: cor }}
+    >
+      <span
+        data-nivel={nivel}
+        className={cn(
+          "absolute inset-0 block opacity-85",
+          passa ? "bg-warn" : corDaParte(indice),
+          !reduzido && "animate-az-fill transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
+        )}
+        style={{ transform: `translateY(${100 - nivel}%)` }}
+      >
+        {nivel > 0 && (
+          <svg
+            viewBox="0 0 88 10"
+            className={cn("absolute -top-2 left-0 h-2.5 w-[88px]", !reduzido && visivel && "animate-az-onda")}
+            style={{ fill: cor }}
+          >
+            <path d="M0 6 Q 5.5 0 11 6 T 22 6 T 33 6 T 44 6 T 55 6 T 66 6 T 77 6 T 88 6 V10 H0 Z" />
+          </svg>
+        )}
+      </span>
+    </span>
+  )
+}
+
+// PMES-21: a lista das categorias que não estão no pote; escolher uma move
+// a categoria para ele, para todos os meses
+function AdicionarCategorias({
+  parte,
+  categorias,
+  onMovida,
+  compacto = false,
+}: {
+  parte: { id: string; name: string }
+  categorias: CategoriaParaOPote[]
+  onMovida: () => void
+  // No pote de guardar, o gatilho é discreto, na linha compacta
+  compacto?: boolean
+}) {
+  const [aberta, setAberta] = useState(false)
+  const [gravando, setGravando] = useState(false)
+  const idDoRotulo = useId()
+  const fora = categorias
+    .filter((c) => c.part !== parte.id)
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }))
+
+  const adicionar = async (categoria: CategoriaParaOPote) => {
+    setGravando(true)
+    try {
+      await salarioService.moverCategoria(categoria.id, parte.id)
+      toast.success("Salvo para os próximos meses.")
+      setAberta(false)
+      onMovida()
+    } catch (erro) {
+      tratarErro(erro, { mensagemPadrao: "Não foi possível mudar o pote da categoria. Tente de novo." })
+    } finally {
+      setGravando(false)
+    }
+  }
+
+  return (
+    <Popover open={aberta} onOpenChange={setAberta}>
+      <PopoverTrigger asChild>
+        {compacto ? (
+          <Button
+            variant="ghost"
+            className="h-10 px-2 text-[13px] font-normal text-fg-secondary underline-offset-4 hover:underline"
+            aria-label={`Adicionar categorias a ${parte.name}`}
+          >
+            <Plus aria-hidden /> Adicionar categorias
+          </Button>
+        ) : (
+          <Button variant="outline" className="h-10 text-[14px]">
+            <Plus aria-hidden /> Adicionar categorias
+          </Button>
+        )}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 p-1.5">
+        <p id={idDoRotulo} className="px-2.5 pb-1.5 pt-1 text-[13px] font-medium text-fg-muted">
+          Adicionar a {parte.name}
+        </p>
+        {fora.length ? (
+          <ul aria-labelledby={idDoRotulo} aria-busy={gravando || undefined} className="max-h-72 space-y-0.5 overflow-y-auto">
+            {fora.map((categoria) => (
+              <li key={categoria.id}>
+                <button
+                  type="button"
+                  disabled={gravando}
+                  onClick={() => void adicionar(categoria)}
+                  className="flex min-h-10 w-full items-center rounded-md px-2.5 py-1.5 text-left text-[14px] outline-none transition-colors duration-fast hover:bg-elevated focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {categoria.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-2.5 py-2 text-sm text-fg-secondary">Todas as categorias já estão neste pote.</p>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+// Fluxo da Partilha, etapa 3, o pote de guardar (sem categoria de gasto,
+// AD-066): uma linha compacta com o valor do pote e para onde o dinheiro vai,
+// "Guardado em Mercado Pago", sem tratar a falta de categorias como
+// pendência; "Adicionar categorias" fica discreto (PMES-31)
+function PoteVazio({
+  parte,
+  indice,
+  regra,
+  codigoDoModelo,
+  categorias,
+  editavel,
+  onMovida,
+  destino,
+  comDivisao = false,
+}: Pick<
+  PoteDoMesProps,
+  "parte" | "indice" | "regra" | "codigoDoModelo" | "categorias" | "editavel" | "onMovida" | "destino" | "comDivisao"
+>) {
+  const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
+  const guardado =
+    ondeOPoteGuarda(destino, parte.accounts) ??
+    (destino?.destination_type === "SALARY_ACCOUNT"
+      ? FICA_NA_CONTA_DA_ENTRADA
+      : "Sem conta escolhida")
+  return (
+    <section aria-label={parte.name} data-pote-vazio="" className="space-y-1 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span aria-hidden className={cn("h-3 w-3 shrink-0 rounded-full", corDaParte(indice))} />
+          <h3 className="m-0 text-[15px] font-semibold">{parte.name}</h3>
+          {regra && <span className="font-mono text-[14px] text-fg-secondary tabular-nums">{regra}</span>}
+          <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-2" />
+          <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-fg-secondary">
+            <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+            {guardado}
+          </span>
+          {editavel && <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} compacto />}
+        </span>
+        <span className="flex items-baseline gap-4">
+          {comGasto && (
+            <span className="text-[14px] text-fg-secondary">
+              Já saiu <span className="font-mono text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
+            </span>
+          )}
+          <span className="font-mono text-[16px] font-medium tabular-nums">
+            {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
+          </span>
+        </span>
+      </div>
+      <div className="pl-[22px] empty:hidden">
+        <JaTransferido parte={parte} comDivisao={comDivisao} />
+      </div>
+    </section>
+  )
+}
+
+// PMES-21, PMES-25 a PMES-27, PMES-30, PMES-34 e PMES-60 (com PLANO-14,
+// PLANO-22 e PLANO-33) no fluxo da Partilha, etapa 3: um pote do mês, numa
+// linha da lista de potes (sem cartão). A linha-resumo traz o nível, o nome,
+// a regra, a barra do previsto, o valor, o livre ou "Passa R$ X" e o que já
+// saiu; abaixo, a explicação do pote. Abre e fecha as categorias, e vem
+// aberto quando o previsto passa do valor. Sem categoria, vira a linha
+// compacta.
+export function PoteDoMes(props: PoteDoMesProps) {
+  if (!props.parte.categories.length) return <PoteVazio {...props} />
+  return <PoteComCategorias {...props} />
+}
+
+function PoteComCategorias({
+  parte,
+  indice,
+  regra,
+  codigoDoModelo,
+  potes,
+  categorias,
+  mes,
+  editavel,
+  onPlano,
+  onMovida,
+  onAbrirGasto,
+  abertoDeInicio = false,
+  destino,
+  comDivisao = false,
+}: PoteDoMesProps) {
+  const reduzido = useMovimentoReduzido()
+  const idDoCorpo = useId()
+  const passa = parte.excess !== null && paraCentavos(parte.excess) > 0
+  const [aberto, setAberto] = useState(passa || abertoDeInicio)
+  const [passavaAntes, setPassavaAntes] = useState(passa)
+
+  // PMES-26: o pote que passa a estourar depois de um ajuste se abre
+  if (passa !== passavaAntes) {
+    setPassavaAntes(passa)
+    if (passa) setAberto(true)
+  }
+
+  const valor = parte.amount !== null ? paraCentavos(parte.amount) : 0
+  const previsto = paraCentavos(parte.forecast_total)
+  const razao = valor > 0 ? Math.min(previsto / valor, 1) : previsto > 0 ? 1 : 0
+  // AD-069: o comprometido é parte do previsto e vem na frente da barra
+  const comprometido = paraCentavos(parte.committed ?? "0")
+  const razaoComprometida = valor > 0 ? Math.min(comprometido / valor, 1) : comprometido > 0 ? 1 : 0
+  const nivel = Math.round(razao * 1000) / 10
+  // PMES-30: o que já saiu e a barra só com gasto no mês
+  const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
+
+  const situacao = passa ? `passa ${formatarMoeda(parte.excess)}` : `livre ${parte.free === null ? "—" : formatarMoeda(parte.free)}`
+  const rotulo = `${parte.name}: previsto ${formatarMoeda(parte.forecast_total)} de ${
+    parte.amount === null ? "—" : formatarMoeda(parte.amount)
+  }, ${situacao}`
+
+  return (
+    <section aria-label={parte.name} className="py-3">
+      <h3 className="m-0">
+        <button
+          type="button"
+          aria-label={rotulo}
+          aria-expanded={aberto}
+          aria-controls={idDoCorpo}
+          onClick={() => setAberto((a) => !a)}
+          className="-mx-2 grid w-[calc(100%+1rem)] cursor-pointer grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[44px_minmax(0,1fr)_auto_20px] sm:gap-5"
+        >
+          <NivelDoPote indice={indice} nivel={nivel} passa={passa} />
+
+          <span className="flex min-w-0 flex-col gap-2">
+            <span className="flex flex-wrap items-baseline gap-x-2.5">
+              <span className="text-[16px] font-semibold leading-[22px]">{parte.name}</span>
+              {regra && <span className="font-mono text-[14px] text-fg-secondary tabular-nums">{regra}</span>}
+            </span>
+            {/* A barra do previsto na cor do pote, com o comprometido na frente,
+                em cor cheia; muda por transform */}
+            <span className="relative block h-1.5 overflow-hidden rounded-full bg-elevated">
+              <span
+                data-barra-do-previsto=""
+                className={cn(
+                  "absolute inset-0 block origin-left rounded-full",
+                  passa ? "bg-warn" : corDaParte(indice),
+                  comprometido > 0 && "opacity-45",
+                  !reduzido && "transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
+                )}
+                style={{ transform: `scaleX(${razao})` }}
+              />
+              {comprometido > 0 && (
+                <span
+                  data-barra-do-comprometido=""
+                  className={cn(
+                    "absolute inset-0 block origin-left rounded-full",
+                    passa ? "bg-warn" : corDaParte(indice),
+                    !reduzido && "transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
+                  )}
+                  style={{ transform: `scaleX(${razaoComprometida})` }}
+                />
+              )}
+            </span>
+            <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-fg-secondary">
+              <span>
+                Previsto <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.forecast_total)}</span>
+              </span>
+              {comprometido > 0 && (
+                <span>
+                  Comprometido{" "}
+                  <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.committed)}</span>
+                </span>
+              )}
+              {comGasto && (
+                <span>
+                  Já saiu <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
+                </span>
+              )}
+              <span>{quantidadeDeCategorias(parte.categories.length)}</span>
+            </span>
+          </span>
+
+          <span className="flex flex-col items-end gap-1">
+            <span className="font-mono text-[16px] font-medium leading-[22px] tabular-nums">
+              {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
+            </span>
+            {passa ? (
+              // PMES-26 e PMES-34: fundo tingido e ícone, sem listra lateral
+              <span
+                data-excesso=""
+                className="inline-flex items-center gap-1 rounded-md bg-warn/12 px-2 py-0.5 font-mono text-[14px] text-warn tabular-nums"
+              >
+                <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
+                Passa {formatarMoeda(parte.excess)}
+              </span>
+            ) : (
+              parte.free !== null && (
+                <span
+                  className={cn(
+                    "font-mono text-[14px] tabular-nums",
+                    paraCentavos(parte.free) < 0 ? "text-outflow" : "text-inflow",
+                  )}
+                >
+                  Livre {formatarMoeda(parte.free)}
+                </span>
+              )
+            )}
+          </span>
+
+          <ChevronDown
+            aria-hidden
+            className={cn("hidden h-5 w-5 text-fg-secondary transition-transform duration-base sm:block", aberto && "rotate-180")}
+          />
+        </button>
+      </h3>
+
+      <div className="space-y-1 pl-[60px] sm:pl-[64px]">
+        {(parte.accounts_split?.length ?? 0) > 1 ? (
+          <DivisaoNasContas parte={parte} />
+        ) : (
+          <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
+        )}
+        <JaTransferido parte={parte} comDivisao={comDivisao} />
+        <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
+        {comGasto && previsto > 0 && (
+          <BarraDeRota nome="Já saiu do previsto" gasto={parte.spent!} limite={parte.forecast_total} className="max-w-md" />
+        )}
+      </div>
+
+      <AnimatePresence initial={false}>
+        {aberto && (
+          <motion.div
+            key="categorias"
+            id={idDoCorpo}
+            initial={reduzido ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduzido ? undefined : { opacity: 0, y: -6, transition: { duration: 0.12, ease: "easeIn" } }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="mt-2 border-t border-border-subtle sm:ml-[64px]"
+          >
+            <ul aria-label={`Categorias de ${parte.name}`} className="divide-y divide-border-subtle">
+              {parte.categories.map((categoria) => (
+                <CategoriaDoPlano
+                  key={categoria.category}
+                  categoria={categoria}
+                  potes={potes}
+                  mes={mes}
+                  editavel={editavel}
+                  onPlano={onPlano}
+                  onMovida={onMovida}
+                  onAbrirGasto={onAbrirGasto}
+                  contas={parte.accounts}
+                />
+              ))}
+            </ul>
+            {editavel && (
+              <div className="flex justify-end pt-2">
+                <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} />
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  )
+}

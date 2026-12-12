@@ -3,10 +3,11 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { format } from "date-fns"
-import { AlertTriangle, ArrowDown, ArrowUp, Lock, LockOpen, Plus, Save, Shuffle, Trash2 } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Lock, LockOpen, Plus, Save, Shuffle, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { BarraDaDivisao, PontoDaCor, corDaParte } from "@/components/salario/BarraDaDivisao"
+import { FICA_NA_CONTA_DA_ENTRADA } from "@/components/salario/ContasDoPote"
 import { SobreAParte } from "@/components/salario/SobreOModelo"
 import {
   AlertDialog,
@@ -19,6 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { MoneyInput } from "@/components/ui/money-input"
 import {
@@ -48,6 +50,7 @@ import { salarioService } from "@/services/salario"
 import { AccountType, type Account } from "@/types/accounts"
 import type { Goal } from "@/types/goals"
 import type {
+  ContaDoPote,
   ParteEnviada,
   PlanoDoSalario,
   ReferenciaDaParte,
@@ -58,6 +61,8 @@ import type {
 
 // Uma parte como chega ao editor: do plano salvo ou de um modelo
 export interface ParteInicial {
+  // AD-059: só as partes do plano salvo têm id
+  id?: string
   name: string
   rule_type: RegraDaParte
   value: string
@@ -65,6 +70,9 @@ export interface ParteInicial {
   account?: string | null
   goal?: string | null
   destination_name?: string | null
+  // AD-066: as contas do pote e as contas a mais (sem a primeira)
+  accounts?: ContaDoPote[]
+  extra_accounts?: string[]
   reference: ReferenciaDaParte
   goal_monthly_needed?: string | null
   goal_target_date?: string | null
@@ -78,11 +86,13 @@ interface Rascunho {
   valor: string
   // "SALARY_ACCOUNT", "ACCOUNT:<id>", "GOAL:<id>" ou "" (sem destino)
   destino: string
+  // AD-066: as contas que também guardam o dinheiro do pote, além da primeira
+  extras: string[]
   reference: ReferenciaDaParte
   inicial: ParteInicial | null
 }
 
-type ErrosDaParte = Partial<Record<"name" | "value" | "destination", string>>
+type ErrosDaParte = Partial<Record<"name" | "value" | "destination" | "extras", string>>
 
 const CONTA_DO_SALARIO = "SALARY_ACCOUNT"
 let proximaChave = 0
@@ -102,6 +112,7 @@ function rascunhoDe(parte: ParteInicial): Rascunho {
     rule_type: parte.rule_type,
     valor: parte.rule_type === "PERCENT" ? percentualParaCampo(parte.value) : parte.value,
     destino: destinoDaParte(parte),
+    extras: parte.extra_accounts ?? (parte.accounts ?? []).filter((c) => !c.primary).map((c) => c.id),
     reference: parte.reference,
     inicial: parte,
   }
@@ -109,13 +120,20 @@ function rascunhoDe(parte: ParteInicial): Rascunho {
 
 // O que conta como mudança no editor, para pedir confirmação ao trocar de modelo
 const assinatura = (partes: Rascunho[]) =>
-  JSON.stringify(partes.map((p) => [p.name, p.rule_type, p.valor, p.destino]))
+  JSON.stringify(partes.map((p) => [p.name, p.rule_type, p.valor, p.destino, p.extras]))
 
 function destinoEnviado(destino: string): Pick<ParteEnviada, "destination_type" | "account" | "goal"> {
   if (destino === CONTA_DO_SALARIO) return { destination_type: "SALARY_ACCOUNT", account: null, goal: null }
   if (destino.startsWith("ACCOUNT:")) return { destination_type: "ACCOUNT", account: destino.slice(8), goal: null }
   if (destino.startsWith("GOAL:")) return { destination_type: "GOAL", account: null, goal: destino.slice(5) }
   return { destination_type: null, account: null, goal: null }
+}
+
+// AD-066: as contas a mais só valem no pote com destino em conta, sem repetir a primeira
+function extrasEnviadas(parte: Rascunho): string[] {
+  if (!parte.destino.startsWith("ACCOUNT:")) return []
+  const primeira = parte.destino.slice(8)
+  return parte.extras.filter((id) => id !== primeira)
 }
 
 // O valor da parte para a API, ou null quando o campo não tem um valor
@@ -177,16 +195,82 @@ function pedidoDaMeta(parte: Rascunho, metas: Goal[]): { mensal: string; data: s
   return null
 }
 
+// AD-066: as contas que também guardam o dinheiro do pote, além da primeira,
+// que recebe as transferências. Lista de contas ativas com caixa de marcar,
+// sem a primeira, aberta por um botão com quantas estão marcadas
+function ContasAMais({
+  rotulo,
+  chave,
+  primeira,
+  grupos,
+  marcadas,
+  aberta,
+  onAlternar,
+  onMarcar,
+}: {
+  rotulo: string
+  chave: string
+  primeira: string
+  grupos: { rotulo: string; contas: Account[] }[]
+  marcadas: string[]
+  aberta: boolean
+  onAlternar: () => void
+  onMarcar: (id: string, marcar: boolean) => void
+}) {
+  const contas = grupos.flatMap((g) => g.contas).filter((c) => c.id !== primeira)
+  const quantas = marcadas.filter((id) => contas.some((c) => c.id === id)).length
+  const idDaLista = `contas-a-mais-${chave}`
+  if (!contas.length) return null
+  return (
+    <div className="pl-[18px] pr-12">
+      <Button
+        type="button"
+        variant="ghost"
+        className="-ml-2 h-10 gap-1.5 px-2 text-[14px] font-medium text-fg-secondary"
+        aria-expanded={aberta}
+        aria-controls={idDaLista}
+        aria-label={`Outras contas de ${rotulo}`}
+        onClick={onAlternar}
+      >
+        {quantas ? `Também guarda em ${quantas} ${quantas === 1 ? "conta" : "contas"}` : "Outras contas do pote"}
+        <ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform duration-fast", aberta && "rotate-180")} />
+      </Button>
+      {aberta && (
+        <fieldset id={idDaLista} className="mt-1 rounded-md bg-elevated p-2">
+          <legend className="sr-only">Contas que também guardam {rotulo}</legend>
+          <p className="px-2 pb-1 text-[13px] text-fg-secondary">
+            A primeira conta recebe as transferências. Marque as que também guardam o dinheiro deste pote.
+          </p>
+          <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+            {contas.map((conta) => {
+              const id = `${idDaLista}-${conta.id}`
+              return (
+                <li key={conta.id}>
+                  <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[14px] hover:bg-surface">
+                    <Checkbox
+                      id={id}
+                      checked={marcadas.includes(conta.id)}
+                      onCheckedChange={(marcar) => onMarcar(conta.id, marcar === true)}
+                    />
+                    <span className="min-w-0 truncate">{conta.name}</span>
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        </fieldset>
+      )}
+    </div>
+  )
+}
+
 interface EditorDoPlanoProps {
   partesIniciais: ParteInicial[]
   contas: Account[]
   metas: Goal[]
   referencias: ReferenciasDoSalario | null
-  // SALARIO-63: o campo da simulação, o mesmo do resumo
-  valorSimulado: string
-  onValorSimulado: (valor: string) => void
-  // O salário recebido mais recente, base das prévias sem valor simulado
-  valorRecebido?: string
+  // O salário do mês na tela, base das prévias; sem ele, a média
+  salarioDoMes?: { month: number; amount: string } | null
   onSalvo: (plano: PlanoDoSalario) => void
   onTrocarModelo: () => void
   // Com plano salvo: volta ao plano como estava
@@ -206,9 +290,7 @@ export function EditorDoPlano({
   contas,
   metas,
   referencias,
-  valorSimulado,
-  onValorSimulado,
-  valorRecebido,
+  salarioDoMes = null,
   onSalvo,
   onTrocarModelo,
   onCancelar,
@@ -223,6 +305,10 @@ export function EditorDoPlano({
   const listaDePartes = useRef<HTMLOListElement>(null)
   // SALARIO-59: partes percentuais travadas, fora dos ajustes
   const [travadas, setTravadas] = useState<Set<string>>(() => new Set())
+  // AD-066: os potes com a lista de contas a mais aberta; abre já nos que têm alguma
+  const [extrasAbertas, setExtrasAbertas] = useState<Set<string>>(
+    () => new Set(partes.filter((p) => extrasEnviadas(p).length > 0).map((p) => p.chave)),
+  )
   // SALARIO-58: a edição de percentual em curso, com as partes como estavam
   // quando ela começou; recomeça ao sair do campo ou mudar outra coisa
   const edicao = useRef<EdicaoDoPercentual | null>(null)
@@ -260,7 +346,7 @@ export function EditorDoPlano({
   // O cofrinho de cada meta, pelo nome da conta, quando a conta está na lista
   const cofrinhoDaMeta = (meta: Goal) => contas.find((c) => c.id === meta.account)?.name
 
-  const baseDaBarra = baseDaPrevia(valorSimulado, valorRecebido, referencias?.history.salary_average)
+  const baseDaBarra = baseDaPrevia(null, salarioDoMes?.amount, referencias?.history.salary_average)
   const base = baseDaBarra?.centavos ?? null
   const barra = montarBarra(
     partes.map((p) => ({ nome: p.name.trim(), regra: p.rule_type, valor: valorEnviado(p) })),
@@ -373,7 +459,7 @@ export function EditorDoPlano({
     flushSync(() =>
       setPartes((atuais) => [
         ...atuais,
-        { chave, name: "", rule_type: "PERCENT", valor, destino: "", reference: "", inicial: null },
+        { chave, name: "", rule_type: "PERCENT", valor, destino: "", extras: [], reference: "", inicial: null },
       ]),
     )
     document.getElementById(`nome-da-${chave}`)?.focus()
@@ -389,14 +475,18 @@ export function EditorDoPlano({
     const enviadas = partes.map((parte) => {
       const valor = valorEnviado(parte)
       const erroDeValor = erroDoValor(parte)
-      if (!parte.name.trim()) locais[parte.chave] = { ...locais[parte.chave], name: "Dê um nome à parte." }
+      if (!parte.name.trim()) locais[parte.chave] = { ...locais[parte.chave], name: "Dê um nome ao pote." }
       if (erroDeValor) locais[parte.chave] = { ...locais[parte.chave], value: erroDeValor }
       return {
+        // AD-059: a parte do plano salvo leva o id, para o mapa de categorias
+        // continuar nela; as de um modelo e as novas vão sem id
+        ...(parte.inicial?.id ? { id: parte.inicial.id } : {}),
         name: parte.name.trim(),
         rule_type: parte.rule_type,
         value: valor ?? "",
         reference: parte.reference,
         ...destinoEnviado(parte.destino),
+        extra_accounts: extrasEnviadas(parte),
       }
     })
     setErros(locais)
@@ -420,8 +510,9 @@ export function EditorDoPlano({
           name: primeira("name"),
           value: primeira("value") ?? primeira("rule_type"),
           destination: primeira("account") ?? primeira("goal") ?? primeira("destination_type"),
+          extras: primeira("extra_accounts"),
         }
-        if (marcados.name || marcados.value || marcados.destination) porParte[chaves[i]] = marcados
+        if (marcados.name || marcados.value || marcados.destination || marcados.extras) porParte[chaves[i]] = marcados
       })
       setErros(porParte)
       const { parts: _partes, ...resto } = dados
@@ -467,7 +558,7 @@ export function EditorDoPlano({
   // porque no campo não aparece o grupo
   const rotuloDoDestino = (parte: Rascunho, nomeDesconhecido: string): string | undefined => {
     if (parte.destino === "") return undefined
-    if (parte.destino === CONTA_DO_SALARIO) return "Fica na conta do salário"
+    if (parte.destino === CONTA_DO_SALARIO) return FICA_NA_CONTA_DA_ENTRADA
     const conta = contasDeDestino.find((c) => `ACCOUNT:${c.id}` === parte.destino)
     if (conta) return conta.name
     const meta = metasDeDestino.find((m) => `GOAL:${m.id}` === parte.destino)
@@ -486,7 +577,7 @@ export function EditorDoPlano({
     <div role="region" aria-label="Plano de divisão" className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          As partes são atendidas na ordem da lista. O que sobrar fica livre na conta do salário.
+          Os potes são atendidos na ordem da lista. O que sobrar fica livre na conta onde a entrada caiu.
         </p>
         <Button variant="ghost" className="h-10 shrink-0 rounded-md px-3 self-start" onClick={pedirTroca}>
           <Shuffle aria-hidden /> Trocar de modelo
@@ -496,36 +587,23 @@ export function EditorDoPlano({
       <div className="space-y-2">
         <BarraDaDivisao barra={barra} />
         {baseDaBarra ? (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {textoDaBase(baseDaBarra)}
-            {temFixas && ". Os percentuais valem sobre o que sobra depois das partes em R$."}
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            {textoDaBase(baseDaBarra, salarioDoMes)}
+            {temFixas && ". Os percentuais valem sobre o que sobra depois dos potes em R$."}
           </p>
         ) : barra.fixasForaDaBarra > 0 ? (
-          <p className="text-xs text-muted-foreground">Partes em R$ entram na barra quando você simula um valor.</p>
+          <p className="text-[13px] text-muted-foreground">Potes em R$ entram na barra quando o mês tem salário.</p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="valor-simulado-no-editor" className="text-sm text-muted-foreground">
-            Simular com
-          </label>
-          <MoneyInput
-            id="valor-simulado-no-editor"
-            aria-label="Valor do salário"
-            value={valorSimulado}
-            placeholder="R$ 0,00"
-            className="h-10 w-40 rounded-md tabular-nums"
-            onValueChange={(valor) => onValorSimulado(valor ?? "")}
-          />
-        </div>
       </div>
 
       {partes.length === 0 ? (
         <p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          Nenhuma parte ainda. Adicione a primeira parte do seu plano.
+          Nenhum pote ainda. Adicione o primeiro pote do seu plano.
         </p>
       ) : (
-        <ol ref={listaDePartes} className="divide-y divide-border border-y border-border" aria-label="Partes do plano">
+        <ol ref={listaDePartes} className="divide-y divide-border border-y border-border" aria-label="Potes do plano">
           {partes.map((parte, indice) => {
-            const rotulo = parte.name.trim() || `parte ${indice + 1}`
+            const rotulo = parte.name.trim() || `pote ${indice + 1}`
             const historico = porcentagemNoHistorico(parte.reference, referencias)
             const pedido = pedidoDaMeta(parte, metas)
             const errosDaParte = erros[parte.chave] ?? {}
@@ -562,10 +640,10 @@ export function EditorDoPlano({
                     <PontoDaCor className={corDaParte(indice)} />
                     <Input
                       id={`nome-da-${parte.chave}`}
-                      aria-label={`Nome da parte ${indice + 1}`}
+                      aria-label={`Nome do pote ${indice + 1}`}
                       value={parte.name}
                       maxLength={60}
-                      placeholder="Nome da parte"
+                      placeholder="Nome do pote"
                       className="h-10 rounded-md font-medium"
                       onChange={(e) => alterar(parte.chave, { name: e.target.value })}
                     />
@@ -661,7 +739,7 @@ export function EditorDoPlano({
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="max-h-80 rounded-md">
-                        <SelectItem value={CONTA_DO_SALARIO}>Fica na conta do salário</SelectItem>
+                        <SelectItem value={CONTA_DO_SALARIO}>{FICA_NA_CONTA_DA_ENTRADA}</SelectItem>
                         {!destino.conhecido && (
                           <SelectItem value={parte.destino} disabled>
                             {destino.nome}
@@ -671,7 +749,7 @@ export function EditorDoPlano({
                           <Fragment key={grupo.rotulo}>
                             <SelectSeparator />
                             <SelectGroup>
-                              <SelectLabel className="text-xs font-medium text-muted-foreground">{grupo.rotulo}</SelectLabel>
+                              <SelectLabel className="text-[13px] font-medium text-muted-foreground">{grupo.rotulo}</SelectLabel>
                               {grupo.contas.map((conta) => (
                                 <SelectItem key={conta.id} value={`ACCOUNT:${conta.id}`}>
                                   {conta.name}
@@ -684,7 +762,7 @@ export function EditorDoPlano({
                           <>
                             <SelectSeparator />
                             <SelectGroup>
-                              <SelectLabel className="text-xs font-medium text-muted-foreground">Destinos</SelectLabel>
+                              <SelectLabel className="text-[13px] font-medium text-muted-foreground">Destinos</SelectLabel>
                               {metasDeDestino.map((meta) => {
                                 const cofrinho = cofrinhoDaMeta(meta)
                                 return (
@@ -693,7 +771,7 @@ export function EditorDoPlano({
                                     {cofrinho && (
                                       <>
                                         {" "}
-                                        <span className="text-xs text-muted-foreground">no {cofrinho}</span>
+                                        <span className="text-[13px] text-muted-foreground">no {cofrinho}</span>
                                       </>
                                     )}
                                   </SelectItem>
@@ -706,11 +784,35 @@ export function EditorDoPlano({
                     </Select>
                   </div>
 
-                  <div className="space-y-0.5 pl-[18px] text-xs empty:hidden">
+                  {parte.destino.startsWith("ACCOUNT:") && (
+                    <ContasAMais
+                      rotulo={rotulo}
+                      chave={parte.chave}
+                      primeira={parte.destino.slice(8)}
+                      grupos={gruposDeDestino}
+                      marcadas={parte.extras}
+                      aberta={extrasAbertas.has(parte.chave)}
+                      onAlternar={() =>
+                        setExtrasAbertas((atuais) => {
+                          const novas = new Set(atuais)
+                          if (novas.has(parte.chave)) novas.delete(parte.chave)
+                          else novas.add(parte.chave)
+                          return novas
+                        })
+                      }
+                      onMarcar={(id, marcar) =>
+                        alterar(parte.chave, {
+                          extras: marcar ? [...parte.extras.filter((e) => e !== id), id] : parte.extras.filter((e) => e !== id),
+                        })
+                      }
+                    />
+                  )}
+
+                  <div className="space-y-0.5 pl-[18px] text-[13px] empty:hidden">
                     {fatia?.centavos != null &&
                       (fatia.reduzida ? (
                         <p className="font-medium text-warn tabular-nums">
-                          Reduzida para {formatarMoeda(deCentavos(fatia.centavos))}
+                          Reduzido para {formatarMoeda(deCentavos(fatia.centavos))}
                         </p>
                       ) : parte.rule_type === "PERCENT" && valorEnviado(parte) !== null ? (
                         <p className="font-medium text-foreground tabular-nums">Recebe {formatarMoeda(deCentavos(fatia.centavos))}</p>
@@ -718,6 +820,7 @@ export function EditorDoPlano({
                     {errosDaParte.name && <p className="font-medium text-destructive">{errosDaParte.name}</p>}
                     {errosDaParte.value && <p className="font-medium text-destructive">{errosDaParte.value}</p>}
                     {errosDaParte.destination && <p className="font-medium text-destructive">{errosDaParte.destination}</p>}
+                    {errosDaParte.extras && <p className="font-medium text-destructive">{errosDaParte.extras}</p>}
                     {!parte.destino && !errosDaParte.destination && (
                       <p className="font-medium text-warn">Escolha para onde vai antes de dividir.</p>
                     )}
@@ -737,7 +840,7 @@ export function EditorDoPlano({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" className="h-10 rounded-md px-4" onClick={adicionar}>
-          <Plus aria-hidden /> Adicionar parte
+          <Plus aria-hidden /> Adicionar pote
         </Button>
         <div className="space-y-1 text-right">
           <p aria-live="polite" className={cn("text-sm tabular-nums", acimaDe100 ? "font-medium text-destructive" : "text-muted-foreground")}>
@@ -769,7 +872,7 @@ export function EditorDoPlano({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Trocar de modelo?</AlertDialogTitle>
-            <AlertDialogDescription>As mudanças que você fez nas partes serão descartadas.</AlertDialogDescription>
+            <AlertDialogDescription>As mudanças que você fez nos potes serão descartadas.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Continuar editando</AlertDialogCancel>

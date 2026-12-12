@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
+import { Zimi } from "@/components/brand/zimi"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Card,
@@ -129,7 +130,7 @@ export default function ImportExportPage() {
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col items-center justify-center space-y-3 py-20 text-center">
-            <Info className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+            <Zimi estado="dormindo" tamanho={52} />
             <div className="space-y-1">
               <h3 className="text-sm font-semibold">Nenhuma importação recente</h3>
               <p className="text-xs text-muted-foreground">O histórico detalhado ainda não está disponível.</p>
@@ -230,6 +231,15 @@ export default function ImportExportPage() {
         </TabsList>
 
         <TabsContent value="import" className="space-y-6">
+          <div className="flex items-center gap-3.5 rounded-lg border border-border-subtle bg-surface px-4 py-3">
+            <Zimi estado="analisando" tamanho={44} interativo />
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-fg">Importe em menos de 1 minuto</p>
+              <p className="text-xs text-fg-secondary">
+                Suba seu extrato OFX ou planilha (CSV/XLSX) e revise categorias e parcelas antes de salvar.
+              </p>
+            </div>
+          </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card>
               <CardHeader className="p-5">

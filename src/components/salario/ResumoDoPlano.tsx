@@ -1,252 +1,116 @@
 "use client"
 
-import { useRef, useState, type FormEvent } from "react"
 import { format } from "date-fns"
-import { AlertTriangle, Pencil, Shuffle } from "lucide-react"
-import { toast } from "sonner"
+import { AlertTriangle } from "lucide-react"
 
-import { BarraDaDivisao, COR_DO_LIVRE, PontoDaCor, corDaParte } from "@/components/salario/BarraDaDivisao"
-import { SobreAParte } from "@/components/salario/SobreOModelo"
+import { BarraDaDivisao, PontoDaCor, corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
+import { ContasDoPote } from "@/components/salario/ContasDoPote"
+import { ExplicacaoDoPote } from "@/components/salario/SobreOModelo"
 import { Button } from "@/components/ui/button"
-import { MoneyInput } from "@/components/ui/money-input"
 import { lerData } from "@/lib/datas"
-import { deCentavos, formatarMoeda, maiorQueZero } from "@/lib/dinheiro"
-import { tratarErro } from "@/lib/erros"
-import { baseDaPrevia, montarBarra, percentualParaCampo, porcentagemNoHistorico, textoDaBase, textoDoPercentual } from "@/lib/salario"
-import { salarioService } from "@/services/salario"
-import type { ParteDoPlano, ReferenciasDoSalario, Simulacao } from "@/types/salario"
+import { EXPLICACOES_DOS_MODELOS, textoDaFonte } from "@/lib/explicacoes-dos-modelos"
+import { formatarMoeda } from "@/lib/dinheiro"
+import { baseDaPrevia, montarBarra, percentualParaCampo, textoDaBase } from "@/lib/salario"
+import type { ParteDoPlano } from "@/types/salario"
 
 interface ResumoDoPlanoProps {
   partes: ParteDoPlano[]
-  referencias: ReferenciasDoSalario | null
-  onEditar: () => void
-  // SALARIO-61: abre a escolha do modelo; o plano salvo fica até salvar outro
-  onTrocarModelo: () => void
-  // O modelo que o plano segue, para explicar as partes com o sentido dele
+  // O modelo que o plano segue, para o nome e para explicar os potes
   codigoDoModelo?: string | null
-  // Abre o editor com o foco no destino da parte nessa posição
+  // O salário do mês na tela, base da barra quando há potes em R$
+  salarioDoMes?: { month: number; amount: string } | null
+  // A média do salário, base da barra sem o salário do mês
+  mediaDoSalario?: string
+  // Abre o editor com o foco no destino do pote nessa posição
   onEscolherDestino: (indice: number) => void
-  // O valor do campo da simulação, que a página guarda para o editor também
-  valorSimulado: string
-  onValorSimulado: (valor: string) => void
-  // O salário recebido mais recente, base das prévias sem valor simulado
-  valorRecebido?: string
 }
 
-function destinoDaParte(parte: ParteDoPlano): { texto: string; falta: boolean } {
-  if (parte.destination_type === "SALARY_ACCOUNT") return { texto: "Fica na conta do salário", falta: false }
-  if (parte.destination_type === "GOAL" && parte.destination_name) return { texto: `Destino: ${parte.destination_name}`, falta: false }
-  if (parte.destination_type === "ACCOUNT" && parte.destination_name) return { texto: parte.destination_name, falta: false }
-  return { texto: "Sem destino", falta: true }
-}
-
-const regraDaParte = (parte: ParteDoPlano) =>
+export const regraDaParte = (parte: ParteDoPlano) =>
   parte.rule_type === "PERCENT" ? `${percentualParaCampo(parte.value)}%` : formatarMoeda(parte.value)
 
-// SALARIO-12, SALARIO-13, SALARIO-54, SALARIO-55 e SALARIO-63: o plano salvo
-// como uma barra de proporção e a legenda com destino, regra, histórico e o
-// pedido da meta. O valor de cada parte é calculado na hora pela regra de
-// SALARIO-26 sobre a base da prévia; "Simular" pede ao backend a divisão
-// pelo plano salvo (SALARIO-13).
-export function ResumoDoPlano({
-  partes,
-  referencias,
-  onEditar,
-  onTrocarModelo,
-  codigoDoModelo,
-  onEscolherDestino,
-  valorSimulado,
-  onValorSimulado,
-  valorRecebido,
-}: ResumoDoPlanoProps) {
-  const [simulacao, setSimulacao] = useState<Simulacao | null>(null)
-  const [simulando, setSimulando] = useState(false)
-  // Cada simulação ganha um número, e só a resposta da última entra na tela;
-  // mudar o valor ou limpar também descarta a que está a caminho
-  const sequencia = useRef(0)
+// O nome do plano: o modelo que ele segue, ou quantos potes tem
+export function nomeDoPlano(partes: ParteDoPlano[], codigoDoModelo?: string | null): string {
+  const modelo = codigoDoModelo ? EXPLICACOES_DOS_MODELOS[codigoDoModelo] : null
+  if (modelo && modelo.codigo !== "personalizado") return modelo.nome
+  return `Personalizado, com ${partes.length} ${partes.length === 1 ? "pote" : "potes"}`
+}
 
-  const base = baseDaPrevia(simulacao?.amount ?? valorSimulado, valorRecebido, referencias?.history.salary_average)
-  // Com a simulação, a barra mostra o que cada parte recebeu de fato
-  const barra = simulacao
-    ? montarBarra(
-        simulacao.items.map((item) => ({ nome: item.name, regra: "FIXED" as const, valor: item.amount })),
-        base?.centavos ?? null,
-      )
-    : montarBarra(
-        partes.map((p) => ({ nome: p.name, regra: p.rule_type, valor: p.value })),
-        base?.centavos ?? null,
-      )
+// Fluxo da Partilha, etapa 1: o modelo, a barra de 100% da divisão e os potes
+// numa grade de blocos da mesma altura, cada um com a cor, o nome, a regra,
+// as contas (AD-066) e a explicação. O valor de cada pote no mês fica na etapa 3.
+export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSalario, onEscolherDestino }: ResumoDoPlanoProps) {
+  const modelo = codigoDoModelo ? EXPLICACOES_DOS_MODELOS[codigoDoModelo] : null
+  const base = baseDaPrevia(null, salarioDoMes?.amount, mediaDoSalario)
+  const barra = montarBarra(
+    partes.map((p) => ({ nome: p.name, regra: p.rule_type, valor: p.value })),
+    base?.centavos ?? null,
+  )
   const temFixas = partes.some((p) => p.rule_type === "FIXED")
 
-  // SALARIO-13: quanto vai para cada parte e quanto fica livre, sem gravar nada
-  const simular = async (evento: FormEvent) => {
-    evento.preventDefault()
-    if (!maiorQueZero(valorSimulado)) {
-      toast.error("Digite o valor do salário para simular.")
-      return
-    }
-    const numero = ++sequencia.current
-    setSimulando(true)
-    try {
-      // Sem as partes, o backend usa o plano salvo: um destino inativado
-      // depois não impede a simulação
-      const nova = await salarioService.simular(valorSimulado)
-      if (numero === sequencia.current) setSimulacao(nova)
-    } catch (erro) {
-      if (numero === sequencia.current) tratarErro(erro, { mensagemPadrao: "Não foi possível simular a divisão. Tente de novo." })
-    } finally {
-      if (numero === sequencia.current) setSimulando(false)
-    }
-  }
-
-  // O valor mudou ou foi limpo: a simulação na tela e a que está a caminho
-  // deixam de valer
-  const descartarSimulacao = () => {
-    sequencia.current += 1
-    setSimulacao(null)
-    setSimulando(false)
-  }
-
   return (
-    <div role="region" aria-label="Plano de divisão" className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          As partes são atendidas na ordem da lista. O que sobrar fica livre na conta do salário.
+    <div role="region" aria-label="Plano de divisão" className="space-y-6">
+      <div className="space-y-1">
+        <p className="text-[15px]">
+          <span className="text-fg-secondary">Modelo </span>
+          <span className="font-semibold">{nomeDoPlano(partes, codigoDoModelo)}</span>
         </p>
-        <div className="flex shrink-0 flex-wrap gap-2 self-start">
-          <Button variant="ghost" className="h-10 px-3" onClick={onTrocarModelo}>
-            <Shuffle aria-hidden /> Trocar de modelo
-          </Button>
-          <Button variant="outline" className="h-10 px-4" onClick={onEditar}>
-            <Pencil aria-hidden /> Editar plano
-          </Button>
-        </div>
+        {modelo?.fonte && <p className="text-[13px] text-fg-secondary">{textoDaFonte(modelo.fonte)}</p>}
       </div>
 
       <div className="space-y-2">
         <BarraDaDivisao barra={barra} />
-        {base ? (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {textoDaBase(base)}
-            {temFixas && ". Os percentuais valem sobre o que sobra depois das partes em R$."}
-          </p>
-        ) : barra.fixasForaDaBarra > 0 ? (
-          <p className="text-xs text-muted-foreground">Partes em R$ entram na barra quando você simula um valor.</p>
-        ) : null}
+        <p className="text-[14px] text-fg-secondary tabular-nums">
+          Os potes são atendidos na ordem; o que sobra fica livre na conta onde a entrada caiu.
+          {base && ` ${textoDaBase(base, salarioDoMes)}.`}
+          {temFixas && " Os percentuais valem sobre o que sobra depois dos potes em R$."}
+        </p>
       </div>
 
-      <ul className="divide-y divide-border" aria-label="Partes do plano">
+      <ul aria-label="Potes do plano" className="grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
         {partes.map((parte, indice) => {
-          const destino = destinoDaParte(parte)
-          const historico = porcentagemNoHistorico(parte.reference, referencias)
-          const item = simulacao?.items[indice]
-          const fatia = barra.fatias[indice]
-          const valor = item ? item.amount : fatia?.centavos != null ? deCentavos(fatia.centavos) : null
-          const reduzida = item ? item.reduced : (fatia?.reduzida ?? false)
+          const temDestino = parte.destination_type !== null
           return (
-            <li key={parte.id} aria-label={parte.name} className="flex items-start gap-3 py-3">
-              <PontoDaCor className={`mt-1.5 ${corDaParte(indice)}`} />
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-0.5">
-                  <p className="text-sm font-medium">{parte.name}</p>
-                  <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-3" />
-                </div>
-                {destino.falta ? (
+            <li
+              key={parte.id}
+              aria-label={parte.name}
+              data-pote-do-plano={indice}
+              className="flex min-w-0 flex-col gap-3 rounded-lg p-4"
+              style={{ backgroundColor: `color-mix(in oklab, ${varDaParte(indice)} 9%, transparent)` }}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2">
+                  <PontoDaCor className={`self-center ${corDaParte(indice)}`} />
+                  <span className="text-[15px] font-semibold leading-[22px]">{parte.name}</span>
+                </span>
+                <span className="shrink-0 font-mono text-[15px] font-medium tabular-nums">{regraDaParte(parte)}</span>
+              </div>
+
+              <ExplicacaoDoPote nome={parte.name} codigoDoModelo={codigoDoModelo} />
+
+              <div className="mt-auto space-y-1 border-t border-border-subtle pt-3">
+                {temDestino ? (
+                  <ContasDoPote nome={parte.name} destino={parte} />
+                ) : (
                   <Button
                     variant="ghost"
-                    className="-my-1.5 -ml-2 h-10 gap-1.5 px-2 text-xs font-medium text-warn hover:bg-elevated hover:text-warn"
+                    className="-ml-2 h-10 gap-1.5 px-2 text-[14px] font-medium text-warn hover:bg-elevated hover:text-warn"
                     aria-label={`Escolher para onde vai ${parte.name}`}
                     onClick={() => onEscolherDestino(indice)}
                   >
                     <AlertTriangle aria-hidden className="h-3.5 w-3.5" /> Escolher para onde vai
                   </Button>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{destino.texto}</p>
                 )}
-                {historico && <p className="text-xs text-muted-foreground">{historico} no seu histórico</p>}
                 {parte.goal_monthly_needed && parte.goal_target_date && (
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    O destino pede {formatarMoeda(parte.goal_monthly_needed)} por mês até {format(lerData(parte.goal_target_date), "dd/MM/yyyy")}
+                  <p className="text-[13px] text-fg-secondary tabular-nums">
+                    A meta pede {formatarMoeda(parte.goal_monthly_needed)} por mês até{" "}
+                    {format(lerData(parte.goal_target_date), "dd/MM/yyyy")}
                   </p>
                 )}
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="value-m">{valor !== null ? formatarMoeda(valor) : regraDaParte(parte)}</p>
-                {valor !== null && <p className="text-xs text-muted-foreground tabular-nums">{regraDaParte(parte)}</p>}
-                {reduzida && <p className="text-xs font-medium text-warn">reduzida</p>}
               </div>
             </li>
           )
         })}
-        {(barra.livreEmCentavos !== null ? barra.livreEmCentavos > 0 : barra.livre > 0) && (
-          // O recebido menos todas as partes; o resultado da simulação soma a
-          // isto as partes que ficam na conta do salário
-          <li aria-label="Livre" className="flex items-start gap-3 py-3">
-            <PontoDaCor className={`mt-1.5 ${COR_DO_LIVRE}`} />
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-sm font-medium">Livre</p>
-              <p className="text-xs text-muted-foreground">Não vai para nenhuma parte</p>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="text-sm font-semibold tabular-nums">
-                {barra.livreEmCentavos !== null ? formatarMoeda(deCentavos(barra.livreEmCentavos)) : textoDoPercentual(barra.livre)}
-              </p>
-              {barra.livreEmCentavos !== null && barra.livre > 0 && (
-                <p className="text-xs text-muted-foreground tabular-nums">{textoDoPercentual(barra.livre)}</p>
-              )}
-            </div>
-          </li>
-        )}
       </ul>
-
-      {simulacao && (
-        <div role="group" aria-label="Resultado da simulação" className="space-y-1 rounded-md border border-border bg-elevated px-4 py-3 text-sm">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-muted-foreground">Sai em transferências e aportes</span>
-            <span className="value-m">{formatarMoeda(simulacao.total)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            {/* SALARIO-13: o recebido menos as transferências, com as partes que ficam na conta */}
-            <span className="text-muted-foreground">Fica na conta do salário</span>
-            <span className="value-m">{formatarMoeda(simulacao.free)}</span>
-          </div>
-        </div>
-      )}
-
-      <form onSubmit={simular} className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <label htmlFor="valor-simulado" className="text-sm text-muted-foreground">
-          Simular com
-        </label>
-        <MoneyInput
-          id="valor-simulado"
-          aria-label="Valor do salário"
-          value={valorSimulado}
-          placeholder="R$ 0,00"
-          className="h-10 w-40 rounded-md tabular-nums"
-          onValueChange={(valor) => {
-            // O campo também entrega o valor ao sair dele, sem mudança
-            if ((valor ?? "") === valorSimulado) return
-            onValorSimulado(valor ?? "")
-            descartarSimulacao()
-          }}
-        />
-        <Button type="submit" variant="outline" className="h-10 rounded-md px-4" loading={simulando}>
-          Simular
-        </Button>
-        {simulacao && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-10 rounded-md px-3"
-            onClick={() => {
-              descartarSimulacao()
-              onValorSimulado("")
-            }}
-          >
-            Limpar simulação
-          </Button>
-        )}
-      </form>
     </div>
   )
 }
