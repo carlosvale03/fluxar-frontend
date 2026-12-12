@@ -48,15 +48,15 @@ const CARDS_DE_PLANO: CardDePlano[] = [
   },
   {
     plano: "ESSENTIAL",
-    subtitulo: "Mais fôlego no dia a dia, sem travas de lançamentos e com Partilha.",
+    subtitulo: "Mais fôlego no dia a dia com lançamentos ilimitados e contas livres.",
     mensal: "R$ 6,90",
     anual: "R$ 5,90",
     anualTotal: "R$ 70,80/ano · economia no anual",
     itens: [
-      "Até 4 contas (qualquer tipo) e 2 cartões sem limite de parcelas",
-      "Lançamentos ilimitados no dia + recorrências e calendário",
-      "Partilha do salário, até 10 categorias próprias e 5 marcadores",
-      "1 Destino (meta financeira) ativo",
+      "Lançamentos por dia ilimitados",
+      "Até 4 contas (qualquer tipo) e 2 cartões (até 12x)",
+      "Até 8 categorias próprias, 3 subcategorias e 5 marcadores",
+      "Recorrências, Calendário e 1 Destino (meta) ativo",
     ],
   },
   {
