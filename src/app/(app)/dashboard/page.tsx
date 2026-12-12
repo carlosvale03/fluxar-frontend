@@ -632,7 +632,7 @@ export default function DashboardPage() {
                                                     showNumericalLabels={span >= 6}
                                                     height="100%"
                                                     mostrarZimiEmpty={false}
-                                                    className="h-full"
+                                                    className={cn(spanClass, "h-full")}
                                                 />
                                             </RecursoBloqueado>
                                         )
