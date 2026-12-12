@@ -12,7 +12,7 @@ export type ZimiEstado =
   | "boas-vindas"
   | "dormindo"
 
-type ZimiAcao = "idle" | "voo-curto" | "celebrar" | "alerta" | "eureka" | "susto"
+type ZimiAcao = "idle" | "voo-bussola" | "voo-aceno" | "celebrar" | "alerta" | "eureka" | "susto"
 
 export interface ZimiProps {
   estado?: ZimiEstado
@@ -35,14 +35,32 @@ const TITULOS: Record<ZimiEstado, string> = {
   dormindo: "Zimi em repouso",
 }
 
-const ACAO_POR_ESTADO: Record<ZimiEstado, ZimiAcao> = {
-  "no-rumo": "voo-curto",
-  "boas-vindas": "voo-curto",
+const ACAO_POR_ESTADO: Record<ZimiEstado, Exclude<ZimiAcao, "idle">> = {
+  "no-rumo": "voo-bussola",
+  "boas-vindas": "voo-aceno",
   destino: "celebrar",
   desvio: "alerta",
   analisando: "eureka",
   dormindo: "susto",
 }
+
+const DURACAO_ACAO_MS: Record<Exclude<ZimiAcao, "idle">, number> = {
+  "voo-bussola": 1400,
+  "voo-aceno": 1400,
+  celebrar: 1500,
+  alerta: 1300,
+  eureka: 1450,
+  susto: 1500,
+}
+
+const ESTRELAS_CELEBRACAO = [
+  { x: 26, y: 42, dx: -24, dy: -26, cor: "#3ED6A0", s: 1.0 },
+  { x: 174, y: 44, dx: 24, dy: -26, cor: "#F5A524", s: 1.0 },
+  { x: 100, y: 12, dx: 0, dy: -30, cor: "#FDE68A", s: 1.15 },
+  { x: 38, y: 102, dx: -26, dy: -8, cor: "#F5A524", s: 0.8 },
+  { x: 162, y: 102, dx: 26, dy: -8, cor: "#3ED6A0", s: 0.8 },
+  { x: 64, y: 22, dx: -14, dy: -26, cor: "#FDE68A", s: 0.85 },
+]
 
 export function Zimi({
   estado = "no-rumo",
@@ -55,9 +73,11 @@ export function Zimi({
 }: ZimiProps) {
   const rawId = useId().replace(/:/g, "")
   const reduced = useReducedMotion()
+
   const ref = useRef<HTMLDivElement>(null)
   const leftWingRef = useRef<SVGGElement>(null)
   const rightWingRef = useRef<SVGGElement>(null)
+  const feetRef = useRef<SVGGElement>(null)
   const activeAnimsRef = useRef<Animation[]>([])
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -75,7 +95,7 @@ export function Zimi({
     }
   }, [])
 
-  // Sincroniza hover e voo externo sem travar o clique imperativo
+  // Hover e voo externo (quando troca de card)
   useEffect(() => {
     if (acao !== "idle") return
     if (reduced) {
@@ -84,9 +104,9 @@ export function Zimi({
     }
     if (voando) {
       void containerControls.start({
-        y: [0, -22, -10, -20, 0],
+        y: [0, -24, -12, -22, 0],
         rotate: [0, -7, 6, -4, 0],
-        scale: [1, 1.05, 0.98, 1.04, 1],
+        scale: [1, 1.06, 0.98, 1.04, 1],
         transition: { duration: 0.65, repeat: Infinity, ease: "easeInOut" },
       })
       return
@@ -96,14 +116,14 @@ export function Zimi({
         y: -5,
         rotate: 0,
         scale: 1.05,
-        transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
       })
     } else {
       void containerControls.start({
         y: 0,
         rotate: 0,
         scale: 1,
-        transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
+        transition: { duration: 0.26, ease: [0.22, 1, 0.36, 1] },
       })
     }
   }, [hovered, voando, acao, reduced, containerControls])
@@ -139,97 +159,174 @@ export function Zimi({
   const handleClick = () => {
     if (!interativo) return
     const proxima = ACAO_POR_ESTADO[estado]
+    const duracao = DURACAO_ACAO_MS[proxima]
+
     setAcao(proxima)
     setCliqueSeq((n) => n + 1)
 
-    // Cancela animações WAAPI anteriores para cliques consecutivos responderem na hora
     activeAnimsRef.current.forEach((a) => a.cancel())
     activeAnimsRef.current = []
 
     const el = ref.current
     if (el && typeof el.animate === "function") {
-      const keyframesCorpo: Keyframe[] =
-        proxima === "celebrar"
-          ? [
-              { transform: "translateY(0px) rotate(0deg) scale(1)" },
-              { transform: "translateY(-30px) rotate(-10deg) scale(1.12)", offset: 0.3 },
-              { transform: "translateY(-14px) rotate(9deg) scale(0.95)", offset: 0.55 },
-              { transform: "translateY(-24px) rotate(-5deg) scale(1.07)", offset: 0.78 },
-              { transform: "translateY(0px) rotate(0deg) scale(1)" },
-            ]
-          : proxima === "alerta"
-            ? [
-                { transform: "translateY(0px) rotate(0deg) scale(1)" },
-                { transform: "translateY(-16px) rotate(-10deg) scale(1.08)", offset: 0.25 },
-                { transform: "translateY(-4px) rotate(10deg) scale(0.97)", offset: 0.5 },
-                { transform: "translateY(-12px) rotate(-6deg) scale(1.05)", offset: 0.75 },
-                { transform: "translateY(0px) rotate(0deg) scale(1)" },
-              ]
-            : proxima === "eureka"
-              ? [
-                  { transform: "translateY(0px) rotate(0deg) scale(1)" },
-                  { transform: "translateY(-22px) rotate(-8deg) scale(1.12)", offset: 0.4 },
-                  { transform: "translateY(-4px) rotate(4deg) scale(0.97)", offset: 0.75 },
-                  { transform: "translateY(0px) rotate(0deg) scale(1)" },
-                ]
-              : proxima === "susto"
-                ? [
-                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
-                    { transform: "translateY(-24px) rotate(-6deg) scale(1.14)", offset: 0.35 },
-                    { transform: "translateY(3px) rotate(5deg) scale(0.92)", offset: 0.72 },
-                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
-                  ]
-                : [
-                    // voo-curto (no-rumo e boas-vindas)
-                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
-                    { transform: "translateY(-26px) rotate(-8deg) scale(1.1)", offset: 0.3 },
-                    { transform: "translateY(-12px) rotate(7deg) scale(0.96)", offset: 0.55 },
-                    { transform: "translateY(-22px) rotate(-4deg) scale(1.06)", offset: 0.78 },
-                    { transform: "translateY(0px) rotate(0deg) scale(1)" },
-                  ]
+      const keyframesCorpo: Record<Exclude<ZimiAcao, "idle">, Keyframe[]> = {
+        "voo-bussola": [
+          { transform: "translateY(0px) rotate(0deg) scale(1, 1)" },
+          { transform: "translateY(3px) rotate(0deg) scale(1.06, 0.93)", offset: 0.1 },
+          { transform: "translateY(-34px) rotate(-9deg) scale(1.06, 1.06)", offset: 0.34 },
+          { transform: "translateY(-26px) rotate(7deg) scale(1.04, 1.04)", offset: 0.58 },
+          { transform: "translateY(-32px) rotate(-4deg) scale(1.05, 1.05)", offset: 0.78 },
+          { transform: "translateY(2px) rotate(0deg) scale(1.05, 0.95)", offset: 0.92 },
+          { transform: "translateY(0px) rotate(0deg) scale(1, 1)" },
+        ],
+        "voo-aceno": [
+          { transform: "translateY(0px) rotate(0deg) scale(1, 1)" },
+          { transform: "translateY(3px) rotate(-4deg) scale(1.07, 0.92)", offset: 0.1 },
+          { transform: "translateY(-36px) rotate(12deg) scale(1.08, 1.08)", offset: 0.35 },
+          { transform: "translateY(-24px) rotate(-10deg) scale(1.05, 1.05)", offset: 0.6 },
+          { transform: "translateY(-30px) rotate(6deg) scale(1.06, 1.06)", offset: 0.8 },
+          { transform: "translateY(2px) rotate(0deg) scale(1.04, 0.96)", offset: 0.93 },
+          { transform: "translateY(0px) rotate(0deg) scale(1, 1)" },
+        ],
+        celebrar: [
+          { transform: "translateY(0px) rotate(0deg) scale(1, 1)" },
+          { transform: "translateY(4px) rotate(0deg) scale(1.09, 0.9)", offset: 0.1 },
+          { transform: "translateY(-40px) rotate(-12deg) scale(1.12, 1.12)", offset: 0.32 },
+          { transform: "translateY(-34px) rotate(12deg) scale(1.1, 1.1)", offset: 0.54 },
+          { transform: "translateY(-38px) rotate(-8deg) scale(1.1, 1.1)", offset: 0.74 },
+          { transform: "translateY(3px) rotate(0deg) scale(1.06, 0.94)", offset: 0.92 },
+          { transform: "translateY(0px) rotate(0deg) scale(1, 1)" },
+        ],
+        alerta: [
+          { transform: "translateY(0px) rotate(0deg) scale(1)" },
+          { transform: "translateY(-20px) rotate(-11deg) scale(1.08)", offset: 0.18 },
+          { transform: "translateY(-6px) rotate(11deg) scale(1.04)", offset: 0.36 },
+          { transform: "translateY(-18px) rotate(-9deg) scale(1.08)", offset: 0.56 },
+          { transform: "translateY(-4px) rotate(7deg) scale(1.02)", offset: 0.76 },
+          { transform: "translateY(0px) rotate(0deg) scale(1)" },
+        ],
+        eureka: [
+          { transform: "translateY(0px) rotate(0deg) scale(1)" },
+          { transform: "translateY(-14px) rotate(-10deg) scale(1.05)", offset: 0.25 },
+          { transform: "translateY(-16px) rotate(8deg) scale(1.06)", offset: 0.5 },
+          { transform: "translateY(-28px) rotate(0deg) scale(1.12)", offset: 0.72 },
+          { transform: "translateY(2px) rotate(0deg) scale(1.04, 0.95)", offset: 0.9 },
+          { transform: "translateY(0px) rotate(0deg) scale(1)" },
+        ],
+        susto: [
+          { transform: "translateY(0px) rotate(0deg) scale(1)" },
+          { transform: "translateY(-28px) rotate(-8deg) scale(1.14, 1.1)", offset: 0.18 },
+          { transform: "translateY(-22px) rotate(7deg) scale(1.08, 1.05)", offset: 0.38 },
+          { transform: "translateY(2px) rotate(-4deg) scale(1.06, 0.94)", offset: 0.62 },
+          { transform: "translateY(-4px) rotate(4deg) scale(1.02)", offset: 0.8 },
+          { transform: "translateY(0px) rotate(0deg) scale(1)" },
+        ],
+      }
 
-      const animCorpo = el.animate(keyframesCorpo, {
-        duration: proxima === "voo-curto" || proxima === "celebrar" ? 720 : 580,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-      })
-      activeAnimsRef.current.push(animCorpo)
+      activeAnimsRef.current.push(
+        el.animate(keyframesCorpo[proxima], {
+          duration: duracao,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        })
+      )
     }
 
-    // Batida das duas asas sincronizada via Web Animations API
+    // Batida das asas personalizada para cada humor
     const wingL = leftWingRef.current
     const wingR = rightWingRef.current
+    const isVoo = proxima === "voo-bussola" || proxima === "voo-aceno" || proxima === "celebrar"
+
     if (wingL && typeof wingL.animate === "function") {
-      const animL = wingL.animate(
-        [
-          { transform: "rotate(0deg)" },
-          { transform: "rotate(56deg)" },
-          { transform: "rotate(-14deg)" },
-          { transform: "rotate(52deg)" },
-          { transform: "rotate(0deg)" },
-        ],
-        { duration: 640, easing: "ease-in-out" }
+      const kfL: Keyframe[] = isVoo
+        ? [
+            { transform: "rotate(0deg)" },
+            { transform: "rotate(68deg)" },
+            { transform: "rotate(-18deg)" },
+            { transform: "rotate(66deg)" },
+            { transform: "rotate(-14deg)" },
+            { transform: "rotate(58deg)" },
+            { transform: "rotate(0deg)" },
+          ]
+        : proxima === "susto"
+          ? [
+              { transform: "rotate(0deg)" },
+              { transform: "rotate(74deg)", offset: 0.2 },
+              { transform: "rotate(54deg)", offset: 0.5 },
+              { transform: "rotate(0deg)" },
+            ]
+          : [
+              { transform: "rotate(0deg)" },
+              { transform: "rotate(46deg)" },
+              { transform: "rotate(10deg)" },
+              { transform: "rotate(42deg)" },
+              { transform: "rotate(0deg)" },
+            ]
+
+      activeAnimsRef.current.push(
+        wingL.animate(kfL, { duration: duracao - 120, easing: "ease-in-out" })
       )
-      activeAnimsRef.current.push(animL)
     }
+
     if (wingR && typeof wingR.animate === "function") {
-      const animR = wingR.animate(
-        [
-          { transform: "rotate(0deg)" },
-          { transform: "rotate(-56deg)" },
-          { transform: "rotate(14deg)" },
-          { transform: "rotate(-52deg)" },
-          { transform: "rotate(0deg)" },
-        ],
-        { duration: 640, easing: "ease-in-out" }
+      const kfR: Keyframe[] = isVoo
+        ? [
+            { transform: "rotate(0deg)" },
+            { transform: "rotate(-68deg)" },
+            { transform: "rotate(18deg)" },
+            { transform: "rotate(-66deg)" },
+            { transform: "rotate(14deg)" },
+            { transform: "rotate(-58deg)" },
+            { transform: "rotate(0deg)" },
+          ]
+        : proxima === "alerta"
+          ? [
+              { transform: "rotate(0deg)" },
+              { transform: "rotate(-48deg) translateY(6px)", offset: 0.25 },
+              { transform: "rotate(-26deg) translateY(10px)", offset: 0.55 },
+              { transform: "rotate(-44deg) translateY(6px)", offset: 0.8 },
+              { transform: "rotate(0deg)" },
+            ]
+          : proxima === "susto"
+            ? [
+                { transform: "rotate(0deg)" },
+                { transform: "rotate(-74deg)", offset: 0.2 },
+                { transform: "rotate(-54deg)", offset: 0.5 },
+                { transform: "rotate(0deg)" },
+              ]
+            : [
+                { transform: "rotate(0deg)" },
+                { transform: "rotate(-40deg)" },
+                { transform: "rotate(-10deg)" },
+                { transform: "rotate(-36deg)" },
+                { transform: "rotate(0deg)" },
+              ]
+
+      activeAnimsRef.current.push(
+        wingR.animate(kfR, { duration: duracao - 120, easing: "ease-in-out" })
       )
-      activeAnimsRef.current.push(animR)
+    }
+
+    // Recolher os pés durante o voo
+    const feet = feetRef.current
+    if (feet && typeof feet.animate === "function" && isVoo) {
+      activeAnimsRef.current.push(
+        feet.animate(
+          [
+            { transform: "translateY(0px)" },
+            { transform: "translateY(-7px)", offset: 0.2 },
+            { transform: "translateY(-7px)", offset: 0.8 },
+            { transform: "translateY(0px)" },
+          ],
+          { duration: duracao, easing: "ease-in-out" }
+        )
+      )
     }
 
     if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => setAcao("idle"), 780)
+    timerRef.current = setTimeout(() => setAcao("idle"), duracao + 40)
   }
 
-  const emVoo = voando || acao === "voo-curto" || acao === "celebrar"
+  const emVoo = voando || acao === "voo-bussola" || acao === "voo-aceno" || acao === "celebrar"
   const emClique = acao !== "idle"
   const acordadoPorInteracao = estado === "dormindo" && (hovered || acao === "susto")
 
@@ -244,7 +341,7 @@ export function Zimi({
             ? "#7A8599"
             : "#F5A524"
 
-  // Respiração sutil do corpo no repouso (sem conflitar com o impulso imperativo do clique)
+  // Respiração sutil no repouso (sem brigar com o WAAPI do clique)
   const bodyAnimate = reduced
     ? undefined
     : emVoo || emClique
@@ -276,133 +373,124 @@ export function Zimi({
             ease: "easeInOut" as const,
           }
 
-  // Asa esquerda por estado + interação
-  const leftWingAnimate = reduced
+  // Hover das asas (quando não está no clique WAAPI)
+  const leftWingAnimate = reduced || emClique
     ? undefined
-    : emVoo
-      ? { rotate: [0, 54, -14, 54, -10, 0] }
-      : acao === "susto"
-        ? { rotate: [0, 44, 12, 0] }
-        : acao === "alerta"
-          ? { rotate: [0, 26, 6, 26, 0] }
-          : hovered
-            ? estado === "boas-vindas"
-              ? { rotate: [0, 44, 14, 44, 0] }
-              : estado === "destino"
-                ? { rotate: [0, 40, 16, 40, 0] }
-                : estado === "desvio"
-                  ? { rotate: [0, 20, 6, 20, 0] }
-                  : estado === "no-rumo"
-                    ? { rotate: [0, 28, 10, 28, 0] }
-                    : estado === "dormindo"
-                      ? { rotate: 10 }
-                      : { rotate: 14 }
-            : estado === "destino" || estado === "boas-vindas"
-              ? { rotate: [0, 26, 0] }
-              : { rotate: [0, 3, 0] }
+    : voando
+      ? { rotate: [0, 56, -14, 56, -10, 0] }
+      : hovered
+        ? estado === "boas-vindas"
+          ? { rotate: [0, 44, 14, 44, 0] }
+          : estado === "destino"
+            ? { rotate: [0, 40, 16, 40, 0] }
+            : estado === "desvio"
+              ? { rotate: [0, 22, 6, 22, 0] }
+              : estado === "no-rumo"
+                ? { rotate: [0, 28, 10, 28, 0] }
+                : estado === "dormindo"
+                  ? { rotate: 10 }
+                  : { rotate: 14 }
+        : estado === "destino" || estado === "boas-vindas"
+          ? { rotate: [0, 24, 0] }
+          : { rotate: [0, 3, 0] }
 
-  const leftWingTransition = reduced
+  const leftWingTransition = reduced || emClique
     ? undefined
-    : emVoo
+    : voando
       ? { duration: 0.42, repeat: Infinity, ease: "easeInOut" as const }
-      : acao !== "idle"
-        ? { duration: 0.52, ease: "easeOut" as const }
+      : hovered
+        ? { duration: 0.72, repeat: Infinity, ease: "easeInOut" as const }
+        : {
+            duration: estado === "destino" ? 0.9 : estado === "boas-vindas" ? 1.2 : 3.4,
+            repeat: Infinity,
+            ease: "easeInOut" as const,
+          }
+
+  const rightWingAnimate = reduced || emClique
+    ? undefined
+    : voando
+      ? { rotate: [0, -56, 14, -56, 10, 0] }
+      : estado === "analisando"
+        ? hovered
+          ? { rotate: -34, x: -6, y: -11 }
+          : { rotate: -26, x: -4, y: -8 }
+        : hovered
+          ? estado === "destino"
+            ? { rotate: [0, -40, -16, -40, 0] }
+            : estado === "desvio"
+              ? { rotate: [0, -22, -6, -22, 0] }
+              : { rotate: -12 }
+          : estado === "destino"
+            ? { rotate: [0, -24, 0] }
+            : { rotate: [0, -3, 0] }
+
+  const rightWingTransition = reduced || emClique
+    ? undefined
+    : voando
+      ? { duration: 0.42, repeat: Infinity, ease: "easeInOut" as const }
+      : estado === "analisando"
+        ? { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const }
         : hovered
           ? { duration: 0.72, repeat: Infinity, ease: "easeInOut" as const }
-          : {
-              duration: estado === "destino" ? 0.9 : estado === "boas-vindas" ? 1.2 : 3.4,
-              repeat: Infinity,
-              ease: "easeInOut" as const,
-            }
-
-  // Asa direita por estado + interação
-  const rightWingAnimate = reduced
-    ? undefined
-    : emVoo
-      ? { rotate: [0, -54, 14, -54, 10, 0] }
-      : acao === "susto"
-        ? { rotate: [0, -44, -12, 0] }
-        : acao === "alerta"
-          ? { rotate: [0, -34, -18, -34, 0], y: [0, 4, 0] }
-          : estado === "analisando"
-            ? hovered || acao === "eureka"
-              ? { rotate: -34, x: -6, y: -11 }
-              : { rotate: -26, x: -4, y: -8 }
-            : hovered
-              ? estado === "destino"
-                ? { rotate: [0, -40, -16, -40, 0] }
-                : estado === "desvio"
-                  ? { rotate: [0, -20, -6, -20, 0] }
-                  : { rotate: -12 }
-              : estado === "destino"
-                ? { rotate: [0, -26, 0] }
-                : { rotate: [0, -3, 0] }
-
-  const rightWingTransition = reduced
-    ? undefined
-    : emVoo
-      ? { duration: 0.42, repeat: Infinity, ease: "easeInOut" as const }
-      : acao !== "idle"
-        ? { duration: 0.52, ease: "easeOut" as const }
-        : estado === "analisando"
-          ? { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const }
-          : hovered
-            ? { duration: 0.72, repeat: Infinity, ease: "easeInOut" as const }
-            : { duration: estado === "destino" ? 0.9 : 3.4, repeat: Infinity, ease: "easeInOut" as const }
+          : { duration: estado === "destino" ? 0.9 : 3.4, repeat: Infinity, ease: "easeInOut" as const }
 
   const headAnimate = reduced
     ? { rotate: 0, y: 0 }
-    : estado === "analisando"
-      ? { rotate: hovered || acao === "eureka" ? -9 : -6, y: 0 }
-      : estado === "boas-vindas"
-        ? { rotate: hovered ? 8 : 5, y: 0 }
-        : estado === "dormindo"
-          ? acordadoPorInteracao
-            ? { rotate: 3, y: 1 }
-            : { rotate: -4, y: 3 }
-          : hovered && estado === "no-rumo"
-            ? { rotate: 4, y: 0 }
-            : { rotate: 0, y: 0 }
+    : acao === "susto"
+      ? { rotate: -5, y: -2 }
+      : estado === "analisando"
+        ? { rotate: hovered || acao === "eureka" ? -10 : -6, y: 0 }
+        : estado === "boas-vindas"
+          ? { rotate: hovered || acao === "voo-aceno" ? 9 : 5, y: 0 }
+          : estado === "dormindo"
+            ? acordadoPorInteracao
+              ? { rotate: 3, y: 1 }
+              : { rotate: -4, y: 3 }
+            : hovered && estado === "no-rumo"
+              ? { rotate: 4, y: 0 }
+              : { rotate: 0, y: 0 }
 
-  const patchRotate = estado === "destino" ? -4 : estado === "desvio" ? 6 : 0
+  const patchRotate = estado === "destino" ? -4 : estado === "desvio" ? 7 : 0
 
   const cheekOpacity =
     estado === "destino" || acao === "celebrar"
-      ? hovered
-        ? 0.68
+      ? hovered || acao === "celebrar"
+        ? 0.72
         : 0.52
-      : estado === "boas-vindas"
-        ? hovered
-          ? 0.55
+      : estado === "boas-vindas" || acao === "voo-aceno"
+        ? hovered || acao === "voo-aceno"
+          ? 0.62
           : 0.42
         : estado === "desvio"
           ? 0
           : hovered
-            ? 0.36
+            ? 0.38
             : 0.25
 
   const olhoKey =
-    estado === "destino" || (estado === "boas-vindas" && (hovered || emVoo))
-      ? "feliz-forte"
-      : estado === "boas-vindas"
-        ? "feliz"
-        : estado === "dormindo"
-          ? acordadoPorInteracao
-            ? "sonolento"
-            : "fechado"
-          : "aberto"
+    acao === "susto"
+      ? "surpreso"
+      : estado === "destino" || acao === "celebrar" || (estado === "boas-vindas" && (hovered || acao === "voo-aceno"))
+        ? "feliz-forte"
+        : estado === "boas-vindas"
+          ? "feliz"
+          : estado === "dormindo"
+            ? acordadoPorInteracao
+              ? "sonolento"
+              : "fechado"
+            : "aberto"
 
   const crestRotation =
     estado === "desvio"
       ? hovered || acao === "alerta"
-        ? 30
+        ? 32
         : 22
       : estado === "dormindo"
         ? acordadoPorInteracao
-          ? 2
+          ? 8
           : -14
         : hovered || emVoo
-          ? 8
+          ? 10
           : 0
 
   return (
@@ -463,6 +551,165 @@ export function Zimi({
           </linearGradient>
         </defs>
 
+        {/* ===== CENA DE FUNDO POR CLIQUE ===== */}
+
+        {/* 1. NO-RUMO (voo-bussola): rosa-dos-ventos dourada girando + anel de radar */}
+        {acao === "voo-bussola" && (
+          <g key={`scene-bussola-${cliqueSeq}`}>
+            <motion.circle
+              cx="100"
+              cy="100"
+              r="58"
+              stroke="#F5A524"
+              strokeWidth="2"
+              strokeDasharray="6 6"
+              initial={{ scale: 0.65, opacity: 0 }}
+              animate={{ scale: [0.7, 1.25, 1.35], opacity: [0, 0.75, 0], rotate: [0, 120] }}
+              transition={{ duration: 1.3, ease: "easeOut" }}
+              style={{ transformOrigin: "100px 100px" }}
+            />
+            <motion.g
+              initial={{ scale: 0.4, opacity: 0, rotate: -45 }}
+              animate={{ scale: [0.4, 1.05, 0.9], opacity: [0, 0.95, 0], rotate: 180 }}
+              transition={{ duration: 1.3, ease: "easeOut" }}
+              style={{ transformOrigin: "100px 16px" }}
+            >
+              <polygon points="100,-12 106,10 128,16 106,22 100,44 94,22 72,16 94,10" fill="#F5A524" />
+              <circle cx="100" cy="16" r="4" fill="#0B1220" />
+            </motion.g>
+          </g>
+        )}
+
+        {/* 2. DESTINO (celebrar): halo dourado expandindo + 6 estrelas radiais */}
+        {acao === "celebrar" && (
+          <g key={`scene-celebrar-${cliqueSeq}`}>
+            <motion.circle
+              cx="100"
+              cy="96"
+              r="52"
+              stroke="#3ED6A0"
+              strokeWidth="3"
+              initial={{ scale: 0.6, opacity: 0.9 }}
+              animate={{ scale: 1.55, opacity: 0 }}
+              transition={{ duration: 1.1, ease: "easeOut" }}
+              style={{ transformOrigin: "100px 96px" }}
+            />
+            {ESTRELAS_CELEBRACAO.map((e, i) => (
+              <motion.path
+                key={i}
+                d={`M ${e.x} ${e.y - 9 * e.s} L ${e.x + 2.5 * e.s} ${e.y - 2.5 * e.s} L ${e.x + 9 * e.s} ${e.y} L ${e.x + 2.5 * e.s} ${e.y + 2.5 * e.s} L ${e.x} ${e.y + 9 * e.s} L ${e.x - 2.5 * e.s} ${e.y + 2.5 * e.s} L ${e.x - 9 * e.s} ${e.y} L ${e.x - 2.5 * e.s} ${e.y - 2.5 * e.s} Z`}
+                fill={e.cor}
+                initial={{ x: 0, y: 0, scale: 0.2, opacity: 0 }}
+                animate={{ x: e.dx, y: e.dy, scale: [0.3, 1.25, 0.4], opacity: [0, 1, 0], rotate: 90 }}
+                transition={{ duration: 1.2, delay: i * 0.05, ease: "easeOut" }}
+                style={{ transformOrigin: `${e.x}px ${e.y}px` }}
+              />
+            ))}
+          </g>
+        )}
+
+        {/* 3. BOAS-VINDAS (voo-aceno): arco de partículas esmeralda e ouro */}
+        {acao === "voo-aceno" && (
+          <g key={`scene-aceno-${cliqueSeq}`}>
+            {[
+              { cx: 30, cy: 76, dx: -18, dy: -28, r: 5, cor: "#3ED6A0" },
+              { cx: 170, cy: 72, dx: 18, dy: -30, r: 5, cor: "#F5A524" },
+              { cx: 100, cy: 14, dx: 0, dy: -22, r: 4.5, cor: "#FDE68A" },
+            ].map((p, i) => (
+              <motion.circle
+                key={i}
+                cx={p.cx}
+                cy={p.cy}
+                r={p.r}
+                fill={p.cor}
+                initial={{ x: 0, y: 0, scale: 0.3, opacity: 0 }}
+                animate={{ x: p.dx, y: p.dy, scale: [0.4, 1.2, 0], opacity: [0, 1, 0] }}
+                transition={{ duration: 1.15, delay: i * 0.08, ease: "easeOut" }}
+              />
+            ))}
+          </g>
+        )}
+
+        {/* 4. DESVIO (alerta): ondas concêntricas de radar + símbolo ! */}
+        {acao === "alerta" && (
+          <g key={`scene-alerta-${cliqueSeq}`}>
+            <motion.circle
+              cx="144"
+              cy="44"
+              r="14"
+              stroke="#FF6B6B"
+              strokeWidth="2.8"
+              initial={{ scale: 0.5, opacity: 0.95 }}
+              animate={{ scale: 2.8, opacity: 0 }}
+              transition={{ duration: 0.9, ease: "easeOut" }}
+              style={{ transformOrigin: "144px 44px" }}
+            />
+            <motion.circle
+              cx="144"
+              cy="44"
+              r="14"
+              stroke="#FF8A3D"
+              strokeWidth="2.2"
+              initial={{ scale: 0.5, opacity: 0.9 }}
+              animate={{ scale: 2.4, opacity: 0 }}
+              transition={{ duration: 0.9, delay: 0.22, ease: "easeOut" }}
+              style={{ transformOrigin: "144px 44px" }}
+            />
+            <motion.g
+              initial={{ scale: 0.4, opacity: 0, y: 6 }}
+              animate={{ scale: [0.5, 1.2, 1], opacity: [0, 1, 1, 0], y: [6, -6, -8] }}
+              transition={{ duration: 1.2 }}
+              style={{ transformOrigin: "166px 34px" }}
+            >
+              <rect x="162" y="16" width="7" height="22" rx="3.5" fill="#FF6B6B" />
+              <circle cx="165.5" cy="45" r="4" fill="#FF6B6B" />
+            </motion.g>
+          </g>
+        )}
+
+        {/* 5. ANALISANDO (eureka): faísca/lâmpada dourada acima da cabeça */}
+        {acao === "eureka" && (
+          <motion.g
+            key={`scene-eureka-${cliqueSeq}`}
+            initial={{ scale: 0.2, opacity: 0, y: 14 }}
+            animate={{ scale: [0.2, 1.2, 1, 0.8], opacity: [0, 1, 1, 0], y: [14, -10, -14, -18] }}
+            transition={{ duration: 1.35, ease: "easeOut" }}
+            style={{ transformOrigin: "100px 10px" }}
+          >
+            <circle cx="100" cy="4" r="13" fill="#FDE68A" stroke="#F5A524" strokeWidth="2.5" />
+            <path d="M 96 15 L 104 15 L 103 21 L 97 21 Z" fill="#9A5B00" />
+            <path
+              d="M 100 -18 L 100 -12 M 78 -10 L 83 -5 M 122 -10 L 117 -5 M 74 6 L 81 6 M 126 6 L 119 6"
+              stroke="#F5A524"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+          </motion.g>
+        )}
+
+        {/* 6. DORMINDO (susto): bolha de "?!" acima da cabeça */}
+        {acao === "susto" && (
+          <motion.g
+            key={`scene-susto-${cliqueSeq}`}
+            initial={{ scale: 0.3, opacity: 0, y: 12 }}
+            animate={{ scale: [0.3, 1.25, 1, 0.85], opacity: [0, 1, 1, 0], y: [12, -10, -12, -16] }}
+            transition={{ duration: 1.35, ease: "easeOut" }}
+            style={{ transformOrigin: "148px 26px" }}
+          >
+            <text
+              x="138"
+              y="32"
+              fill="#F5A524"
+              fontFamily="system-ui, sans-serif"
+              fontSize="26"
+              fontWeight="800"
+            >
+              ?!
+            </text>
+          </motion.g>
+        )}
+
+        {/* Sombra no chão (quando não pousado) */}
         {!pousado && (
           <motion.ellipse
             cx="100"
@@ -470,29 +717,37 @@ export function Zimi({
             rx="34"
             ry="5.5"
             fill="#020408"
-            animate={reduced ? undefined : emVoo ? { rx: 22, opacity: 0.2 } : { rx: 34, opacity: 0.42 }}
+            animate={reduced ? undefined : emVoo ? { rx: 20, opacity: 0.18 } : { rx: 34, opacity: 0.42 }}
             transition={{ duration: 0.25 }}
           />
         )}
 
-        {/* Trilhas sutis de vento durante o voo */}
+        {/* Trilhas de vento curvas durante qualquer voo */}
         {emVoo && (
-          <g opacity="0.65">
+          <g opacity="0.8">
             <motion.path
-              d="M 24 148 Q 34 162 50 166"
+              d="M 18 144 Q 32 162 52 168"
               stroke="#F5A524"
-              strokeWidth="2.4"
+              strokeWidth="2.8"
               strokeLinecap="round"
-              animate={{ opacity: [0, 0.85, 0], y: [0, 10] }}
-              transition={{ duration: 0.45, repeat: Infinity }}
+              animate={{ opacity: [0, 0.95, 0], y: [0, 14] }}
+              transition={{ duration: 0.46, repeat: Infinity }}
             />
             <motion.path
-              d="M 176 148 Q 166 162 150 166"
+              d="M 182 144 Q 168 162 148 168"
               stroke="#3ED6A0"
-              strokeWidth="2.4"
+              strokeWidth="2.8"
               strokeLinecap="round"
-              animate={{ opacity: [0, 0.85, 0], y: [0, 10] }}
-              transition={{ duration: 0.45, delay: 0.14, repeat: Infinity }}
+              animate={{ opacity: [0, 0.95, 0], y: [0, 14] }}
+              transition={{ duration: 0.46, delay: 0.16, repeat: Infinity }}
+            />
+            <motion.path
+              d="M 80 184 Q 100 194 120 184"
+              stroke="#FDE68A"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              animate={{ opacity: [0, 0.75, 0], y: [0, 12] }}
+              transition={{ duration: 0.5, delay: 0.08, repeat: Infinity }}
             />
           </g>
         )}
@@ -505,20 +760,16 @@ export function Zimi({
           {/* Cauda articulada */}
           <motion.g
             style={{ transformOrigin: "100px 164px" }}
-            animate={reduced ? undefined : emVoo ? { rotate: [-6, 6, -6] } : hovered ? { rotate: [0, 4, -4, 0] } : undefined}
-            transition={{ duration: emVoo ? 0.35 : 0.9, repeat: Infinity }}
+            animate={reduced ? undefined : emVoo ? { rotate: [-8, 8, -8] } : hovered ? { rotate: [0, 4, -4, 0] } : undefined}
+            transition={{ duration: emVoo ? 0.32 : 0.9, repeat: Infinity }}
           >
             <path d="M 88 164 L 80 181 L 100 175 L 120 181 L 112 164 Z" fill="#0B4F37" />
             <path d="M 85 173 L 80 181 L 91 178 Z" fill="#F5A524" opacity="0.85" />
             <path d="M 115 173 L 120 181 L 109 178 Z" fill="#0D121C" opacity="0.85" />
           </motion.g>
 
-          {/* Pés (recolhem levemente ao voar) */}
-          <motion.g
-            fill="#F5A524"
-            animate={reduced ? undefined : emVoo ? { y: -5, scaleY: 0.86 } : { y: 0, scaleY: 1 }}
-            transition={{ duration: 0.2 }}
-          >
+          {/* Pés */}
+          <g ref={feetRef} fill="#F5A524">
             <ellipse cx="82" cy="171" rx="8" ry="4.5" />
             <ellipse cx="118" cy="171" rx="8" ry="4.5" />
             <circle cx="76" cy="172" r="2.6" />
@@ -527,7 +778,7 @@ export function Zimi({
             <circle cx="112" cy="172" r="2.6" />
             <circle cx="118" cy="173" r="2.6" />
             <circle cx="124" cy="172" r="2.6" />
-          </motion.g>
+          </g>
 
           {/* Crista articulada com transição suave entre humores */}
           <motion.g
@@ -559,7 +810,6 @@ export function Zimi({
           {/* Asa esquerda */}
           <motion.g
             ref={leftWingRef}
-            key={`wing-l-${cliqueSeq}-${emVoo ? "voo" : "base"}`}
             style={{ transformOrigin: "55px 115px" }}
             animate={leftWingAnimate}
             transition={leftWingTransition}
@@ -579,7 +829,6 @@ export function Zimi({
           {/* Asa direita */}
           <motion.g
             ref={rightWingRef}
-            key={`wing-r-${cliqueSeq}-${emVoo ? "voo" : "base"}`}
             style={{ transformOrigin: "145px 115px" }}
             animate={rightWingAnimate}
             transition={rightWingTransition}
@@ -610,7 +859,7 @@ export function Zimi({
             />
             <path d="M 61 76 Q 74 78 88 71 Q 100 66 112 60" stroke="#0B1220" strokeWidth="3.2" strokeLinecap="round" fill="none" />
 
-            {/* Bochechas com opacidade interpolada */}
+            {/* Bochechas */}
             <motion.ellipse
               cx="69"
               cy="95"
@@ -630,7 +879,7 @@ export function Zimi({
               transition={{ duration: 0.38 }}
             />
 
-            {/* Tapa-olho com rotação suave */}
+            {/* Tapa-olho */}
             <motion.g
               style={{ transformOrigin: "79px 81px" }}
               animate={reduced ? undefined : { rotate: patchRotate }}
@@ -646,18 +895,24 @@ export function Zimi({
               <circle cx="70" cy="75" r="1.6" fill="#F5A524" />
             </motion.g>
 
-            {/* Olho direito com crossfade suave entre humores */}
+            {/* Olho direito com crossfade suave entre humores e reações */}
             <AnimatePresence mode="wait" initial={false}>
               <motion.g
                 key={olhoKey}
-                initial={reduced ? false : { opacity: 0, scale: 0.88 }}
+                initial={reduced ? false : { opacity: 0, scale: 0.86 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.88 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.86 }}
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 style={{ transformOrigin: "121px 81px" }}
               >
-                {olhoKey === "feliz-forte" ? (
-                  <path d="M 111 83 Q 121 70 131 83" stroke="#0B1220" strokeWidth="4.2" strokeLinecap="round" fill="none" />
+                {olhoKey === "surpreso" ? (
+                  <g>
+                    <circle cx="121" cy="81" r="10.5" fill="#FFFFFF" stroke="#0B1220" strokeWidth="2.5" />
+                    <circle cx="121" cy="81" r="4.5" fill="#0B1220" />
+                    <circle cx="119.2" cy="79" r="1.8" fill="#FFFFFF" />
+                  </g>
+                ) : olhoKey === "feliz-forte" ? (
+                  <path d="M 111 83 Q 121 69 131 83" stroke="#0B1220" strokeWidth="4.2" strokeLinecap="round" fill="none" />
                 ) : olhoKey === "feliz" ? (
                   <path d="M 111 82 Q 121 71 131 82" stroke="#0B1220" strokeWidth="4" strokeLinecap="round" fill="none" />
                 ) : olhoKey === "sonolento" ? (
@@ -685,7 +940,7 @@ export function Zimi({
               {estado === "desvio" && (
                 <motion.path
                   key="sobrancelha-desvio"
-                  d={hovered || acao === "alerta" ? "M 134 68 L 111 75" : "M 132 70 L 112 74"}
+                  d={hovered || acao === "alerta" ? "M 135 67 L 110 76" : "M 132 70 L 112 74"}
                   stroke="#0B1220"
                   strokeWidth="3.4"
                   strokeLinecap="round"
@@ -697,46 +952,48 @@ export function Zimi({
               )}
             </AnimatePresence>
 
-            {/* Bico */}
-            <path d="M 93 97 Q 100 108 107 97 Z" fill="#9A5B00" />
+            {/* Bico (abre um pouco mais em reações alegres/susto) */}
+            <path
+              d={
+                acao === "celebrar" || acao === "voo-aceno" || acao === "susto"
+                  ? "M 92 96 Q 100 112 108 96 Z"
+                  : "M 93 97 Q 100 108 107 97 Z"
+              }
+              fill="#9A5B00"
+            />
             <path
               d="M 90 88 C 90 81, 110 81, 110 88 C 110 96, 104 103, 100 103 C 96 103, 90 96, 90 88 Z"
               fill={`url(#${idBeak})`}
             />
             <path d="M 95 86 Q 100 84 104 87" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.5" />
 
-            {/* Lupa no estado analisando com entrada/saída suave */}
+            {/* Lupa no estado analisando com varredura no clique */}
             <AnimatePresence>
               {estado === "analisando" && (
                 <motion.g
                   key="lupa-analisando"
                   style={{ transformOrigin: "122px 81px" }}
                   initial={reduced ? false : { opacity: 0, scale: 0.72 }}
-                  animate={reduced ? { opacity: 1 } : { opacity: 1, scale: hovered || acao === "eureka" ? 1.12 : 1 }}
+                  animate={
+                    acao === "eureka"
+                      ? { opacity: 1, scale: 1.18, x: [-8, 10, 0] }
+                      : { opacity: 1, scale: hovered ? 1.14 : 1, x: 0 }
+                  }
                   exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.72 }}
-                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: acao === "eureka" ? 0.85 : 0.32, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <g transform="translate(122, 81)">
-                    <circle cx="0" cy="0" r="14.5" fill="rgba(56, 189, 248, 0.22)" stroke="#F5A524" strokeWidth="3.2" />
-                    <path d="M -6 -6 Q -2 -9 4 -7" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" opacity="0.75" />
+                    <circle cx="0" cy="0" r="14.5" fill="rgba(56, 189, 248, 0.28)" stroke="#F5A524" strokeWidth="3.2" />
+                    <path d="M -6 -6 Q -2 -9 4 -7" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" opacity="0.8" />
                     <line x1="10.5" y1="10.5" x2="21.5" y2="23.5" stroke="#9A5B00" strokeWidth="4.2" strokeLinecap="round" />
                   </g>
-                  {acao === "eureka" && (
-                    <motion.path
-                      d="M 148 56 L 151 48 L 154 56 L 162 59 L 154 62 L 151 70 L 148 62 L 140 59 Z"
-                      fill="#F5A524"
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{ scale: [0, 1.2, 0.9], opacity: [0, 1, 0] }}
-                      transition={{ duration: 0.6 }}
-                    />
-                  )}
                 </motion.g>
               )}
             </AnimatePresence>
           </motion.g>
 
-          {/* Detalhes externos por estado + interações */}
-          {(estado === "destino" || acao === "celebrar") && (
+          {/* Detalhes contínuos de estado (repouso/hover) */}
+          {estado === "destino" && (
             <>
               <motion.path
                 d="M 38 50 L 41 42 L 44 50 L 52 53 L 44 56 L 41 64 L 38 56 L 30 53 Z"
@@ -750,38 +1007,18 @@ export function Zimi({
                 animate={reduced ? undefined : { y: [4, -12], opacity: [0, 1, 0] }}
                 transition={reduced ? undefined : { duration: hovered ? 1.1 : 1.7, delay: 0.45, repeat: Infinity }}
               />
-              {(hovered || acao === "celebrar") && (
-                <motion.path
-                  d="M 100 8 L 102 2 L 104 8 L 110 10 L 104 12 L 102 18 L 100 12 L 94 10 Z"
-                  fill="#FDE68A"
-                  animate={reduced ? undefined : { y: [4, -10], opacity: [0, 1, 0] }}
-                  transition={reduced ? undefined : { duration: 0.9, repeat: Infinity }}
-                />
-              )}
             </>
           )}
 
           {estado === "desvio" && (
-            <>
-              <motion.circle
-                cx="144"
-                cy="48"
-                r="5.5"
-                fill="#FF6B6B"
-                animate={reduced ? undefined : { opacity: [0.45, 1, 0.45], scale: [0.95, 1.18, 0.95] }}
-                transition={reduced ? undefined : { duration: hovered || acao === "alerta" ? 0.65 : 1.3, repeat: Infinity }}
-              />
-              {(hovered || acao === "alerta") && (
-                <motion.path
-                  d="M 154 38 L 162 30 M 156 50 L 166 50"
-                  stroke="#FF8A3D"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  animate={reduced ? undefined : { opacity: [0.3, 1, 0.3] }}
-                  transition={{ duration: 0.55, repeat: Infinity }}
-                />
-              )}
-            </>
+            <motion.circle
+              cx="144"
+              cy="48"
+              r="5.5"
+              fill="#FF6B6B"
+              animate={reduced ? undefined : { opacity: [0.45, 1, 0.45], scale: [0.95, 1.18, 0.95] }}
+              transition={reduced ? undefined : { duration: hovered || acao === "alerta" ? 0.6 : 1.3, repeat: Infinity }}
+            />
           )}
 
           {estado === "dormindo" && !acordadoPorInteracao && (
