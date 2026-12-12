@@ -319,11 +319,11 @@ export default function DashboardPage() {
 
     // O período fica sempre à vista no cabeçalho (DESIGN.md §2, princípio 5)
     const periodo = (
-        <div className="flex items-center gap-1">
+        <div className="flex w-full items-center justify-between gap-1 sm:w-auto sm:justify-start">
             <Button
                 variant="ghost"
                 size="icon"
-                className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
+                className="min-h-11 min-w-11 shrink-0 md:min-h-9 md:min-w-9"
                 aria-label="Mês anterior"
                 title="Mês anterior"
                 onClick={handlePrevMonth}
@@ -341,7 +341,7 @@ export default function DashboardPage() {
             <Button
                 variant="ghost"
                 size="icon"
-                className="min-h-11 min-w-11 md:min-h-9 md:min-w-9"
+                className="min-h-11 min-w-11 shrink-0 md:min-h-9 md:min-w-9"
                 aria-label="Próximo mês"
                 title="Próximo mês"
                 onClick={handleNextMonth}
@@ -353,10 +353,10 @@ export default function DashboardPage() {
 
     // A única ação primária da página: o menu Registrar com os cinco formulários
     const acoes = (
-        <>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button>
+                    <Button className="min-h-11 flex-1 sm:min-h-9 sm:flex-none">
                         <Plus aria-hidden="true" /> Registrar
                     </Button>
                 </DropdownMenuTrigger>
@@ -398,7 +398,7 @@ export default function DashboardPage() {
                     <Settings2 aria-hidden="true" />
                 </Button>
             </RecursoBloqueado>
-        </>
+        </div>
     )
 
     const cabecalho = (

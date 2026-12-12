@@ -220,7 +220,7 @@ export function DailyCashFlowChart({
           <CardDescription>Entradas e saídas de cada dia</CardDescription>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end sm:gap-3">
           {headerExtra}
           {showMonthSelector && availableMonths.length > 1 && activeMonthStr && (
             <div className="flex items-center gap-1 rounded-md border border-border p-0.5">
