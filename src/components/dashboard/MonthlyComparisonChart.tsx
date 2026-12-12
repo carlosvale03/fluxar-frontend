@@ -30,6 +30,8 @@ interface MonthlyComparisonChartProps {
   granularidade?: string
   className?: string
   acaoVazia?: ReactNode
+  headerExtra?: ReactNode
+  mostrarZimiEmpty?: boolean
 }
 
 export function MonthlyComparisonChart({
@@ -42,6 +44,8 @@ export function MonthlyComparisonChart({
   granularidade = "por mês",
   className,
   acaoVazia,
+  headerExtra,
+  mostrarZimiEmpty = true,
 }: MonthlyComparisonChartProps) {
   const palette = useChartPalette()
   const isEmpty =
@@ -69,7 +73,7 @@ export function MonthlyComparisonChart({
       axisLabel: {
         color: palette.textMuted,
         fontFamily: palette.fontSans,
-        fontSize: 11,
+        fontSize: 12,
         margin: 10,
       },
     }
@@ -82,7 +86,7 @@ export function MonthlyComparisonChart({
       axisLabel: {
         color: palette.textMuted,
         fontFamily: palette.fontMono,
-        fontSize: 11,
+        fontSize: 12,
         formatter: (v: number) => formatarMoedaDoEixo(v),
       },
     }
@@ -200,18 +204,21 @@ export function MonthlyComparisonChart({
         )}
         {description && <CardDescription>{description}</CardDescription>}
       </div>
-      {!isEmpty && (
-        <div className="flex items-center gap-3">
-          {variant === "bars" ? (
-            <>
-              <ItemDaLegenda cor={COR_DE_ENTRADA} rotulo="Entradas" />
-              <ItemDaLegenda cor={COR_DE_SAIDA} rotulo="Saídas" />
-            </>
-          ) : (
-            <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo" />
-          )}
-        </div>
-      )}
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end sm:gap-3">
+        {headerExtra}
+        {!isEmpty && (
+          <div className="flex items-center gap-3">
+            {variant === "bars" ? (
+              <>
+                <ItemDaLegenda cor={COR_DE_ENTRADA} rotulo="Entradas" />
+                <ItemDaLegenda cor={COR_DE_SAIDA} rotulo="Saídas" />
+              </>
+            ) : (
+              <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo" />
+            )}
+          </div>
+        )}
+      </div>
     </CardHeader>
   )
 
@@ -230,6 +237,7 @@ export function MonthlyComparisonChart({
                 ? "As entradas e saídas de cada mês aparecem aqui."
                 : "O saldo de cada mês aparece aqui."
             }
+            mostrarZimi={mostrarZimiEmpty}
             {...(acaoVazia !== undefined && { acao: acaoVazia })}
           />
         </CardContent>
@@ -255,23 +263,23 @@ export function MonthlyComparisonChart({
           )}
         >
           {showNumericalLabels && (
-            <dl className="flex shrink-0 flex-row justify-between gap-4 border-b border-border pb-4 lg:min-w-[160px] lg:flex-col lg:justify-start lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
-              <div className="space-y-1">
+            <dl className="grid shrink-0 grid-cols-1 gap-3 border-b border-border pb-4 sm:grid-cols-3 lg:flex lg:min-w-[170px] lg:flex-col lg:justify-start lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+              <div className="min-w-0 space-y-1">
                 <dt className="label text-muted-foreground">Entradas</dt>
-                <dd>
-                  <Valor valor={currentEntry.income} direcao="entrada" tamanho="l" />
+                <dd className="truncate">
+                  <Valor valor={currentEntry.income} direcao="entrada" tamanho="l" className="text-lg sm:text-xl" />
                 </dd>
               </div>
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <dt className="label text-muted-foreground">Saídas</dt>
-                <dd>
-                  <Valor valor={currentEntry.expense} direcao="saida" tamanho="l" />
+                <dd className="truncate">
+                  <Valor valor={currentEntry.expense} direcao="saida" tamanho="l" className="text-lg sm:text-xl" />
                 </dd>
               </div>
-              <div className="hidden space-y-1 sm:block lg:border-t lg:border-border lg:pt-3">
+              <div className="min-w-0 space-y-1 sm:block lg:border-t lg:border-border lg:pt-3">
                 <dt className="label text-muted-foreground">Resultado</dt>
-                <dd>
-                  <Valor valor={currentEntry.balance} tamanho="l" />
+                <dd className="truncate">
+                  <Valor valor={currentEntry.balance} tamanho="l" className="text-lg sm:text-xl" />
                 </dd>
               </div>
             </dl>

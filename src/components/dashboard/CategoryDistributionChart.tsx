@@ -32,6 +32,7 @@ interface CategoryDistributionChartProps {
     endDate?: string
     // Ação do estado vazio (AZ-34); sem ela, o link para o Diário de Bordo
     acaoVazia?: ReactNode
+    mostrarZimiEmpty?: boolean
 }
 
 export function CategoryDistributionChart({
@@ -47,6 +48,7 @@ export function CategoryDistributionChart({
     startDate,
     endDate,
     acaoVazia,
+    mostrarZimiEmpty = true,
 }: CategoryDistributionChartProps) {
     const router = useRouter()
     // CONTRATO-16: os valores chegam como texto; a soma é feita em centavos
@@ -95,6 +97,7 @@ export function CategoryDistributionChart({
                         title="Nada registrado neste período."
                         description="Registre um lançamento para ver a divisão por categoria."
                         icon={PieIcon}
+                        mostrarZimi={mostrarZimiEmpty}
                         {...(acaoVazia !== undefined && { acao: acaoVazia })}
                     />
                 ) : (

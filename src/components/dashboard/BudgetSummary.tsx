@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { AlertTriangle, ArrowRight, CheckCircle2, Target, XCircle } from "lucide-react"
 
@@ -12,12 +13,14 @@ interface BudgetSummaryProps {
         near_limit_count: number
         over_limit_count: number
     }
+    acaoCabecalho?: ReactNode
+    zimiSlot?: ReactNode
 }
 
 // AZ-23: o resumo das rotas é um card clicável (seta no canto) que leva
 // à tela deles. A API do resumo traz só as contagens; as barras por rota
 // (BarraDeRota) dependem do gasto e do limite de cada uma.
-export function BudgetSummary({ data }: BudgetSummaryProps) {
+export function BudgetSummary({ data, acaoCabecalho, zimiSlot }: BudgetSummaryProps) {
     const ok = data?.ok_count ?? 0
     const perto = data?.near_limit_count ?? 0
     const acima = data?.over_limit_count ?? 0
@@ -30,22 +33,25 @@ export function BudgetSummary({ data }: BudgetSummaryProps) {
     ]
 
     return (
-        <Card interativo className="h-full">
-            <CardHeader className="pb-2">
-                <div className="flex items-center gap-1.5 pr-6">
-                    <CardTitle>
-                        {/* O link cobre o card inteiro; a ajuda fica acima dele */}
-                        <h3>
-                            <Link href="/orcamentos" className="after:absolute after:inset-0 focus-visible:outline-none">
-                                Rotas
-                            </Link>
-                        </h3>
-                    </CardTitle>
-                    <span className="relative">
-                        <HelpInfo topic="BUDGETS" />
-                    </span>
-                </div>
-            </CardHeader>
+        <div className="relative flex h-full flex-col">
+            {zimiSlot}
+            <Card interativo className="flex-1">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2 pr-10">
+                    <div className="flex items-center gap-1.5">
+                        <CardTitle>
+                            {/* O link cobre o card inteiro; a ajuda fica acima dele */}
+                            <h3>
+                                <Link href="/orcamentos" className="after:absolute after:inset-0 focus-visible:outline-none">
+                                    Rotas
+                                </Link>
+                            </h3>
+                        </CardTitle>
+                        <span className="relative z-10">
+                            <HelpInfo topic="BUDGETS" />
+                        </span>
+                    </div>
+                    {acaoCabecalho}
+                </CardHeader>
             <CardContent className="space-y-5 pt-2">
                 <div className="flex items-baseline gap-2">
                     <span className="value-l">{total}</span>
@@ -82,5 +88,6 @@ export function BudgetSummary({ data }: BudgetSummaryProps) {
                 )}
             </CardContent>
         </Card>
+        </div>
     )
 }

@@ -10,8 +10,8 @@ import { deCentavos, formatarMoeda, formatarPercentual, paraCentavos } from "@/l
 
 interface CreditCardItemProps {
   card: CreditCard
-  onEdit: (card: CreditCard) => void
-  onDelete: (card: CreditCard) => void
+  onEdit?: (card: CreditCard) => void
+  onDelete?: (card: CreditCard) => void
 }
 
 // Acima deste uso do limite, a barra e o percentual passam para o laranja de alerta
@@ -97,34 +97,40 @@ export function CreditCardItem({ card, onEdit, onDelete }: CreditCardItemProps) 
         <BarraDoLimite utilizado={usedAmount} limite={limit} />
       </div>
 
-      <div className="relative z-10 -mb-2 -mr-2 flex justify-end gap-0.5 border-t border-border pt-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8"
-          title="Editar cartão"
-          aria-label={`Editar cartão ${card.name}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            onEdit(card)
-          }}
-        >
-          <Edit aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 hover:text-outflow"
-          title="Excluir cartão"
-          aria-label={`Excluir cartão ${card.name}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            onDelete(card)
-          }}
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
-      </div>
+      {(onEdit || onDelete) && (
+        <div className="relative z-10 -mb-2 -mr-2 flex justify-end gap-0.5 border-t border-border pt-2">
+          {onEdit && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              title="Editar cartão"
+              aria-label={`Editar cartão ${card.name}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onEdit(card)
+              }}
+            >
+              <Edit aria-hidden="true" />
+            </Button>
+          )}
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 hover:text-outflow"
+              title="Excluir cartão"
+              aria-label={`Excluir cartão ${card.name}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onDelete(card)
+              }}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+      )}
     </Card>
   )
 }
