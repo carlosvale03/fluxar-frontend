@@ -20,8 +20,10 @@ import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
+import { ComprometidoProximosMeses } from "@/components/cards/comprometido-proximos-meses"
 import { CreditCardItem } from "@/components/cards/credit-card-item"
 import { CreditCardFormDialog } from "@/components/cards/credit-card-form-dialog"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { api } from "@/services/apiClient"
 import { CreditCard as ICreditCard } from "@/types/cards"
 import { usePlan } from "@/hooks/use-plan"
@@ -127,8 +129,10 @@ function TelaDeCartoes() {
   // Filter States
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false)
   const [selectedInstitutions, setSelectedInstitutions] = useState<string[]>([])
+  const [versaoCompras, setVersaoCompras] = useState(0)
 
   const { limiteAtingido, atualizarUso } = usePlan()
+  const { abrirRegistro } = useRegistroGlobal()
 
   // Extract unique institutions from registered cards
   const availableInstitutions = Array.from(new Set(cards.map(c => c.institution).filter(Boolean))) as string[]
@@ -160,6 +164,15 @@ function TelaDeCartoes() {
 
   useEffect(() => {
     fetchCards()
+  }, [])
+
+  useEffect(() => {
+    const aoAtualizar = () => {
+      void fetchCards()
+      setVersaoCompras((v) => v + 1)
+    }
+    window.addEventListener("azimute:transacao-criada", aoAtualizar)
+    return () => window.removeEventListener("azimute:transacao-criada", aoAtualizar)
   }, [])
 
   const handleEdit = (card: ICreditCard) => {
@@ -292,6 +305,20 @@ function TelaDeCartoes() {
                 </SheetContent>
             </Sheet>
 
+            {cards.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  abrirRegistro({
+                    aba: "CARD",
+                    valoresIniciais: { cardId: filteredCards[0]?.id ?? cards[0]?.id },
+                  })
+                }
+              >
+                <Plus aria-hidden="true" /> Nova compra
+              </Button>
+            )}
+
             <Button
                 onClick={handleCreateClick}
                 disabled={isLoading || hasReachedLimit}
@@ -306,6 +333,8 @@ function TelaDeCartoes() {
       <div className="mb-6">
         <AvisoDeLimite chave="limite_cartoes" rotulo="cartões" />
       </div>
+
+      {!isLoading && cards.length > 0 && <ComprometidoProximosMeses versao={versaoCompras} />}
 
       {isLoading ? (
         // AZ-34: o esqueleto tem a forma do card do cartão (nome, fatura, limite e ações)

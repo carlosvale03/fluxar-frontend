@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { ArrowLeft, Calendar, Edit, Info } from "lucide-react"
+import { ArrowLeft, Calendar, Edit, Info, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { lerData } from "@/lib/datas"
@@ -23,8 +23,10 @@ import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
 import { api } from "@/services/apiClient"
 import { CreditCard } from "@/types/cards"
 import { Account } from "@/types/accounts"
+import { ComprometidoProximosMeses } from "@/components/cards/comprometido-proximos-meses"
 import { InvoiceList } from "@/components/cards/invoice-list"
 import { BarraDoLimite } from "@/components/cards/credit-card-item"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { InvoicePaymentDialog } from "@/components/transactions/invoice-payment-dialog"
 import { Invoice } from "@/types/cards"
 import { CreditCardFormDialog } from "@/components/cards/credit-card-form-dialog"
@@ -44,6 +46,7 @@ export default function CardDetailsPage() {
   // Reason: PERM-22 exige pagar e estornar as faturas existentes; por isso a
   // leitura do cartão e das faturas segue liberada (decisão do design.md).
   const { podeUsar } = usePlan()
+  const { abrirRegistro } = useRegistroGlobal()
   const cartoesLiberados = podeUsar("cartoes") === true
   const cartoesTravados = podeUsar("cartoes") === false
 
@@ -51,6 +54,7 @@ export default function CardDetailsPage() {
   const [account, setAccount] = useState<Account | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isEditOpen, setIsEditOpen] = useState(false)
+  const [versaoFaturas, setVersaoFaturas] = useState(0)
 
   // Payment Dialog State
   const [isPaymentOpen, setIsPaymentOpen] = useState(false)
@@ -83,6 +87,16 @@ export default function CardDetailsPage() {
   useEffect(() => {
     if (id) fetchCard()
   }, [id, router])
+
+  useEffect(() => {
+    if (!id) return
+    const aoAtualizar = () => {
+      void fetchCard()
+      setVersaoFaturas((v) => v + 1)
+    }
+    window.addEventListener("azimute:transacao-criada", aoAtualizar)
+    return () => window.removeEventListener("azimute:transacao-criada", aoAtualizar)
+  }, [id])
 
   const handlePayInvoice = (invoice: Invoice) => {
       setSelectedInvoice(invoice)
@@ -140,9 +154,14 @@ export default function CardDetailsPage() {
         apoio={account ? `Cartão de crédito vinculado a ${account.name}` : "Cartão de crédito"}
         acoes={
           cartoesLiberados && (
-              <Button variant="outline" onClick={() => setIsEditOpen(true)}>
-                  <Edit aria-hidden="true" /> Editar cartão
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => abrirRegistro({ aba: "CARD", valoresIniciais: { cardId: card.id } })}>
+                <Plus aria-hidden="true" /> Nova compra
               </Button>
+              <Button variant="outline" onClick={() => setIsEditOpen(true)}>
+                <Edit aria-hidden="true" /> Editar cartão
+              </Button>
+            </div>
           )
         }
       />
@@ -232,10 +251,17 @@ export default function CardDetailsPage() {
           </Card>
       </div>
 
+      <ComprometidoProximosMeses cardId={id} versao={versaoFaturas} />
+
       {/* Invoices List Section */}
       <section className="space-y-4" aria-labelledby="historico-de-faturas">
           <h2 id="historico-de-faturas" className="display-m">Histórico de faturas</h2>
-          <InvoiceList cardId={id} onPayInvoice={handlePayInvoice} onUnpayInvoice={handleUnpayInvoice} />
+          <InvoiceList
+            key={`${id}-${versaoFaturas}`}
+            cardId={id}
+            onPayInvoice={handlePayInvoice}
+            onUnpayInvoice={handleUnpayInvoice}
+          />
       </section>
 
       {cartoesLiberados && (
