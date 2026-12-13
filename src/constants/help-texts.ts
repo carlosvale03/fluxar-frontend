@@ -1,71 +1,71 @@
 export const HELP_CONTENTS = {
     SAVINGS_RATE: {
-        title: "Poder de Aporte",
-        description: "Poder de aporte é a capacidade financeira e a disciplina de adicionar dinheiro novo aos seus investimentos de forma constante. Ele é o principal motor para a construção de riqueza no longo prazo, superando muitas vezes a rentabilidade, pois potencializa o efeito dos juros compostos sobre o montante acumulado, permitindo aportes maiores e resultados exponenciais ao longo do tempo."
+        title: "Poder de aporte",
+        description: "Mostra qual parte das suas entradas ficou livre para guardar ou investir neste período. Manter esse ritmo garante folga e acelera seus Destinos."
     },
     NET_WORTH: {
-        title: "Patrimônio Líquido (Net Worth)",
-        description: "É a soma de tudo o que você possui (ativos como saldo em conta e investimentos) menos tudo o que você deve (passivos como faturas de cartão e empréstimos). O Net Worth é a fotografia real da sua riqueza atual."
+        title: "Patrimônio",
+        description: "Soma o dinheiro em contas, cofrinhos e investimentos e subtrai as faturas em aberto dos cartões. Mostra sua posição real após descontar o que já foi comprometido no crédito."
     },
     FOCUSED_MONITOR: {
-        title: "Monitor de Foco",
-        description: "O Monitor de Foco permite que você escolha categorias ou marcadores específicos para vigiar de perto. O sistema compara seus gastos atuais com a média dos últimos meses, alertando se você estiver saindo do planejado para aquele item específico."
+        title: "Vigilância nas Cartas",
+        description: "Permite escolher categorias ou marcadores específicos para acompanhar de perto. Compara o ritmo atual do mês com a sua média histórica."
     },
     SPENDING_FREQUENCY: {
-        title: "Mapa de Calor de Atividade",
-        description: "Visualiza em quais dias da semana e horários você costuma fazer mais lançamentos. Isso ajuda a identificar padrões comportamentais, como o 'hábito de gastar no fim de semana' ou compras impulsivas noturnas."
+        title: "Mapa de atividade",
+        description: "Mostra em quais dias da semana você registra mais movimentações. Ajuda a perceber padrões como gastos concentrados no fim de semana."
     },
     INVESTMENT_ANALYSIS: {
-        title: "Análise de Investimentos",
-        description: "Aqui você vê a movimentação de capital para suas contas de investimento. Diferente das saídas, este valor representa dinheiro que está sendo guardado para o futuro, não gasto."
+        title: "Aportes e investimentos",
+        description: "Acompanha o capital movido para suas contas de investimento. Esse valor representa reserva construída para o futuro, não gasto."
     },
     LIQUIDITY_RATIO: {
-        title: "Índice de Liquidez",
-        description: "Indica quanto do seu patrimônio está disponível imediatamente (em contas correntes ou reservas de emergência) comparado ao seu gasto mensal. Um índice saudável garante que você possa cobrir imprevistos sem resgatar investimentos de longo prazo."
+        title: "Reserva em liquidez",
+        description: "Indica quantos meses de gasto o seu saldo disponível e em cofrinhos consegue cobrir hoje. Ajuda a medir segurança diante de imprevistos."
     },
     DAILY_CASH_FLOW: {
-        title: "Fluxo de Caixa Diário",
-        description: "Representa a movimentação de entrada e saída de dinheiro no dia a dia. Ajuda a entender em quais dias do mês o seu dinheiro está sendo mais demandado e se o saldo do dia ficou positivo ou negativo."
+        title: "Corrente · Saldo dia a dia",
+        description: "Mostra entradas e saídas ao longo dos dias do mês. Permite enxergar em quais datas o caixa fica mais pressionado."
     },
     TOTAL_BALANCE: {
-        title: "Saldo em Contas",
-        description: "O valor total somado de todas as suas contas bancárias e carteiras vinculadas (excluindo investimentos). É o dinheiro que você tem em mãos para as obrigações imediatas."
+        title: "Disponível em contas",
+        description: "Soma dos saldos atuais das contas correntes e carteiras ativas. É o dinheiro pronto para usar nas obrigações do dia a dia."
     },
     NET_RESULT: {
-        title: "Resultado Líquido",
-        description: "É o que sobra do seu dinheiro após pagar todas as contas do mês. Se for positivo, você gastou menos do que ganhou. Se for negativo, indica que você precisou usar reservas ou crédito para fechar o mês."
+        title: "Resultado do mês",
+        description: "Diferença entre tudo que entrou e tudo que saiu no período. Positivo indica sobra no mês; negativo indica uso de reservas ou crédito."
     },
     CREDIT_MANAGEMENT: {
-        title: "Gestão de Crédito",
-        description: "Acompanha o uso do limite dos seus cartões de crédito. Manter o uso abaixo de 50% do limite é uma boa prática para manter seu Score Financeiro saudável."
+        title: "Uso dos cartões",
+        description: "Acompanha quanto do limite dos seus cartões já está comprometido nas faturas atuais. Manter o uso abaixo de 50% preserva folga no mês seguinte."
     },
     BUDGETS: {
         title: "Rotas",
-        description: "Rotas são limites de gasto por categoria (os antigos orçamentos). O Azimute compara seus lançamentos com o limite e mostra o desvio em %, avisando quando você se aproxima de ultrapassá-lo."
+        description: "Limites de gasto definidos por categoria para o mês. O Azimute compara seus lançamentos com o teto e calcula o Desvio em percentual."
     },
     FINANCIAL_SCORE: {
-        title: "Score de Saúde Financeira",
-        description: "É uma nota de 0 a 100 baseada na sua disciplina de gastos, poder de aporte e reserva de emergência. Quanto maior o score, mais sólida é sua base financeira para novos investimentos."
+        title: "Índice de Rumo",
+        description: "Nota de 0 a 100 calculada a partir do seu poder de aporte, liquidez e cumprimento das Rotas. Quanto maior o índice, mais estável está o mês."
     },
     NEXT_BIG_EXPENSE: {
-        title: "Próximo Grande Gasto",
-        description: "Utilizamos análise técnica de fluxo histórico para identificar padrões de gastos elevados recorrentes (como seguros, impostos anuais ou faturas sazonais) e prever quando eles ocorrerão novamente."
+        title: "Próximo gasto elevado",
+        description: "Identifica compromissos altos que costumam se repetir no histórico, como impostos anuais ou seguros. Ajuda a se preparar antes do vencimento."
     },
     PROJECTION: {
-        title: "Simulador de Liberdade",
-        description: "Projeta o crescimento do seu patrimônio investido ao longo das décadas, considerando juros compostos de 8% ao ano e o seu aporte médio mensal atual. É uma estimativa para visualização de longo prazo."
+        title: "Projeção de trajetória",
+        description: "Estima a evolução do seu patrimônio investido ao longo do tempo com base no seu ritmo atual de aportes e taxa de 8% ao ano."
     },
     SAFE_DAILY_SPEND: {
-        title: "Gasto Diário Seguro",
-        description: "Calcula quanto você pode gastar por dia hoje sem comprometer suas contas futuras. Considera seu saldo atual, a renda esperada até o fim do mês e subtrai as saídas já realizadas e agendadas."
+        title: "Limite diário seguro",
+        description: "Calcula quanto pode ser gasto por dia até o fim do mês sem comprometer contas agendadas. Considera saldo atual, entradas previstas e saídas pendentes."
     },
     FIXED_VS_VARIABLE: {
-        title: "Fixos vs Variáveis",
-        description: "Separa seus gastos em 'Comprometidos' (contas fixas, assinaturas, aluguel) e 'Discricionários' (estilo de vida, lazer). Ajuda a entender qual fatia do seu orçamento está engessada."
+        title: "Fixos vs. variáveis",
+        description: "Separa despesas comprometidas todo mês (moradia, contas fixas) dos gastos variáveis do dia a dia. Mostra qual fatia da renda já nasce comprometida."
     },
     WEEKDAY_HABITS: {
-        title: "Hábitos Semanais",
-        description: "Analisa a média de gastos por dia da semana no período selecionado. Isso permite identificar em quais dias você tende a gastar mais (como em lazer nos fins de semana) e ajustar seu comportamento para manter o equilíbrio financeiro."
+        title: "Hábitos por dia da semana",
+        description: "Calcula a média gasta em cada dia da semana no período selecionado. Ajuda a localizar dias em que o desvio costuma acontecer."
     }
 } as const;
 

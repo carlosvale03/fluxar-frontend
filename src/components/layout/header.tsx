@@ -17,6 +17,7 @@ import {
 } from "@phosphor-icons/react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
+import { CentralPendencias } from "@/components/layout/central-pendencias"
 import { Logo } from "@/components/layout/logo"
 import { Zimi } from "@/components/brand/zimi"
 import { Button } from "@/components/ui/button"
@@ -290,6 +291,7 @@ export function Header() {
                 </DropdownMenu>
               </div>
             )}
+            <CentralPendencias />
             <ThemeToggle />
 
             {isLoading ? (

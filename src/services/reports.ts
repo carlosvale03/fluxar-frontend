@@ -6,7 +6,8 @@ import {
     SimpleChartsReport, 
     AdvancedChartsReport,
     MonthlyComparisonData,
-    TagDistributionReport
+    TagDistributionReport,
+    ActionCenterReport
 } from "@/types/reports"
 
 export const getDashboardSummary = async (month?: number, year?: number, days?: number | string): Promise<DashboardReport> => {
@@ -108,5 +109,10 @@ export const getTagDistribution = async (month?: number, year?: number, period?:
     const response = await api.get<TagDistributionReport>("/reports/charts/tag-distribution/", {
         params: { month, year, period }
     })
+    return response.data
+}
+
+export const getActionCenter = async (): Promise<ActionCenterReport> => {
+    const response = await api.get<ActionCenterReport>("/reports/action-center/")
     return response.data
 }

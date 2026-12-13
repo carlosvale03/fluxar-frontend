@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Plus, Search, SlidersHorizontal, Check, Wallet } from "lucide-react"
+import { Plus, Scale, Search, SlidersHorizontal, Check, Wallet } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -28,6 +28,7 @@ import { accountsService, StatusDaConta } from "@/services/accounts"
 import { tratarErro } from "@/lib/erros"
 import { Account, AccountType } from "@/types/accounts"
 import { usePlan } from "@/hooks/use-plan"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { AvisoDeLimite } from "@/components/planos/aviso-de-limite"
 import { cn } from "@/lib/utils"
 import { lerValorDigitado, paraCentavos } from "@/lib/dinheiro"
@@ -66,6 +67,7 @@ export default function AccountsPage() {
   const [maxBalance, setMaxBalance] = useState("")
 
   const { limiteAtingido, atualizarUso } = usePlan()
+  const { abrirConferirSaldos } = useRegistroGlobal()
 
   // Extract unique institutions from registered accounts
   const availableBanks = Array.from(new Set(accounts.map(a => a.institution).filter(Boolean))) as string[]
@@ -207,9 +209,18 @@ export default function AccountsPage() {
         titulo="Contas"
         apoio="Saldos das contas e carteiras"
         acoes={
-          <Button onClick={handleCreateClick} disabled={isLoading || hasReachedLimit}>
-            <Plus aria-hidden="true" /> Nova conta
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={abrirConferirSaldos}
+              disabled={isLoading || accounts.filter((a) => a.is_active).length === 0}
+            >
+              <Scale aria-hidden="true" /> Conferir saldos
+            </Button>
+            <Button onClick={handleCreateClick} disabled={isLoading || hasReachedLimit}>
+              <Plus aria-hidden="true" /> Nova conta
+            </Button>
+          </div>
         }
       />
 

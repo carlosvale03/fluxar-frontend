@@ -3,8 +3,8 @@
 import { useState, useEffect, useMemo, useRef } from "react"
 import Link from "next/link"
 import { LayoutGroup } from "framer-motion"
-import { getDashboardSummary, getSimpleCharts, getMonthlyComparison, getTagDistribution } from "@/services/reports"
-import { DashboardReport, SimpleChartsReport, MonthlyComparisonData, TagDistributionReport } from "@/types/reports"
+import { getDashboardSummary, getSimpleCharts, getMonthlyComparison, getTagDistribution, getActionCenter } from "@/services/reports"
+import { DashboardReport, SimpleChartsReport, MonthlyComparisonData, TagDistributionReport, ActionCenterReport } from "@/types/reports"
 import { PosicaoHeader } from "@/components/dashboard/PosicaoHeader"
 import { DashboardKPIs } from "@/components/dashboard/DashboardKPIs"
 import { RumoScoreCard } from "@/components/dashboard/RumoScoreCard"
@@ -161,6 +161,7 @@ export default function DashboardPage() {
     const [charts, setCharts] = useState<SimpleChartsReport | null>(null)
     const [tagCharts, setTagCharts] = useState<TagDistributionReport | null>(null)
     const [monthlyComparison, setMonthlyComparison] = useState<MonthlyComparisonData[]>([])
+    const [actionCenter, setActionCenter] = useState<ActionCenterReport | null>(null)
 
     // Separa carga inicial (skeleton) de troca de período (mantém a tela sem piscar)
     const [isInitialLoading, setIsInitialLoading] = useState(true)
@@ -231,11 +232,12 @@ export default function DashboardPage() {
             if (primeiraCarga) setIsInitialLoading(true)
             else setIsRefreshing(true)
 
-            const [reportData, chartsData, comparisonData, tagDistributionData] = await Promise.all([
+            const [reportData, chartsData, comparisonData, tagDistributionData, actionCenterData] = await Promise.all([
                 getDashboardSummary(selectedMonth, selectedYear),
                 getSimpleCharts(undefined, selectedMonth, selectedYear),
                 comparacaoMensal ? getMonthlyComparison(6, selectedMonth, selectedYear) : Promise.resolve([]),
                 analisePorTag ? getTagDistribution(selectedMonth, selectedYear) : Promise.resolve(null),
+                getActionCenter().catch(() => null),
             ])
 
             const normalizedCharts = {
@@ -250,6 +252,7 @@ export default function DashboardPage() {
             setCharts(normalizedCharts)
             setMonthlyComparison(comparisonData)
             setTagCharts(tagDistributionData)
+            if (actionCenterData) setActionCenter(actionCenterData)
         } catch (error) {
             console.error("Failed to fetch dashboard data", error)
             tratarErro(error, {
@@ -327,8 +330,8 @@ export default function DashboardPage() {
     const temDadosNoMes = temLancamentos || temRotas
 
     const leiturasZimi = useMemo(
-        () => (report ? construirLeiturasDoZimi(report, temDadosNoMes) : null),
-        [report, temDadosNoMes]
+        () => (report ? construirLeiturasDoZimi(report, temDadosNoMes, actionCenter) : null),
+        [report, temDadosNoMes, actionCenter]
     )
 
     // O período fica sempre à vista no cabeçalho (DESIGN.md §2, princípio 5)

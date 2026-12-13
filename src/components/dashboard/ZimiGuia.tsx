@@ -8,7 +8,7 @@ import { Zimi, type ZimiEstado } from "@/components/brand/zimi"
 import { useZimiTamanho } from "@/hooks/use-zimi-tamanho"
 import { formatarMoeda, formatarPercentual, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
-import type { DashboardReport } from "@/types/reports"
+import type { ActionCenterReport, DashboardReport } from "@/types/reports"
 
 export type ZimiPonto = "indicadores" | "saude" | "rotas" | "destinos" | "credito"
 
@@ -30,7 +30,8 @@ export interface ZimiLeitura {
  */
 export function construirLeiturasDoZimi(
   report: DashboardReport,
-  temDadosNoMes: boolean
+  temDadosNoMes: boolean,
+  actionCenter?: ActionCenterReport | null
 ): Record<ZimiPonto, ZimiLeitura> {
   const resumo = report.summary
   const acima = report.budgets?.over_limit_count ?? 0
@@ -44,6 +45,13 @@ export function construirLeiturasDoZimi(
   const limiteCentavos = paraCentavos(resumo.total_credit_limit ?? "0.00")
   const usoLimite = limiteCentavos > 0 ? Math.round((faturasCentavos / limiteCentavos) * 100) : 0
 
+  const rotaEstourada = actionCenter?.over_limit_budgets?.[0]
+  const rotaFolga = actionCenter?.best_slack_budget
+  const pendentes = actionCenter?.pending_transactions
+  const salarioPendente = actionCenter?.salary_pending
+  const faturaProxima = actionCenter?.upcoming_invoices?.[0]
+  const diasSemLancar = actionCenter?.days_without_entry
+
   // 1. Poleiro principal (Indicadores / Posição)
   let indicadores: ZimiLeitura
   if (!temDadosNoMes) {
@@ -54,13 +62,44 @@ export function construirLeiturasDoZimi(
       mensagem: "Importe um extrato ou divida seu salário na Partilha para acender o mês.",
       acao: { rotulo: "Importar extrato", href: "/importar" },
     }
+  } else if (salarioPendente && salarioPendente.count > 0) {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "analisando",
+      titulo: "Salário aguardando Partilha",
+      mensagem: `Você recebeu ${formatarMoeda(salarioPendente.total_amount)} sem divisão ainda. Separe os potes antes de gastar.`,
+      acao: {
+        rotulo: "Fazer Partilha",
+        href: salarioPendente.first_id ? `/salario?dividir=${salarioPendente.first_id}` : "/salario",
+      },
+    }
+  } else if (pendentes && pendentes.count > 0) {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "desvio",
+      titulo: `${pendentes.count} ${pendentes.count === 1 ? "conta pendente" : "contas pendentes"}`,
+      mensagem: `Somam ${formatarMoeda(pendentes.total_amount)} vencendo hoje ou em atraso. Confirme no sino acima.`,
+      acao: { rotulo: "Abrir Diário", href: "/transacoes" },
+    }
   } else if (acima > 0) {
     indicadores = {
       ponto: "indicadores",
       estado: "desvio",
-      titulo: "Atenção ao desvio",
-      mensagem: `${acima} ${acima === 1 ? "rota passou" : "rotas passaram"} do limite neste mês. Veja onde corrigir.`,
+      titulo: rotaEstourada ? `Desvio em ${rotaEstourada.category_name}` : "Atenção ao desvio",
+      mensagem: rotaEstourada
+        ? rotaFolga
+          ? `${rotaEstourada.category_name} passou ${formatarMoeda(rotaEstourada.over_amount)}. Você tem ${formatarMoeda(rotaFolga.remaining_amount)} livres em ${rotaFolga.category_name}.`
+          : `${rotaEstourada.category_name} passou ${formatarMoeda(rotaEstourada.over_amount)} (${Math.round(rotaEstourada.usage_pct)}% da rota).`
+        : `${acima} ${acima === 1 ? "rota passou" : "rotas passaram"} do limite neste mês. Veja onde corrigir.`,
       acao: { rotulo: "Ver rotas", href: "/orcamentos" },
+    }
+  } else if (typeof diasSemLancar === "number" && diasSemLancar >= 3) {
+    indicadores = {
+      ponto: "indicadores",
+      estado: "analisando",
+      titulo: `${diasSemLancar} dias sem lançamentos`,
+      mensagem: "Use o atalho L para fechar o dia em lote ou confira seus saldos em Contas.",
+      acao: { rotulo: "Conferir saldos", href: "/contas" },
     }
   } else if (typeof taxaEconomia === "number" && taxaEconomia >= 20) {
     indicadores = {
@@ -135,9 +174,12 @@ export function construirLeiturasDoZimi(
         ? {
             ponto: "rotas",
             estado: "desvio",
-            titulo: `${acima} ${acima === 1 ? "rota" : "rotas"} acima do limite`,
-            mensagem:
-              perto > 0
+            titulo: rotaEstourada
+              ? `${rotaEstourada.category_name} (+${formatarMoeda(rotaEstourada.over_amount)})`
+              : `${acima} ${acima === 1 ? "rota" : "rotas"} acima do limite`,
+            mensagem: rotaEstourada && rotaFolga
+              ? `Você tem ${formatarMoeda(rotaFolga.remaining_amount)} livres em ${rotaFolga.category_name} para compensar.`
+              : perto > 0
                 ? `Além disso, ${perto} ${perto === 1 ? "está" : "estão"} perto do limite.`
                 : "Redirecione o que sobra em outras rotas para fechar no azul.",
             acao: { rotulo: "Corrigir rotas", href: "/orcamentos" },
@@ -197,7 +239,20 @@ export function construirLeiturasDoZimi(
           mensagem: "Cadastre seus cartões para enxergar faturas futuras e limite livre.",
           acao: { rotulo: "Abrir Cartões", href: "/cartoes" },
         }
-      : usoLimite >= 70
+      : faturaProxima
+        ? {
+            ponto: "credito",
+            estado: faturaProxima.days_to_due <= 2 ? "desvio" : "analisando",
+            titulo: `Fatura ${faturaProxima.card_name}`,
+            mensagem:
+              faturaProxima.days_to_due < 0
+                ? `${formatarMoeda(faturaProxima.total_amount)} venceu há ${Math.abs(faturaProxima.days_to_due)}d.`
+                : faturaProxima.days_to_due === 0
+                  ? `${formatarMoeda(faturaProxima.total_amount)} vence hoje.`
+                  : `${formatarMoeda(faturaProxima.total_amount)} vence em ${faturaProxima.days_to_due}d.`,
+            acao: { rotulo: "Abrir fatura", href: `/cartoes/${faturaProxima.card_id}` },
+          }
+        : usoLimite >= 70
         ? {
             ponto: "credito",
             estado: "desvio",

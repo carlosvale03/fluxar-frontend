@@ -240,3 +240,57 @@ export interface GastosPuxadosReport {
         end_date: string
     }
 }
+
+export interface ActionCenterPendingItem {
+    id: string
+    description: string
+    amount: string
+    date: string
+    type: "EXPENSE" | "INCOME"
+    account_name: string | null
+    overdue_days: number
+}
+
+export interface ActionCenterInvoice {
+    id: string
+    card_id: string
+    card_name: string
+    total_amount: string
+    closing_date: string
+    due_date: string
+    status: "OPEN" | "CLOSED" | "PAID" | "OVERDUE"
+    days_to_due: number
+    days_to_close: number
+}
+
+export interface ActionCenterOverBudget {
+    id: string
+    category_id: string
+    category_name: string
+    limit_amount: string
+    spent_amount: string
+    over_amount: string
+    usage_pct: number
+}
+
+export interface ActionCenterReport {
+    pending_transactions: {
+        count: number
+        total_amount: string
+        items: ActionCenterPendingItem[]
+    }
+    upcoming_invoices: ActionCenterInvoice[]
+    over_limit_budgets: ActionCenterOverBudget[]
+    best_slack_budget: {
+        id: string
+        category_name: string
+        remaining_amount: string
+    } | null
+    salary_pending: {
+        count: number
+        total_amount: string
+        first_id: string | null
+    }
+    days_without_entry: number | null
+    total_actions: number
+}
