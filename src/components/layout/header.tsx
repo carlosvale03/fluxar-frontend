@@ -10,6 +10,7 @@ import {
   GearSix,
   Layout,
   ListPlus,
+  MagnifyingGlass,
   Plus,
   SignOut,
   SquaresFour,
@@ -136,7 +137,7 @@ TileMobile.displayName = "TileMobile"
 // o restante agrupado em 2 colunas no mega-menu "Mais". No celular, 4 destinos curtos + "Mais".
 export function Header() {
   const { user, logout, isLoading } = useAuth()
-  const { abrirRegistro, abrirLote } = useRegistroGlobal()
+  const { abrirRegistro, abrirLote, abrirPaleta } = useRegistroGlobal()
   const pathname = usePathname()
 
   if (semCasca(pathname)) return null
@@ -290,6 +291,23 @@ export function Header() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
+            )}
+            {user && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={abrirPaleta}
+                aria-label="Abrir busca rápida e comandos (Ctrl+K)"
+                title="Buscar telas, cartões ou ações (Ctrl+K)"
+                className="hidden h-8 gap-2 border-border-subtle px-2.5 text-xs text-fg-secondary lg:inline-flex"
+              >
+                <MagnifyingGlass size={14} aria-hidden="true" />
+                <span>Buscar</span>
+                <kbd className="rounded border border-border px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+                  Ctrl K
+                </kbd>
+              </Button>
             )}
             <CentralPendencias />
             <ThemeToggle />

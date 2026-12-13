@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect, useCallback } from "react"
 import Link from "next/link"
 import {
     format,
@@ -14,27 +14,84 @@ import {
     isSameDay
 } from "date-fns"
 import { ptBR } from "date-fns/locale"
+import { Check, Plus } from "lucide-react"
+import { toast } from "sonner"
 import { CalendarDayReport } from "@/types/reports"
 import { cn } from "@/lib/utils"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Badge } from "@/components/ui/badge"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Valor } from "@/components/ui/valor"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
+import { paraApi } from "@/lib/datas"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
+import { tratarErro } from "@/lib/erros"
+import { api } from "@/services/apiClient"
+import type { Transaction } from "@/types/transactions"
 
 interface FinancialCalendarProps {
     month: number
     year: number
     daysData: CalendarDayReport[]
     isLoading?: boolean
+    onAtualizar?: () => void
 }
 
 // AZ-29: grade do mês no estilo do Azimute. Cada dia é um botão; os valores
 // usam o <Valor> (sinal e cor de entrada e saída), e o resumo para leitor de
 // tela fica no rótulo do botão.
-export function FinancialCalendar({ month, year, daysData }: FinancialCalendarProps) {
+export function FinancialCalendar({ month, year, daysData, onAtualizar }: FinancialCalendarProps) {
     const viewDate = new Date(year, month - 1, 1)
+    const { abrirRegistro } = useRegistroGlobal()
     const [selectedDate, setSelectedDate] = useState<Date | null>(null)
     const [isDialogOpen, setIsDialogOpen] = useState(false)
+    const [transacoesDia, setTransacoesDia] = useState<Transaction[]>([])
+    const [carregandoDia, setCarregandoDia] = useState(false)
+    const [efetivandoId, setEfetivandoId] = useState<string | null>(null)
+
+    const carregarTransacoesDia = useCallback(async (data: Date) => {
+        const diaApi = paraApi(data)
+        try {
+            setCarregandoDia(true)
+            const res = await api.get<{ results?: Transaction[] }>("/transactions/", {
+                params: { startDate: diaApi, endDate: diaApi, page_size: 50 },
+            })
+            const lista = Array.isArray(res.data) ? res.data : (res.data?.results ?? [])
+            setTransacoesDia(lista)
+        } catch (error) {
+            tratarErro(error, {
+                mensagemPadrao: "Não foi possível carregar os lançamentos deste dia.",
+                tentarDeNovo: () => carregarTransacoesDia(data),
+            })
+        } finally {
+            setCarregandoDia(false)
+        }
+    }, [])
+
+    useEffect(() => {
+        if (isDialogOpen && selectedDate) {
+            void carregarTransacoesDia(selectedDate)
+        } else if (!isDialogOpen) {
+            setTransacoesDia([])
+        }
+    }, [isDialogOpen, selectedDate, carregarTransacoesDia])
+
+    const efetivarTransacao = async (txId: string) => {
+        if (!selectedDate) return
+        setEfetivandoId(txId)
+        try {
+            await api.patch(`/transactions/${txId}/`, { status: "COMPLETED" })
+            toast.success("Lançamento efetivado.")
+            await carregarTransacoesDia(selectedDate)
+            window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+            onAtualizar?.()
+        } catch (error) {
+            tratarErro(error, { mensagemPadrao: "Não foi possível efetivar o lançamento." })
+        } finally {
+            setEfetivandoId(null)
+        }
+    }
 
     const calendarDays = useMemo(() => {
         const start = startOfWeek(startOfMonth(viewDate), { weekStartsOn: 0 })
@@ -172,15 +229,99 @@ export function FinancialCalendar({ month, year, daysData }: FinancialCalendarPr
                                 </div>
                             </dl>
 
-                            {(!selectedDayData || (paraCentavos(selectedDayData.total_incomes) === 0 && paraCentavos(selectedDayData.total_expenses) === 0)) && (
-                                // AZ-34: estado vazio com uma linha e uma ação
-                                <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border-strong px-4 py-8 text-center">
-                                    <p className="text-sm text-muted-foreground">Nenhum lançamento neste dia.</p>
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link href="/transacoes">Abrir o Diário de Bordo</Link>
-                                    </Button>
+                            {carregandoDia ? (
+                                <div className="space-y-2 py-2" aria-busy="true" aria-label="Carregando lançamentos do dia">
+                                    <Skeleton className="h-12 w-full rounded-md" />
+                                    <Skeleton className="h-12 w-full rounded-md" />
                                 </div>
+                            ) : transacoesDia.length > 0 ? (
+                                <div className="max-h-[260px] space-y-2 overflow-y-auto pr-1">
+                                    {transacoesDia.map((tx) => {
+                                        const ehEntrada = tx.type === "INCOME" || tx.type === "TRANSFER_IN"
+                                        const pendente = tx.status === "PENDING"
+                                        const origem = tx.credit_card_detail?.name ?? tx.account_detail?.name
+                                        return (
+                                            <div
+                                                key={tx.id}
+                                                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2.5"
+                                            >
+                                                <div className="min-w-0 flex-1 space-y-0.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="truncate text-sm font-medium text-foreground">
+                                                            {tx.description}
+                                                        </span>
+                                                        <Badge variant={pendente ? "warning" : "secondary"} className="shrink-0 text-[11px]">
+                                                            {pendente ? "Pendente" : "Confirmado"}
+                                                        </Badge>
+                                                    </div>
+                                                    {(tx.category_detail?.name || origem) && (
+                                                        <p className="truncate text-xs text-muted-foreground">
+                                                            {[tx.category_detail?.name, origem].filter(Boolean).join(" · ")}
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex items-center gap-2.5">
+                                                    <Valor
+                                                        valor={tx.amount}
+                                                        direcao={ehEntrada ? "entrada" : "saida"}
+                                                    />
+                                                    {pendente && (
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            disabled={efetivandoId === tx.id}
+                                                            onClick={() => void efetivarTransacao(tx.id)}
+                                                            className="h-8 gap-1 px-2.5 text-xs"
+                                                        >
+                                                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            {efetivandoId === tx.id ? "Salvando..." : "Efetivar"}
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            ) : (
+                                (!selectedDayData || (paraCentavos(selectedDayData.total_incomes) === 0 && paraCentavos(selectedDayData.total_expenses) === 0)) && (
+                                    // AZ-34: estado vazio com uma linha e uma ação
+                                    <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border-strong px-4 py-8 text-center">
+                                        <p className="text-sm text-muted-foreground">Nenhum lançamento neste dia.</p>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() => {
+                                                const dataEscolhida = selectedDate
+                                                setIsDialogOpen(false)
+                                                abrirRegistro({ dataInicial: dataEscolhida })
+                                            }}
+                                        >
+                                            <Plus className="h-4 w-4" aria-hidden="true" /> Lançar neste dia
+                                        </Button>
+                                    </div>
+                                )
                             )}
+
+                            <DialogFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                                <Button asChild variant="ghost" size="sm">
+                                    <Link href={`/transacoes?startDate=${paraApi(selectedDate)}&endDate=${paraApi(selectedDate)}`}>
+                                        Abrir no Diário de Bordo
+                                    </Link>
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => {
+                                        const dataEscolhida = selectedDate
+                                        setIsDialogOpen(false)
+                                        abrirRegistro({ dataInicial: dataEscolhida })
+                                    }}
+                                >
+                                    <Plus className="h-4 w-4" aria-hidden="true" /> Lançar neste dia
+                                </Button>
+                            </DialogFooter>
                         </>
                     )}
                 </DialogContent>
