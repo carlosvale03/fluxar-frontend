@@ -75,6 +75,14 @@ function CalendarioDoMes() {
         fetchCalendar()
     }, [selectedMonth, selectedYear])
 
+    useEffect(() => {
+        const aoAtualizar = () => {
+            void fetchCalendar()
+        }
+        window.addEventListener("azimute:transacao-criada", aoAtualizar)
+        return () => window.removeEventListener("azimute:transacao-criada", aoAtualizar)
+    }, [selectedMonth, selectedYear])
+
     const handlePrevMonth = () => {
         if (selectedMonth === 1) {
             setSelectedMonth(12)
@@ -169,6 +177,7 @@ function CalendarioDoMes() {
                     month={selectedMonth}
                     year={selectedYear}
                     daysData={report?.days || []}
+                    onAtualizar={fetchCalendar}
                 />
             )}
         </div>
