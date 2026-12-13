@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 import {
   ArrowRight,
   CheckSquare,
-  Compass,
   CreditCard as CreditCardIcon,
   FileUp,
   ListPlus,
@@ -178,7 +177,7 @@ export function PaletaComandos({
         rotulo: item.nome,
         apoio: item.apoio,
         buscaExtra: item.href,
-        icone: Compass,
+        icone: item.icone,
         executar: () => irPara(item.href),
       })),
       {
@@ -306,7 +305,7 @@ export function PaletaComandos({
           Busque telas, contas, cartões ou ações rápidas do sistema.
         </DialogDescription>
 
-        <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
+        <div className="flex items-center gap-2.5 border-b border-border px-4 py-3 pr-11">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <Input
             ref={inputRef}
@@ -317,9 +316,6 @@ export function PaletaComandos({
             aria-label="Buscar comandos"
             className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
           />
-          <kbd className="hidden shrink-0 rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
-            ESC
-          </kbd>
         </div>
 
         <div className="max-h-[360px] overflow-y-auto p-2">
@@ -404,6 +400,10 @@ export function PaletaComandos({
               )
             })
           )}
+        </div>
+        <div className="hidden items-center justify-between border-t border-border px-4 py-2 text-[11px] text-muted-foreground sm:flex">
+          <span>Use as setas para navegar</span>
+          <span>Enter para abrir · Esc para fechar</span>
         </div>
       </DialogContent>
     </Dialog>

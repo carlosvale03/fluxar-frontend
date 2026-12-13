@@ -1,22 +1,22 @@
-import type { Icon } from "@phosphor-icons/react"
+import type { LucideIcon } from "lucide-react"
 import {
-  ArrowsClockwise,
-  BookOpenText,
-  CalendarBlank,
+  BookOpen,
+  Calendar,
   Compass,
   CreditCard,
-  FileArrowUp,
-  FlagPennant,
-  GearSix,
-  Layout,
-  MapTrifold,
-  Path,
-  Scales,
-  Stack,
+  Flag,
+  Landmark,
+  Layers,
+  LayoutDashboard,
+  Map,
+  Repeat,
+  Route,
+  Scale,
+  Settings,
   Tag,
+  Upload,
   Users,
-  Vault,
-} from "@phosphor-icons/react"
+} from "lucide-react"
 
 export interface ItemDeNavegacao {
   nome: string
@@ -25,7 +25,7 @@ export interface ItemDeNavegacao {
   // Linha de apoio em linguagem comum (PRODUCT.md §3, D-03)
   apoio: string
   href: string
-  icone: Icon
+  icone: LucideIcon
   grupo?: "operacao" | "planejamento"
   destaque?: boolean
 }
@@ -33,28 +33,28 @@ export interface ItemDeNavegacao {
 // D-12 e AZ-21: cinco destinos principais (com Partilha promovida pelo posicionamento D-18)
 export const NAVEGACAO_PRINCIPAL: ItemDeNavegacao[] = [
   { nome: "Ponte de Comando", nomeCurto: "Comando", apoio: "Visão geral do mês", href: "/dashboard", icone: Compass },
-  { nome: "Diário de Bordo", nomeCurto: "Diário", apoio: "Entradas e saídas", href: "/transacoes", icone: BookOpenText },
-  { nome: "Partilha", nomeCurto: "Partilha", apoio: "Divisão planejada do salário", href: "/salario", icone: Scales },
-  { nome: "Rotas", nomeCurto: "Rotas", apoio: "Limites de gasto por categoria", href: "/orcamentos", icone: Path },
-  { nome: "Destinos", nomeCurto: "Destinos", apoio: "Metas de economia", href: "/metas", icone: FlagPennant },
+  { nome: "Diário de Bordo", nomeCurto: "Diário", apoio: "Entradas e saídas", href: "/transacoes", icone: BookOpen },
+  { nome: "Partilha", nomeCurto: "Partilha", apoio: "Divisão planejada do salário", href: "/salario", icone: Scale },
+  { nome: "Rotas", nomeCurto: "Rotas", apoio: "Limites de gasto por categoria", href: "/orcamentos", icone: Route },
+  { nome: "Destinos", nomeCurto: "Destinos", apoio: "Metas de economia", href: "/metas", icone: Flag },
 ]
 
 // ... e o resto agrupado no mega-menu "Mais"
 export const NAVEGACAO_MAIS: ItemDeNavegacao[] = [
-  { nome: "Contas", apoio: "Saldos das contas e carteiras", href: "/contas", icone: Vault, grupo: "operacao" },
+  { nome: "Contas", apoio: "Saldos das contas e carteiras", href: "/contas", icone: Landmark, grupo: "operacao" },
   { nome: "Cartões", apoio: "Faturas abertas e parcelamentos", href: "/cartoes", icone: CreditCard, grupo: "operacao" },
-  { nome: "Recorrentes", apoio: "Lançamentos fixos e séries", href: "/transacoes/recorrentes", icone: ArrowsClockwise, grupo: "operacao" },
-  { nome: "Cartas", apoio: "Relatórios", href: "/relatorios", icone: MapTrifold, grupo: "operacao" },
-  { nome: "Calendário", apoio: "Vencimentos e fechamentos", href: "/calendario", icone: CalendarBlank, grupo: "planejamento" },
-  { nome: "Categorias", apoio: "Categorias e classes de gasto", href: "/categorias", icone: Stack, grupo: "planejamento" },
+  { nome: "Recorrentes", apoio: "Lançamentos fixos e séries", href: "/transacoes/recorrentes", icone: Repeat, grupo: "operacao" },
+  { nome: "Cartas", apoio: "Relatórios", href: "/relatorios", icone: Map, grupo: "operacao" },
+  { nome: "Calendário", apoio: "Vencimentos e fechamentos", href: "/calendario", icone: Calendar, grupo: "planejamento" },
+  { nome: "Categorias", apoio: "Categorias e classes de gasto", href: "/categorias", icone: Layers, grupo: "planejamento" },
   { nome: "Marcadores", apoio: "Tags transversais livres", href: "/tags", icone: Tag, grupo: "planejamento" },
-  { nome: "Importar", apoio: "Extratos OFX, CSV e XLSX", href: "/importar", icone: FileArrowUp, grupo: "planejamento" },
+  { nome: "Importar", apoio: "Extratos OFX, CSV e XLSX", href: "/importar", icone: Upload, grupo: "planejamento" },
 ]
 
 export const NAVEGACAO_ADMIN: ItemDeNavegacao[] = [
-  { nome: "Painel geral", apoio: "Saúde do sistema", href: "/admin/dashboard", icone: Layout },
+  { nome: "Painel geral", apoio: "Saúde do sistema", href: "/admin/dashboard", icone: LayoutDashboard },
   { nome: "Usuários", apoio: "Contas e planos", href: "/admin/usuarios", icone: Users },
-  { nome: "Configurações", apoio: "Manutenção e limites", href: "/admin/configuracoes", icone: GearSix },
+  { nome: "Configurações", apoio: "Manutenção e limites", href: "/admin/configuracoes", icone: Settings },
 ]
 
 // AZ-21.2: o item acende também nas páginas filhas (/cartoes/12 acende Cartões).

@@ -4,18 +4,18 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  CaretDown,
-  CircleNotch,
-  CrownSimple,
-  GearSix,
-  Layout,
+  ChevronDown,
+  Crown,
+  LayoutDashboard,
+  LayoutGrid,
   ListPlus,
-  MagnifyingGlass,
+  Loader2,
+  LogOut,
   Plus,
-  SignOut,
-  SquaresFour,
+  Search,
+  Settings,
   UserCircle,
-} from "@phosphor-icons/react"
+} from "lucide-react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
 import { CentralPendencias } from "@/components/layout/central-pendencias"
@@ -81,7 +81,7 @@ const ItemDoMegaMenu = React.forwardRef<HTMLAnchorElement, ItemDoMegaMenuProps>(
         className={cn(
           "group flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-fast",
           ativo
-            ? "bg-elevated text-foreground ring-1 ring-gold/30"
+            ? "bg-elevated text-foreground"
             : "text-fg-secondary hover:bg-elevated/70 hover:text-foreground",
           className
         )}
@@ -89,13 +89,13 @@ const ItemDoMegaMenu = React.forwardRef<HTMLAnchorElement, ItemDoMegaMenuProps>(
       >
         <span
           className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors duration-fast",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-fast",
             ativo
-              ? "border-gold/35 bg-gold/10 text-gold-line"
-              : "border-border/60 bg-elevated/70 text-fg-secondary group-hover:border-border-strong group-hover:text-foreground"
+              ? "bg-gold/10 text-gold-line"
+              : "bg-elevated/70 text-fg-secondary group-hover:text-foreground"
           )}
         >
-          <Icone size={17} weight={ativo ? "duotone" : "regular"} aria-hidden="true" />
+          <Icone className="h-4 w-4" aria-hidden="true" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5 text-sm font-medium leading-tight text-foreground">
@@ -131,7 +131,7 @@ const TileMobile = React.forwardRef<HTMLAnchorElement, TileMobileProps>(({ item,
       )}
       {...props}
     >
-      <Icone size={18} weight="duotone" className={cn("shrink-0", ativo ? "text-gold-line" : "text-fg-secondary")} aria-hidden="true" />
+      <Icone className={cn("h-4 w-4 shrink-0", ativo ? "text-gold-line" : "text-fg-secondary")} aria-hidden="true" />
       <span className="truncate text-xs font-medium text-foreground">{item.nome}</span>
     </Link>
   )
@@ -182,14 +182,12 @@ export function Header() {
                     className={cn(
                       "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
                       ativo
-                        ? "bg-elevated text-foreground ring-1 ring-gold/30"
+                        ? "bg-elevated text-foreground"
                         : "text-fg-secondary hover:bg-elevated/60 hover:text-foreground"
                     )}
                   >
                     <Icone
-                      size={16}
-                      weight={ativo ? "duotone" : "regular"}
-                      className={cn("shrink-0", ativo ? "text-gold-line" : "text-fg-muted")}
+                      className={cn("h-4 w-4 shrink-0", ativo ? "text-gold-line" : "text-fg-muted")}
                       aria-hidden="true"
                     />
                     <span>{item.nome}</span>
@@ -204,21 +202,19 @@ export function Header() {
                     className={cn(
                       "relative inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
                       ativoMais
-                        ? "bg-elevated text-foreground ring-1 ring-gold/30"
+                        ? "bg-elevated text-foreground"
                         : "text-fg-secondary hover:bg-elevated/60 hover:text-foreground"
                     )}
                   >
-                    <SquaresFour
-                      size={16}
-                      weight={ativoMais ? "duotone" : "regular"}
-                      className={cn("shrink-0", ativoMais ? "text-gold-line" : "text-fg-muted")}
+                    <LayoutGrid
+                      className={cn("h-4 w-4 shrink-0", ativoMais ? "text-gold-line" : "text-fg-muted")}
                       aria-hidden="true"
                     />
                     <span>Mais</span>
                     {ativoMais && (
                       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gold-line" />
                     )}
-                    <CaretDown size={12} weight="bold" className="text-fg-muted" aria-hidden="true" />
+                    <ChevronDown className="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -255,7 +251,7 @@ export function Header() {
                       className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-fg-secondary transition-colors hover:bg-elevated/70 hover:text-foreground"
                     >
                       <span className="flex items-center gap-2">
-                        <MagnifyingGlass size={14} aria-hidden="true" />
+                        <Search className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Buscar qualquer tela ou ação</span>
                       </span>
                       <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
@@ -277,7 +273,7 @@ export function Header() {
                   className="h-9 rounded-r-none"
                   title="Novo lançamento (atalho N)"
                 >
-                  <Plus size={15} weight="bold" aria-hidden="true" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>Registrar</span>
                 </Button>
                 <DropdownMenu>
@@ -287,19 +283,19 @@ export function Header() {
                       aria-label="Mais opções de registro"
                       className="h-9 rounded-l-none border-l border-gold-ink/20 px-2"
                     >
-                      <CaretDown size={13} weight="bold" aria-hidden="true" />
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
                     <DropdownMenuItem onClick={() => abrirRegistro()} className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
-                        <Plus size={15} weight="bold" aria-hidden="true" /> Registrar avulso
+                        <Plus className="h-4 w-4" aria-hidden="true" /> Registrar avulso
                       </span>
                       <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">N</kbd>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => abrirLote()} className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
-                        <ListPlus size={15} weight="duotone" aria-hidden="true" /> Lançar em lote
+                        <ListPlus className="h-4 w-4" aria-hidden="true" /> Lançar em lote
                       </span>
                       <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">L</kbd>
                     </DropdownMenuItem>
@@ -317,7 +313,7 @@ export function Header() {
                 title="Buscar telas, cartões ou ações (Ctrl+K)"
                 className="hidden h-9 gap-2 border-border-subtle px-3 text-xs text-fg-secondary lg:inline-flex"
               >
-                <MagnifyingGlass size={14} aria-hidden="true" />
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Buscar</span>
                 <kbd className="rounded border border-border px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
                   Ctrl K
@@ -329,7 +325,7 @@ export function Header() {
             <ThemeToggle />
 
             {isLoading ? (
-              <CircleNotch size={20} className="animate-spin text-muted-foreground" aria-label="Carregando" />
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Carregando" />
             ) : user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -349,28 +345,28 @@ export function Header() {
                   {ehAdmin && (
                     <DropdownMenuItem asChild>
                       <Link href="/admin/dashboard" className="flex items-center gap-2">
-                        <Layout size={16} weight="duotone" aria-hidden="true" /> Painel Admin
+                        <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> Painel Admin
                       </Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
                     <Link href="/perfil" className="flex items-center gap-2">
-                      <UserCircle size={16} weight="duotone" aria-hidden="true" /> Meu Perfil
+                      <UserCircle className="h-4 w-4" aria-hidden="true" /> Meu Perfil
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/planos" className="flex items-center gap-2">
-                      <CrownSimple size={16} weight="duotone" className="text-gold-line" aria-hidden="true" /> Planos
+                      <Crown className="h-4 w-4 text-gold-line" aria-hidden="true" /> Planos
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/configuracoes" className="flex items-center gap-2">
-                      <GearSix size={16} weight="duotone" aria-hidden="true" /> Configurações
+                      <Settings className="h-4 w-4" aria-hidden="true" /> Configurações
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={logout} className="flex items-center gap-2 text-outflow focus:text-outflow">
-                    <SignOut size={16} weight="duotone" aria-hidden="true" /> Sair da Conta
+                    <LogOut className="h-4 w-4" aria-hidden="true" /> Sair da Conta
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -391,7 +387,7 @@ export function Header() {
             aria-label="Registrar lançamento"
             className="h-11 rounded-full px-4 shadow-lg"
           >
-            <Plus size={17} weight="bold" aria-hidden="true" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Registrar</span>
           </Button>
         </div>
@@ -422,7 +418,7 @@ export function Header() {
                     ativo ? "bg-gold/15 text-gold-line" : "text-fg-muted"
                   )}
                 >
-                  <Icone size={20} weight={ativo ? "duotone" : "regular"} aria-hidden="true" />
+                  <Icone className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className={cn("whitespace-nowrap text-[11px] leading-none", ativo ? "font-semibold text-foreground" : "font-medium")}>
                   {item.nomeCurto ?? item.nome}
@@ -447,9 +443,8 @@ export function Header() {
                     ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "bg-gold/15 text-gold-line" : "text-fg-muted"
                   )}
                 >
-                  <SquaresFour
-                    size={20}
-                    weight={ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "duotone" : "regular"}
+                  <LayoutGrid
+                    className="h-5 w-5"
                     aria-hidden="true"
                   />
                 </span>
@@ -504,13 +499,13 @@ export function Header() {
                   </SheetClose>
                   <SheetClose asChild>
                     <TileMobile
-                      item={{ nome: "Planos", apoio: "O que cada plano libera", href: "/planos", icone: CrownSimple, destaque: true }}
+                      item={{ nome: "Planos", apoio: "O que cada plano libera", href: "/planos", icone: Crown }}
                       ativo={pathname === "/planos"}
                     />
                   </SheetClose>
                   <SheetClose asChild>
                     <TileMobile
-                      item={{ nome: "Configurações", apoio: "Tema e segurança", href: "/configuracoes", icone: GearSix }}
+                      item={{ nome: "Configurações", apoio: "Tema e segurança", href: "/configuracoes", icone: Settings }}
                       ativo={pathname === "/configuracoes"}
                       className="col-span-2"
                     />
@@ -519,7 +514,7 @@ export function Header() {
 
                 <div className="border-t border-border-subtle pt-3">
                   <Button variant="destructive" className="w-full" onClick={logout}>
-                    <SignOut size={16} weight="duotone" aria-hidden="true" /> Sair da Conta
+                    <LogOut className="h-4 w-4" aria-hidden="true" /> Sair da Conta
                   </Button>
                 </div>
               </div>
