@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 
 import { ModalConferirSaldos } from "@/components/accounts/modal-conferir-saldos"
+import { PaletaComandos } from "@/components/layout/paleta-comandos"
 import { useAvisoDoSalario } from "@/components/salario/AvisoDoSalario"
 import { ModalLancamentoLote } from "@/components/transactions/modal-lancamento-lote"
 import {
@@ -33,6 +34,7 @@ interface RegistroGlobalContextValue {
   abrirRegistro: (opcoes?: OpcoesAbrirRegistro) => void
   abrirLote: (opcoes?: OpcoesAbrirLote) => void
   abrirConferirSaldos: () => void
+  abrirPaleta: () => void
   recarregarDependencias: () => Promise<void>
 }
 
@@ -52,6 +54,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
   const [dataLote, setDataLote] = useState<Date | undefined>(undefined)
 
   const [conferirSaldosAberto, setConferirSaldosAberto] = useState(false)
+  const [paletaAberta, setPaletaAberta] = useState(false)
 
   const [contas, setContas] = useState<Account[]>([])
   const [cartoes, setCartoes] = useState<CreditCard[]>([])
@@ -129,11 +132,24 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
     setConferirSaldosAberto(true)
   }, [recarregarDependencias])
 
-  // Atalhos globais: N (novo lançamento) e L (lançamento em lote)
+  const abrirPaleta = useCallback(() => {
+    garantirDependencias()
+    setPaletaAberta(true)
+  }, [garantirDependencias])
+
+  // Atalhos globais: Ctrl/Cmd+K (paleta), N (novo lançamento) e L (lançamento em lote)
   useEffect(() => {
     if (!user) return
 
     const onKeyDown = (event: KeyboardEvent) => {
+      const tecla = event.key.toLowerCase()
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && tecla === "k") {
+        event.preventDefault()
+        garantirDependencias()
+        setPaletaAberta((aberta) => !aberta)
+        return
+      }
+
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const alvo = event.target as HTMLElement | null
       if (alvo) {
@@ -150,7 +166,6 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
       // Evita abrir por cima de qualquer outro diálogo já aberto
       if (document.querySelector('[role="dialog"]')) return
 
-      const tecla = event.key.toLowerCase()
       if (tecla === "n") {
         event.preventDefault()
         abrirRegistro()
@@ -162,7 +177,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
 
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [user, abrirRegistro, abrirLote])
+  }, [user, abrirRegistro, abrirLote, garantirDependencias])
 
   const aoCriarTransacao = (criada?: Transaction) => {
     if (criada) {
@@ -173,7 +188,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
 
   return (
     <RegistroGlobalContext.Provider
-      value={{ abrirRegistro, abrirLote, abrirConferirSaldos, recarregarDependencias }}
+      value={{ abrirRegistro, abrirLote, abrirConferirSaldos, abrirPaleta, recarregarDependencias }}
     >
       {children}
 
@@ -214,6 +229,19 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
               void recarregarDependencias()
             }}
           />
+          <PaletaComandos
+            open={paletaAberta}
+            onOpenChange={setPaletaAberta}
+            contas={contas}
+            cartoes={cartoes}
+            ehAdmin={user.role === "ADMIN"}
+            onAbrirRegistro={() => abrirRegistro()}
+            onAbrirLote={() => abrirLote()}
+            onAbrirConferirSaldos={abrirConferirSaldos}
+            onAbrirCompraCartao={(cardId) =>
+              abrirRegistro({ aba: "CARD", valoresIniciais: { cardId } })
+            }
+          />
           {avisoDoSalario}
         </>
       )}
@@ -225,6 +253,7 @@ const REGISTRO_GLOBAL_PADRAO: RegistroGlobalContextValue = {
   abrirRegistro: () => {},
   abrirLote: () => {},
   abrirConferirSaldos: () => {},
+  abrirPaleta: () => {},
   recarregarDependencias: async () => {},
 }
 
