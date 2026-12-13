@@ -5,7 +5,7 @@ import { getCalendarReport } from "@/services/reports"
 import { CalendarReport } from "@/types/reports"
 import { FinancialCalendar } from "@/components/calendar/FinancialCalendar"
 import { Button } from "@/components/ui/button"
-import { ChevronLeft, ChevronRight, Info } from "lucide-react"
+import { ChevronLeft, ChevronRight, Info, X } from "lucide-react"
 import { MonthPicker } from "@/components/ui/month-picker"
 import { tratarErro } from "@/lib/erros"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -39,6 +39,24 @@ function CalendarioDoMes() {
     const [selectedYear, setSelectedYear] = useState<number>(currentDate.getFullYear())
     const [report, setReport] = useState<CalendarReport | null>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [dicaVisivel, setDicaVisivel] = useState(false)
+
+    useEffect(() => {
+        try {
+            setDicaVisivel(window.localStorage.getItem("azimute.calendario_dica_dispensada") !== "1")
+        } catch {
+            setDicaVisivel(true)
+        }
+    }, [])
+
+    const dispensarDica = () => {
+        setDicaVisivel(false)
+        try {
+            window.localStorage.setItem("azimute.calendario_dica_dispensada", "1")
+        } catch {
+            setDicaVisivel(false)
+        }
+    }
 
     const fetchCalendar = async () => {
         setIsLoading(true)
@@ -103,17 +121,29 @@ function CalendarioDoMes() {
                 }
             />
 
-            {/* Alerta informativo com a listra lateral (DESIGN.md §5, Alertas) */}
-            <div className="flex items-start gap-3 rounded-r-lg border border-border border-l-[3px] border-l-info bg-card p-4">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
-                <div className="space-y-1">
-                    <h2 className="text-sm font-semibold">Como ler o calendário</h2>
-                    <p className="max-w-3xl text-sm text-fg-secondary">
-                        Cada dia mostra a soma das entradas (+) e das saídas (−), em reais.
-                        Escolha um dia para ver o resumo dele.
-                    </p>
+            {/* Alerta informativo dispensável com a listra lateral (DESIGN.md §5, Alertas) */}
+            {dicaVisivel && (
+                <div className="flex items-start gap-3 rounded-r-lg border border-border border-l-[3px] border-l-info bg-card p-4">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                        <h2 className="text-sm font-semibold">Como ler o calendário</h2>
+                        <p className="max-w-3xl text-sm text-fg-secondary">
+                            Cada dia mostra a soma das entradas (+) e das saídas (−), em reais.
+                            Escolha um dia para ver o resumo dele.
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={dispensarDica}
+                        aria-label="Ocultar dica do calendário"
+                        className="h-8 w-8 shrink-0 text-fg-muted hover:text-foreground"
+                    >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                    </Button>
                 </div>
-            </div>
+            )}
 
             {isLoading ? (
                 // AZ-34: o esqueleto tem a forma da grade do mês (semana e 35 dias)
