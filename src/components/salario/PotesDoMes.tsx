@@ -9,6 +9,7 @@ import { PoteDoMes, type CategoriaParaOPote } from "@/components/salario/PoteDoM
 import { regraDaParte } from "@/components/salario/ResumoDoPlano"
 import { useTelaEstreita } from "@/hooks/use-midia"
 import { paraCentavos } from "@/lib/dinheiro"
+import type { Account } from "@/types/accounts"
 import type { GastoPlanejado, MesDoPlano, ParteDoPlano, PlanoDoMes } from "@/types/salario"
 
 // Todas as categorias do mês, com o pote atual de cada uma, por nome
@@ -31,6 +32,7 @@ interface PotesDoMesProps {
   // As partes do plano de divisão salvo, para a regra de cada pote
   partesDoPlano: ParteDoPlano[]
   codigoDoModelo?: string | null
+  contasBancarias?: Account[]
   onPlano: (plano: PlanoDoMes) => void
   // Uma categoria mudou de pote: o plano do mês é relido
   onMudou: () => void
@@ -38,9 +40,18 @@ interface PotesDoMesProps {
 }
 
 // Fluxo da Partilha, etapa 3: "A distribuir" no topo, num bloco tingido, os
-// potes numa lista com divisórias e "Fora dos potes" por último. A
+// potes numa lista em cards e "Fora dos potes" por último. A
 // transição de layout leva a categoria de "A distribuir" até o pote.
-export function PotesDoMes({ plano, mes, partesDoPlano, codigoDoModelo, onPlano, onMudou, onAbrirGasto }: PotesDoMesProps) {
+export function PotesDoMes({
+  plano,
+  mes,
+  partesDoPlano,
+  codigoDoModelo,
+  contasBancarias,
+  onPlano,
+  onMudou,
+  onAbrirGasto,
+}: PotesDoMesProps) {
   const estreita = useTelaEstreita()
   const editavel = plano.editable
   const partes = plano.parts ?? []
@@ -49,6 +60,7 @@ export function PotesDoMes({ plano, mes, partesDoPlano, codigoDoModelo, onPlano,
   const aDistribuir = plano.to_distribute ?? []
   const fora = plano.unassigned
   const comDivisao = (plano.incomes ?? []).some((e) => e.division)
+  const totalDoMesCentavos = plano.total ? paraCentavos(plano.total) : null
 
   return (
     <LayoutGroup>
@@ -60,12 +72,12 @@ export function PotesDoMes({ plano, mes, partesDoPlano, codigoDoModelo, onPlano,
           </div>
         )}
 
-        <div className="space-y-1">
+        <div className="space-y-3">
           <p className="text-[14px] text-fg-secondary">
             O valor de cada pote sai das regras do plano sobre o salário do mês. O previsto de cada categoria vem dos
             últimos meses e vale só para este mês.
           </p>
-          <div aria-label="Potes do mês" role="group" className="divide-y divide-border-subtle">
+          <div aria-label="Potes do mês" role="group" className="space-y-3">
             {partes.map((parte, indice) => {
               const doPlano = partesDoPlano.find((p) => p.id === parte.id)
               // A cor segue a posição no plano de divisão, a mesma da etapa 1
@@ -87,6 +99,8 @@ export function PotesDoMes({ plano, mes, partesDoPlano, codigoDoModelo, onPlano,
                     abertoDeInicio={!estreita && parte.categories.length > 0}
                     destino={doPlano}
                     comDivisao={comDivisao}
+                    contasBancarias={contasBancarias}
+                    totalDoMesCentavos={totalDoMesCentavos}
                   />
                 </div>
               )

@@ -145,7 +145,7 @@ export function IndicadorDeEtapas({ etapas }: { etapas: SituacaoDaEtapa[] }) {
                 aria-current={estado === "da-vez" ? "step" : undefined}
                 onClick={(evento) => rolar(evento, etapa.id)}
                 className={cn(
-                  "flex min-h-12 items-center gap-3 rounded-lg border px-3 py-2 transition-colors duration-fast hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  "flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 transition-colors duration-fast hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   estado === "da-vez" ? "border-info/60 bg-info/8" : "border-border-subtle bg-card",
                 )}
               >

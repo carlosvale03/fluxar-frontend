@@ -5,19 +5,22 @@ import { AnimatePresence, motion } from "framer-motion"
 import { AlertTriangle, ArrowRightLeft, ChevronDown, Landmark, Plus } from "lucide-react"
 import { toast } from "sonner"
 
+import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { Button } from "@/components/ui/button"
 import { BarraDeRota } from "@/components/ui/medicao"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
 import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
-import { ContasDoPote, FICA_NA_CONTA_DA_ENTRADA, ondeOPoteGuarda, type DestinoDoPote } from "@/components/salario/ContasDoPote"
+import { ContasDoPote, FICA_NA_CONTA_DA_ENTRADA, contasDoPote, ondeOPoteGuarda, type DestinoDoPote } from "@/components/salario/ContasDoPote"
 import { LinhaDaExplicacao, SobreAParte } from "@/components/salario/SobreOModelo"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
+import { resolverInstituicao } from "@/lib/instituicoes"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
-import type { GastoPlanejado, MesDoPlano, ParteDoPlanoDoMes, PlanoDoMes } from "@/types/salario"
+import type { Account } from "@/types/accounts"
+import type { ContaDoPote, GastoPlanejado, MesDoPlano, ParteDoPlanoDoMes, PlanoDoMes } from "@/types/salario"
 
 // Uma categoria do plano, com o pote atual: o id, null para "Fora dos potes"
 // e undefined para "A distribuir"
@@ -54,6 +57,39 @@ interface PoteDoMesProps {
   destino?: DestinoDoPote | null
   // Alguma entrada do mês já foi dividida: mostra quanto chegou às contas do pote
   comDivisao?: boolean
+  // Contas cadastradas para exibir o ícone oficial da instituição vinculada
+  contasBancarias?: Account[]
+  // Total das entradas do mês em centavos, para a barra proporcional do pote vazio
+  totalDoMesCentavos?: number | null
+}
+
+function LogosDasContas({
+  contas,
+  contasBancarias,
+  tamanho = "xs",
+}: {
+  contas: ContaDoPote[]
+  contasBancarias?: Account[]
+  tamanho?: "xs" | "sm"
+}) {
+  if (!contas.length) return null
+  return (
+    <span className="flex shrink-0 items-center -space-x-1" aria-hidden="true">
+      {contas.slice(0, 3).map((conta) => {
+        const completa = contasBancarias?.find((c) => c.id === conta.id)
+        const inst = resolverInstituicao(completa?.institution, conta.name)
+        return (
+          <LogoInstituicao
+            key={conta.id}
+            instituicao={inst}
+            corFallback={completa?.color ?? undefined}
+            tipoConta={completa?.type}
+            tamanho={tamanho}
+          />
+        )
+      })}
+    </span>
+  )
 }
 
 // AD-065 e AD-066: depois de alguma divisão no mês, "R$ X já transferidos de
@@ -257,26 +293,63 @@ function PoteVazio({
   onMovida,
   destino,
   comDivisao = false,
+  contasBancarias,
+  totalDoMesCentavos,
 }: Pick<
   PoteDoMesProps,
-  "parte" | "indice" | "regra" | "codigoDoModelo" | "categorias" | "editavel" | "onMovida" | "destino" | "comDivisao"
+  | "parte"
+  | "indice"
+  | "regra"
+  | "codigoDoModelo"
+  | "categorias"
+  | "editavel"
+  | "onMovida"
+  | "destino"
+  | "comDivisao"
+  | "contasBancarias"
+  | "totalDoMesCentavos"
 >) {
   const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
+  const contasVinculadas = contasDoPote(destino, parte.accounts)
+  const valorPote = parte.amount !== null ? paraCentavos(parte.amount) : 0
+  const percentualDoMes =
+    totalDoMesCentavos && totalDoMesCentavos > 0 && valorPote > 0
+      ? Math.min(100, Math.max(4, Math.round((valorPote / totalDoMesCentavos) * 100)))
+      : 0
+  const corPote = varDaParte(indice)
   const guardado =
     ondeOPoteGuarda(destino, parte.accounts) ??
     (destino?.destination_type === "SALARY_ACCOUNT"
       ? FICA_NA_CONTA_DA_ENTRADA
       : "Sem conta escolhida")
+  const temTransferido = comDivisao && parte.transferred !== undefined && parte.amount !== null
   return (
-    <section aria-label={parte.name} data-pote-vazio="" className="space-y-1 py-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <section
+      aria-label={parte.name}
+      data-pote-vazio=""
+      className="overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-fast hover:border-border-strong"
+    >
+      <div
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5"
+        style={{
+          background: `linear-gradient(135deg, color-mix(in srgb, ${corPote} 12%, transparent) 0%, color-mix(in srgb, ${corPote} 3%, transparent) 55%, transparent 100%)`,
+        }}
+      >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           <span aria-hidden className={cn("h-3 w-3 shrink-0 rounded-full", corDaParte(indice))} />
           <h3 className="m-0 text-[15px] font-semibold">{parte.name}</h3>
-          {regra && <span className="font-mono text-[14px] text-fg-secondary tabular-nums">{regra}</span>}
+          {regra && (
+            <span className="rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[13px] text-fg-secondary tabular-nums">
+              {regra}
+            </span>
+          )}
           <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-2" />
           <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-fg-secondary">
-            <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+            {contasVinculadas.length > 0 ? (
+              <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="xs" />
+            ) : (
+              <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+            )}
             {guardado}
           </span>
           {editavel && <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} compacto />}
@@ -292,9 +365,18 @@ function PoteVazio({
           </span>
         </span>
       </div>
-      <div className="pl-[22px] empty:hidden">
-        <JaTransferido parte={parte} comDivisao={comDivisao} />
-      </div>
+      {(percentualDoMes > 0 || temTransferido) && (
+        <div className="space-y-2 border-t border-border-subtle/70 px-5 py-2.5">
+          {percentualDoMes > 0 && (
+            <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
+              <div className={cn("h-full rounded-full", corDaParte(indice))} style={{ width: `${percentualDoMes}%` }} />
+            </div>
+          )}
+          <div className="empty:hidden">
+            <JaTransferido parte={parte} comDivisao={comDivisao} />
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -326,6 +408,7 @@ function PoteComCategorias({
   abertoDeInicio = false,
   destino,
   comDivisao = false,
+  contasBancarias,
 }: PoteDoMesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
@@ -348,6 +431,8 @@ function PoteComCategorias({
   const nivel = Math.round(razao * 1000) / 10
   // PMES-30: o que já saiu e a barra só com gasto no mês
   const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
+  const contasVinculadas = contasDoPote(destino, parte.accounts)
+  const corPote = passa ? "var(--az-warn)" : varDaParte(indice)
 
   const situacao = passa ? `passa ${formatarMoeda(parte.excess)}` : `livre ${parte.free === null ? "—" : formatarMoeda(parte.free)}`
   const rotulo = `${parte.name}: previsto ${formatarMoeda(parte.forecast_total)} de ${
@@ -355,104 +440,129 @@ function PoteComCategorias({
   }, ${situacao}`
 
   return (
-    <section aria-label={parte.name} className="py-3">
-      <h3 className="m-0">
-        <button
-          type="button"
-          aria-label={rotulo}
-          aria-expanded={aberto}
-          aria-controls={idDoCorpo}
-          onClick={() => setAberto((a) => !a)}
-          className="-mx-2 grid w-[calc(100%+1rem)] cursor-pointer grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[44px_minmax(0,1fr)_auto_20px] sm:gap-5"
-        >
-          <NivelDoPote indice={indice} nivel={nivel} passa={passa} />
+    <section
+      aria-label={parte.name}
+      className="overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-fast hover:border-border-strong"
+    >
+      <div
+        style={{
+          background: `linear-gradient(135deg, color-mix(in srgb, ${corPote} 14%, transparent) 0%, color-mix(in srgb, ${corPote} 4%, transparent) 55%, transparent 100%)`,
+        }}
+      >
+        <h3 className="m-0">
+          <button
+            type="button"
+            aria-label={rotulo}
+            aria-expanded={aberto}
+            aria-controls={idDoCorpo}
+            onClick={() => setAberto((a) => !a)}
+            className="grid w-full cursor-pointer grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 text-left transition-colors duration-fast hover:bg-elevated/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[44px_minmax(0,1fr)_auto_20px] sm:gap-5"
+          >
+            <NivelDoPote indice={indice} nivel={nivel} passa={passa} />
 
-          <span className="flex min-w-0 flex-col gap-2">
-            <span className="flex flex-wrap items-baseline gap-x-2.5">
-              <span className="text-[16px] font-semibold leading-[22px]">{parte.name}</span>
-              {regra && <span className="font-mono text-[14px] text-fg-secondary tabular-nums">{regra}</span>}
-            </span>
-            {/* A barra do previsto na cor do pote, com o comprometido na frente,
-                em cor cheia; muda por transform */}
-            <span className="relative block h-1.5 overflow-hidden rounded-full bg-elevated">
-              <span
-                data-barra-do-previsto=""
-                className={cn(
-                  "absolute inset-0 block origin-left rounded-full",
-                  passa ? "bg-warn" : corDaParte(indice),
-                  comprometido > 0 && "opacity-45",
-                  !reduzido && "transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
+            <span className="flex min-w-0 flex-col gap-2">
+              <span className="flex flex-wrap items-baseline gap-x-2.5">
+                <span className="text-[16px] font-semibold leading-[22px]">{parte.name}</span>
+                {regra && (
+                  <span className="rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[13px] text-fg-secondary tabular-nums">
+                    {regra}
+                  </span>
                 )}
-                style={{ transform: `scaleX(${razao})` }}
-              />
-              {comprometido > 0 && (
+              </span>
+              {/* A barra do previsto na cor do pote, com o comprometido na frente,
+                  em cor cheia; muda por transform */}
+              <span className="relative block h-2 overflow-hidden rounded-full bg-border-subtle">
                 <span
-                  data-barra-do-comprometido=""
+                  data-barra-do-previsto=""
                   className={cn(
                     "absolute inset-0 block origin-left rounded-full",
                     passa ? "bg-warn" : corDaParte(indice),
+                    comprometido > 0 && "opacity-45",
                     !reduzido && "transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
                   )}
-                  style={{ transform: `scaleX(${razaoComprometida})` }}
+                  style={{ transform: `scaleX(${razao})` }}
                 />
-              )}
-            </span>
-            <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-fg-secondary">
-              <span>
-                Previsto <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.forecast_total)}</span>
+                {comprometido > 0 && (
+                  <span
+                    data-barra-do-comprometido=""
+                    className={cn(
+                      "absolute inset-0 block origin-left rounded-full",
+                      passa ? "bg-warn" : corDaParte(indice),
+                      !reduzido && "transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]",
+                    )}
+                    style={{ transform: `scaleX(${razaoComprometida})` }}
+                  />
+                )}
               </span>
-              {comprometido > 0 && (
+              <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-fg-secondary">
                 <span>
-                  Comprometido{" "}
-                  <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.committed)}</span>
+                  Previsto <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.forecast_total)}</span>
                 </span>
-              )}
-              {comGasto && (
-                <span>
-                  Já saiu <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
-                </span>
-              )}
-              <span>{quantidadeDeCategorias(parte.categories.length)}</span>
+                {comprometido > 0 && (
+                  <span>
+                    Comprometido{" "}
+                    <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.committed)}</span>
+                  </span>
+                )}
+                {comGasto && (
+                  <span>
+                    Já saiu <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
+                  </span>
+                )}
+                <span>{quantidadeDeCategorias(parte.categories.length)}</span>
+              </span>
             </span>
-          </span>
 
-          <span className="flex flex-col items-end gap-1">
-            <span className="font-mono text-[16px] font-medium leading-[22px] tabular-nums">
-              {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
-            </span>
-            {passa ? (
-              // PMES-26 e PMES-34: fundo tingido e ícone, sem listra lateral
-              <span
-                data-excesso=""
-                className="inline-flex items-center gap-1 rounded-md bg-warn/12 px-2 py-0.5 font-mono text-[14px] text-warn tabular-nums"
-              >
-                <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
-                Passa {formatarMoeda(parte.excess)}
+            <span className="flex flex-col items-end gap-1">
+              <span className="font-mono text-[16px] font-medium leading-[22px] tabular-nums">
+                {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
               </span>
-            ) : (
-              parte.free !== null && (
+              {passa ? (
+                // PMES-26 e PMES-34: fundo tingido e ícone, sem listra lateral
                 <span
-                  className={cn(
-                    "font-mono text-[14px] tabular-nums",
-                    paraCentavos(parte.free) < 0 ? "text-outflow" : "text-inflow",
-                  )}
+                  data-excesso=""
+                  className="inline-flex items-center gap-1 rounded-md bg-warn/12 px-2 py-0.5 font-mono text-[14px] text-warn tabular-nums"
                 >
-                  Livre {formatarMoeda(parte.free)}
+                  <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
+                  Passa {formatarMoeda(parte.excess)}
                 </span>
-              )
-            )}
-          </span>
+              ) : (
+                parte.free !== null && (
+                  <span
+                    className={cn(
+                      "font-mono text-[14px] tabular-nums",
+                      paraCentavos(parte.free) < 0 ? "text-outflow" : "text-inflow",
+                    )}
+                  >
+                    Livre {formatarMoeda(parte.free)}
+                  </span>
+                )
+              )}
+            </span>
 
-          <ChevronDown
-            aria-hidden
-            className={cn("hidden h-5 w-5 text-fg-secondary transition-transform duration-base sm:block", aberto && "rotate-180")}
-          />
-        </button>
-      </h3>
+            <ChevronDown
+              aria-hidden
+              className={cn("hidden h-5 w-5 text-fg-secondary transition-transform duration-base sm:block", aberto && "rotate-180")}
+            />
+          </button>
+        </h3>
+      </div>
 
-      <div className="space-y-1 pl-[60px] sm:pl-[64px]">
+      <div className="space-y-1.5 border-t border-border-subtle/70 px-5 pb-4 pt-3 sm:pl-[84px]">
         {(parte.accounts_split?.length ?? 0) > 1 ? (
-          <DivisaoNasContas parte={parte} />
+          <div className="flex items-start gap-2.5">
+            <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="sm" />
+            <div className="min-w-0 flex-1">
+              <DivisaoNasContas parte={parte} />
+            </div>
+          </div>
+        ) : contasVinculadas.length > 0 ? (
+          <div className="flex items-start gap-2.5">
+            <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="sm" />
+            <div className="min-w-0 flex-1">
+              <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
+            </div>
+          </div>
         ) : (
           <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
         )}
@@ -472,7 +582,7 @@ function PoteComCategorias({
             animate={{ opacity: 1, y: 0 }}
             exit={reduzido ? undefined : { opacity: 0, y: -6, transition: { duration: 0.12, ease: "easeIn" } }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="mt-2 border-t border-border-subtle sm:ml-[64px]"
+            className="border-t border-border-subtle px-5 pb-4 sm:pl-[84px]"
           >
             <ul aria-label={`Categorias de ${parte.name}`} className="divide-y divide-border-subtle">
               {parte.categories.map((categoria) => (

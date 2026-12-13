@@ -4,13 +4,16 @@ import { useId, useState, type ReactNode } from "react"
 import { format } from "date-fns"
 import { CheckCircle2, Clock, Info, PiggyBank } from "lucide-react"
 
+import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { Button } from "@/components/ui/button"
 import { DestinoDaEntrada, SeloSugerido, destinoDe, textoDoDestino } from "@/components/salario/DestinoDaEntrada"
 import { MoneyInput } from "@/components/ui/money-input"
 import { lerData, nomeDoMes } from "@/lib/datas"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
+import { resolverInstituicao } from "@/lib/instituicoes"
 import { salarioService } from "@/services/salario"
+import type { Account } from "@/types/accounts"
 import type { EntradaDoMes, MesDoPlano, PlanoDoMes } from "@/types/salario"
 
 interface TotalDoMesProps {
@@ -23,6 +26,7 @@ interface TotalDoMesProps {
   onPlano: (plano: PlanoDoMes) => void
   // AD-066: os potes do plano, na ordem, para o destino de cada entrada
   potes?: { id: string; name: string }[]
+  contasBancarias?: Account[]
   // O fluxo do salário, abaixo das entradas
   children?: ReactNode
 }
@@ -73,7 +77,7 @@ export function EstadoDaDivisao({ entrada }: { entrada: EntradaDoMes }) {
 // salário do mês em destaque, cada entrada numa linha com a data, a conta, o
 // valor, o estado do dinheiro e o destino (AD-066), a dica da média e o
 // valor esperado
-export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], children }: TotalDoMesProps) {
+export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], contasBancarias, children }: TotalDoMesProps) {
   const [informando, setInformando] = useState(false)
   const [trocando, setTrocando] = useState<string | null>(null)
   const [valorEsperado, setValorEsperado] = useState(plano.expected_amount ?? "")
@@ -166,7 +170,21 @@ export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], children
               </span>
               <span className="order-1 col-span-2 flex min-w-0 flex-col sm:order-none sm:col-span-1">
                 <span className="text-[15px] font-semibold leading-[22px] [overflow-wrap:anywhere]">{entrada.description}</span>
-                {entrada.account_name && <span className="text-[14px] text-fg-secondary">{entrada.account_name}</span>}
+                {entrada.account_name && (() => {
+                  const contaCompleta = contasBancarias?.find((c) => c.id === entrada.account || c.name === entrada.account_name)
+                  const inst = resolverInstituicao(contaCompleta?.institution, entrada.account_name)
+                  return (
+                    <span className="mt-0.5 inline-flex items-center gap-1.5 text-[14px] text-fg-secondary">
+                      <LogoInstituicao
+                        instituicao={inst}
+                        corFallback={contaCompleta?.color ?? undefined}
+                        tipoConta={contaCompleta?.type}
+                        tamanho="xs"
+                      />
+                      {entrada.account_name}
+                    </span>
+                  )
+                })()}
               </span>
               <span className="order-3 justify-self-end text-right font-mono text-[15px] font-medium text-inflow tabular-nums sm:order-none">
                 {formatarMoeda(entrada.amount)}
