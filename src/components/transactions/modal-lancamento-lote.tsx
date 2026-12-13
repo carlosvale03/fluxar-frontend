@@ -50,7 +50,8 @@ import {
   sugerirCategoriaPeloHistorico,
 } from "@/lib/lancamento-rapido"
 import { cn } from "@/lib/utils"
-import { api, mensagemDeErro } from "@/services/apiClient"
+import { tratarErro } from "@/lib/erros"
+import { api } from "@/services/apiClient"
 import type { Account } from "@/types/accounts"
 import type { CreditCard } from "@/types/cards"
 import type { Category } from "@/types/categories"
@@ -117,6 +118,8 @@ function achatarPorTipo(categorias: Category[], tipo: "INCOME" | "EXPENSE"): Cat
 function criarIdLinha(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
+
+const MAX_ITENS_LOTE = 100
 
 const BADGE_TIPO: Record<TipoLinha, { rotulo: string; prefixo: string; classe: string }> = {
   EXPENSE: {
@@ -409,6 +412,7 @@ export function ModalLancamentoLote({
 
   const excedeLimiteDiario =
     restanteDiario !== null && linhasPreenchidas.length > restanteDiario
+  const excedeMaximoLote = linhasPreenchidas.length > MAX_ITENS_LOTE
 
   const tentarFechar = (proximoAberto: boolean) => {
     if (proximoAberto) {
@@ -467,76 +471,74 @@ export function ModalLancamentoLote({
 
     setSalvando(true)
     setConfirmandoDescarte(false)
+    setProgresso(`Registrando ${ativas.length} ${ativas.length === 1 ? "lançamento" : "lançamentos"}...`)
     const dataFormatada = paraApi(dataLote)
-    const idsSalvos = new Set<string>()
-    const errosPorId = new Map<string, string>()
+
+    const items = ativas.map((linha) => {
+      if (linha.tipo === "CARD") {
+        return {
+          type: "CREDIT_CARD_EXPENSE",
+          description: linha.description.trim(),
+          amount: linha.amount,
+          date: dataFormatada,
+          category: linha.category_id,
+          credit_card: linha.destino_id,
+          installments: parceladasLiberadas ? Number(linha.installments) || 1 : 1,
+        }
+      }
+      return {
+        type: linha.tipo,
+        description: linha.description.trim(),
+        amount: linha.amount,
+        date: dataFormatada,
+        category: linha.category_id,
+        account: linha.destino_id,
+      }
+    })
 
     try {
-      for (let i = 0; i < ativas.length; i++) {
-        const linha = ativas[i]
-        setProgresso(`Salvando ${i + 1} de ${ativas.length}...`)
+      await api.post("/transactions/bulk-create/", { items })
 
-        try {
-          if (linha.tipo === "CARD") {
-            const parc = parceladasLiberadas ? Number(linha.installments) || 1 : 1
-            await api.post("/transactions/credit-card-expense/", {
-              description: linha.description.trim(),
-              amount: linha.amount,
-              date: dataFormatada,
-              type: "CREDIT_CARD_EXPENSE",
-              credit_card: linha.destino_id,
-              category: linha.category_id,
-              installments: parc,
-              tags: [],
-            })
-            salvarUltimoCartao(linha.destino_id)
-          } else {
-            await api.post("/transactions/", {
-              description: linha.description.trim(),
-              amount: linha.amount,
-              date: dataFormatada,
-              category: linha.category_id,
-              account: linha.destino_id,
-              type: linha.tipo,
-              is_recurring: false,
-              tags: [],
-            })
-            salvarUltimaConta(linha.destino_id)
+      const ultimaConta = [...ativas].reverse().find((l) => l.tipo !== "CARD")
+      const ultimoCartao = [...ativas].reverse().find((l) => l.tipo === "CARD")
+      if (ultimaConta?.destino_id) salvarUltimaConta(ultimaConta.destino_id)
+      if (ultimoCartao?.destino_id) salvarUltimoCartao(ultimoCartao.destino_id)
+
+      void atualizarUso()
+      onConcluido?.()
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+      }
+
+      toast.success(
+        ativas.length === 1
+          ? "1 lançamento registrado."
+          : `${ativas.length} lançamentos registrados.`
+      )
+      onOpenChange(false)
+    } catch (error) {
+      const dataErro = (error as { response?: { data?: { item_errors?: Record<string, string> } } } | null)
+        ?.response?.data
+      const itemErrors = dataErro?.item_errors
+
+      if (itemErrors && typeof itemErrors === "object") {
+        const errosPorId = new Map<string, string>()
+        Object.entries(itemErrors).forEach(([idxStr, msg]) => {
+          const linhaAlvo = ativas[Number(idxStr)]
+          if (linhaAlvo && typeof msg === "string") {
+            errosPorId.set(linhaAlvo.id, msg)
           }
-          idsSalvos.add(linha.id)
-        } catch (err) {
-          errosPorId.set(
-            linha.id,
-            mensagemDeErro(err, "Não foi possível salvar esta linha.")
+        })
+        if (errosPorId.size > 0) {
+          setLinhas((prev) =>
+            prev.map((l) => (errosPorId.has(l.id) ? { ...l, erro: errosPorId.get(l.id) } : l))
           )
         }
-      }
-
-      if (idsSalvos.size > 0) {
-        void atualizarUso()
-        onConcluido?.()
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
-        }
-      }
-
-      if (errosPorId.size === 0) {
-        toast.success(
-          idsSalvos.size === 1
-            ? "1 lançamento registrado."
-            : `${idsSalvos.size} lançamentos registrados.`
-        )
-        onOpenChange(false)
+        toast.error("Revise as linhas marcadas com erro antes de salvar.")
       } else {
-        setLinhas((prev) => {
-          const restantes = prev
-            .filter((l) => !idsSalvos.has(l.id))
-            .map((l) => (errosPorId.has(l.id) ? { ...l, erro: errosPorId.get(l.id) } : l))
-          return garantirLinhaVaziaNoFim(restantes)
+        tratarErro(error, {
+          mensagemPadrao: "Não foi possível registrar o lote. Confira os lançamentos e tente de novo.",
         })
-        toast.warning(
-          `${idsSalvos.size} salvos e ${errosPorId.size} com erro. Revise as linhas restantes.`
-        )
       }
     } finally {
       setSalvando(false)
@@ -978,7 +980,7 @@ export function ModalLancamentoLote({
                   onClick={() =>
                     setLinhas((prev) => [...prev, criarLinhaVazia(tipoPadrao, destinoPadrao)])
                   }
-                  disabled={salvando}
+                  disabled={salvando || linhas.length >= MAX_ITENS_LOTE}
                   className="text-xs text-fg-secondary hover:text-foreground"
                 >
                   <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Nova linha
@@ -1044,6 +1046,12 @@ export function ModalLancamentoLote({
                       {restanteDiario === 1 ? "lançamento" : "lançamentos"} hoje.
                     </p>
                   )}
+                  {excedeMaximoLote && (
+                    <p className="flex items-center gap-1.5 text-xs text-outflow">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      O limite por envio é de {MAX_ITENS_LOTE} lançamentos.
+                    </p>
+                  )}
                   {progresso && <p className="text-xs text-muted-foreground">{progresso}</p>}
                 </div>
 
@@ -1060,7 +1068,9 @@ export function ModalLancamentoLote({
                     type="button"
                     onClick={() => void salvarTodos()}
                     loading={salvando}
-                    disabled={salvando || resumo.qtdTotal === 0 || excedeLimiteDiario}
+                    disabled={
+                      salvando || resumo.qtdTotal === 0 || excedeLimiteDiario || excedeMaximoLote
+                    }
                   >
                     {resumo.qtdTotal <= 1
                       ? "Registrar lançamento"
