@@ -44,11 +44,11 @@ export const NAVEGACAO_MAIS: ItemDeNavegacao[] = [
   { nome: "Contas", apoio: "Saldos das contas e carteiras", href: "/contas", icone: Vault, grupo: "operacao" },
   { nome: "Cartões", apoio: "Faturas abertas e parcelamentos", href: "/cartoes", icone: CreditCard, grupo: "operacao" },
   { nome: "Recorrentes", apoio: "Lançamentos fixos e séries", href: "/transacoes/recorrentes", icone: ArrowsClockwise, grupo: "operacao" },
-  { nome: "Cartas", apoio: "Relatórios", href: "/relatorios", icone: MapTrifold, grupo: "operacao", destaque: true },
+  { nome: "Cartas", apoio: "Relatórios", href: "/relatorios", icone: MapTrifold, grupo: "operacao" },
   { nome: "Calendário", apoio: "Vencimentos e fechamentos", href: "/calendario", icone: CalendarBlank, grupo: "planejamento" },
   { nome: "Categorias", apoio: "Categorias e classes de gasto", href: "/categorias", icone: Stack, grupo: "planejamento" },
   { nome: "Marcadores", apoio: "Tags transversais livres", href: "/tags", icone: Tag, grupo: "planejamento" },
-  { nome: "Importar", apoio: "Extratos OFX, CSV e XLSX", href: "/importar", icone: FileArrowUp, grupo: "planejamento", destaque: true },
+  { nome: "Importar", apoio: "Extratos OFX, CSV e XLSX", href: "/importar", icone: FileArrowUp, grupo: "planejamento" },
 ]
 
 export const NAVEGACAO_ADMIN: ItemDeNavegacao[] = [
