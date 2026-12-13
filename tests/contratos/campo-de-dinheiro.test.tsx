@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import { MoneyInput } from "@/components/ui/money-input"
 
-// CONTRATO-19 a CONTRATO-21: o campo de dinheiro aceita o valor digitado ou
-// colado no formato brasileiro (AD-009) e entrega o texto decimal da API.
+// CONTRATO-19 a CONTRATO-21: máscara monetária reversa por centavos ao digitar,
+// Backspace limpa ao zerar, colar segue AD-009 e entrega o texto decimal da API.
 
 function Campo({ inicial = "", permitirNegativo = false, aoMudar = vi.fn() }) {
   const [valor, setValor] = useState(inicial)
@@ -26,29 +26,44 @@ const campo = () => screen.getByRole("textbox") as HTMLInputElement
 const ultimo = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)?.[0]
 
 describe("Campo de dinheiro em texto", () => {
-  it('digitar "1.500" e sair do campo entrega "1500.00" e mostra "R$ 1.500,00"', async () => {
+  it("digitação reversa por centavos formata em tempo real (1 -> 0,01; 12 -> 0,12; 125 -> 1,25; 12500 -> 125,00)", async () => {
     const aoMudar = vi.fn()
     render(<Campo aoMudar={aoMudar} />)
 
-    await userEvent.type(campo(), "1.500")
-    await userEvent.tab()
+    await userEvent.type(campo(), "1")
+    expect(ultimo(aoMudar)).toBe("0.01")
+    expect(campo().value).toBe("R$\u00a00,01")
 
-    expect(ultimo(aoMudar)).toBe("1500.00")
-    expect(campo().value).toBe("R$ 1.500,00")
+    await userEvent.type(campo(), "2")
+    expect(ultimo(aoMudar)).toBe("0.12")
+    expect(campo().value).toBe("R$\u00a00,12")
+
+    await userEvent.type(campo(), "5")
+    expect(ultimo(aoMudar)).toBe("1.25")
+    expect(campo().value).toBe("R$\u00a01,25")
+
+    await userEvent.type(campo(), "00")
+    expect(ultimo(aoMudar)).toBe("125.00")
+    expect(campo().value).toBe("R$\u00a0125,00")
   })
 
-  it('digitar "12,5" entrega "12.50"', async () => {
+  it("Backspace remove o último dígito e limpa para null ao zerar", async () => {
     const aoMudar = vi.fn()
     render(<Campo aoMudar={aoMudar} />)
 
-    await userEvent.type(campo(), "12,5")
-    await userEvent.tab()
+    await userEvent.type(campo(), "125")
+    expect(ultimo(aoMudar)).toBe("1.25")
 
-    expect(ultimo(aoMudar)).toBe("12.50")
-    expect(campo().value).toBe("R$ 12,50")
+    await userEvent.type(campo(), "{backspace}")
+    expect(ultimo(aoMudar)).toBe("0.12")
+    expect(campo().value).toBe("R$\u00a00,12")
+
+    await userEvent.type(campo(), "{backspace}{backspace}")
+    expect(ultimo(aoMudar)).toBeNull()
+    expect(campo().value).toBe("")
   })
 
-  it('colar "100" entrega "100.00" (CONTRATO-21)', async () => {
+  it('colar "100" e "1.234,56" seguem lerValorDigitado (CONTRATO-21)', async () => {
     const aoMudar = vi.fn()
     render(<Campo aoMudar={aoMudar} />)
 
@@ -56,27 +71,37 @@ describe("Campo de dinheiro em texto", () => {
     await userEvent.paste("100")
 
     expect(ultimo(aoMudar)).toBe("100.00")
-    expect(campo().value).toBe("R$ 100,00")
+    expect(campo().value).toBe("R$\u00a0100,00")
+
+    await userEvent.clear(campo())
+    await userEvent.paste("1.234,56")
+
+    expect(ultimo(aoMudar)).toBe("1234.56")
+    expect(campo().value).toBe("R$\u00a01.234,56")
   })
 
-  it('com permitirNegativo, "-50,00" entrega "-50.00" (CONTRATO-20)', async () => {
+  it('com permitirNegativo, digitar "-" alterna o sinal preservando os dígitos (CONTRATO-20)', async () => {
     const aoMudar = vi.fn()
     render(<Campo permitirNegativo aoMudar={aoMudar} />)
 
-    await userEvent.type(campo(), "-50,00")
-    await userEvent.tab()
-
+    await userEvent.type(campo(), "-5000")
     expect(ultimo(aoMudar)).toBe("-50.00")
-    expect(campo().value).toBe("-R$ 50,00")
+    expect(campo().value).toBe("-R$\u00a050,00")
+
+    await userEvent.type(campo(), "-")
+    expect(ultimo(aoMudar)).toBe("50.00")
+    expect(campo().value).toBe("R$\u00a050,00")
+
+    await userEvent.type(campo(), "-")
+    expect(ultimo(aoMudar)).toBe("-50.00")
+    expect(campo().value).toBe("-R$\u00a050,00")
   })
 
-  it("sem permitirNegativo, o sinal de menos é recusado", async () => {
+  it("sem permitirNegativo, o sinal de menos é ignorado", async () => {
     const aoMudar = vi.fn()
     render(<Campo aoMudar={aoMudar} />)
 
-    await userEvent.type(campo(), "-50,00")
-    await userEvent.tab()
-
+    await userEvent.type(campo(), "-5000")
     expect(campo().value).not.toContain("-")
     expect(aoMudar.mock.calls.some(([valor]) => String(valor).startsWith("-"))).toBe(false)
     expect(ultimo(aoMudar)).toBe("50.00")
@@ -85,6 +110,6 @@ describe("Campo de dinheiro em texto", () => {
   it('o valor recebido "1234.56" aparece formatado', () => {
     render(<Campo inicial="1234.56" />)
 
-    expect(campo().value).toBe("R$ 1.234,56")
+    expect(campo().value).toBe("R$\u00a01.234,56")
   })
 })

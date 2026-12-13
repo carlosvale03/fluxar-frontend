@@ -118,7 +118,7 @@ describe("Lançar, vincular e desfazer", { timeout: 20000 }, () => {
 
     fireEvent.change(await screen.findByPlaceholderText("Ex.: Salário, Mercado, Aluguel"), { target: { value: "Uber até o cinema" } })
     fireEvent.change(within(screen.getByText("Valor", { selector: "label" }).closest(".space-y-2") as HTMLElement).getByRole("textbox"), {
-      target: { value: "45" },
+      target: { value: "4500" },
     })
     await userEvent.click(screen.getByLabelText("Categoria"))
     await userEvent.click(await screen.findByRole("option", { name: /Transporte/ }))
@@ -138,7 +138,7 @@ describe("Lançar, vincular e desfazer", { timeout: 20000 }, () => {
     expect(await screen.findByRole("note")).toHaveTextContent("Por causa de: Cinema, 12/09/2026")
     fireEvent.change(await screen.findByPlaceholderText("Ex.: Assinatura de streaming, Jantar"), { target: { value: "Pipoca" } })
     fireEvent.change(within(screen.getByText("Valor total").closest(".space-y-2") as HTMLElement).getByRole("textbox"), {
-      target: { value: "20" },
+      target: { value: "2000" },
     })
     await userEvent.click(screen.getByLabelText("Cartão"))
     await userEvent.click(await screen.findByRole("option", { name: /Cartão Roxo/ }))
@@ -202,7 +202,7 @@ describe("Lançar, vincular e desfazer", { timeout: 20000 }, () => {
     await userEvent.click(within(menu).getByRole("menuitem", { name: /Vincular a um gasto/ }))
     const janela = await screen.findByRole("dialog", { name: "Vincular a um gasto" })
     fireEvent.change(within(janela).getByLabelText("Data"), { target: { value: "2026-09-12" } })
-    fireEvent.change(within(janela).getByLabelText("Valor"), { target: { value: "50" } })
+    fireEvent.change(within(janela).getByLabelText("Valor"), { target: { value: "5000" } })
     await userEvent.click(within(janela).getByRole("button", { name: /Buscar/ }))
 
     const achados = await within(janela).findByRole("list", { name: "Gastos encontrados" })

@@ -88,7 +88,7 @@ describe("Formulários enviam dinheiro em texto", () => {
     render(<GoalDepositForm goal={META} open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
 
     await escolher(/banco/i)
-    digitarValor("1.500")
+    digitarValor("150000")
     await userEvent.click(screen.getByRole("button", { name: /registrar aporte/i }))
 
     await vi.waitFor(() => expect(goalsService.deposit).toHaveBeenCalledTimes(1))
@@ -100,7 +100,7 @@ describe("Formulários enviam dinheiro em texto", () => {
     render(<GoalWithdrawForm goal={META} open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
 
     await escolher(/banco/i)
-    digitarValor("1.500")
+    digitarValor("150000")
     await userEvent.click(screen.getByRole("button", { name: /registrar resgate/i }))
 
     await vi.waitFor(() => expect(goalsService.withdraw).toHaveBeenCalledTimes(1))
@@ -142,7 +142,7 @@ describe("Formulários enviam dinheiro em texto", () => {
     )
 
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toMatch(/^R\$\s500,00$/)
-    digitarValor("1.500")
+    digitarValor("150000")
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toMatch(/^R\$\s1\.500,00$/)
     await userEvent.click(screen.getByRole("button", { name: /salvar alterações/i }))
 

@@ -158,7 +158,7 @@ describe("Linha da categoria no plano do mês", () => {
 
     const previsto = screen.getByLabelText("Previsto de Mercado")
     await userEvent.clear(previsto)
-    await userEvent.type(previsto, "450")
+    await userEvent.type(previsto, "45000")
     await userEvent.tab()
 
     await vi.waitFor(() =>

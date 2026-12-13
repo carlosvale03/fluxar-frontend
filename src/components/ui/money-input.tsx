@@ -2,25 +2,27 @@
 
 import * as React from "react"
 import { Input } from "@/components/ui/input"
-import { formatarMoeda, lerValorDigitado } from "@/lib/dinheiro"
+import { deCentavos, formatarMoeda, lerValorDigitado } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
 
-interface MoneyInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> {
+interface MoneyInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   // Texto decimal da API ("1234.56"); vazio mostra o campo em branco
   value: string
-  // Texto decimal lido por AD-009, ou null quando o texto não é um valor
+  // Texto decimal ("1234.56"), ou null quando o campo é zerado/limpo
   onValueChange: (value: string | null) => void
   // CONTRATO-20: só campos como o novo saldo aceitam o sinal de menos
   permitirNegativo?: boolean
   className?: string
 }
 
+const MAX_DIGITOS_CENTAVOS = 13
+
 const exibir = (valor: string) => (valor ? formatarMoeda(valor) : "")
 
-// CONTRATO-19 a CONTRATO-21: texto livre, lido pela regra de AD-009 ao
-// digitar, ao sair do campo e ao colar; ao sair e ao colar, mostra o valor em reais.
+// Máscara monetária reversa por centavos em tempo real:
+// 1 -> R$ 0,01 ("0.01"), 12500 -> R$ 125,00 ("125.00"); colar usa lerValorDigitado.
 export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
-  ({ value, onValueChange, permitirNegativo = false, className, onBlur, ...props }, ref) => {
+  ({ value, onValueChange, permitirNegativo = false, className, onBlur, onKeyDown, ...props }, ref) => {
     const [texto, setTexto] = React.useState(exibir(value))
     // Último valor que o próprio campo entregou: só um valor diferente, vindo
     // de fora (edição, reset do formulário), troca o texto em edição
@@ -38,28 +40,75 @@ export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
       onValueChange(valor)
     }
 
-    const ler = (valor: string) => lerValorDigitado(valor, { negativo: permitirNegativo })
+    const aplicarEstado = (centavos: number, ehNegativo: boolean) => {
+      if (centavos === 0) {
+        setTexto(ehNegativo && permitirNegativo ? "-" : "")
+        entregar(null)
+        return
+      }
+      const decimal = deCentavos(ehNegativo && permitirNegativo ? -centavos : centavos)
+      setTexto(formatarMoeda(decimal))
+      entregar(decimal)
+    }
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "-") {
+        e.preventDefault()
+        if (permitirNegativo) {
+          const digitos = texto.replace(/\D/g, "").slice(0, MAX_DIGITOS_CENTAVOS)
+          const centavos = digitos ? Number(digitos) : 0
+          aplicarEstado(centavos, !texto.startsWith("-"))
+        }
+        onKeyDown?.(e)
+        return
+      }
+      onKeyDown?.(e)
+    }
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      // Só o que pode compor um valor; sem permitirNegativo, o sinal é recusado
-      const permitidos = permitirNegativo ? /[^\d.,\-R$\s]/g : /[^\d.,R$\s]/g
-      const novo = e.target.value.replace(permitidos, "")
-      setTexto(novo)
-      entregar(ler(novo))
+      const raw = e.target.value
+      const tinhaMenos = texto.startsWith("-")
+
+      // Teclado virtual ou evento direto com sinal no fim alterna o sinal
+      if (raw.length > 1 && raw.endsWith("-") && permitirNegativo) {
+        const digitos = raw.replace(/\D/g, "").slice(0, MAX_DIGITOS_CENTAVOS)
+        const centavos = digitos ? Number(digitos) : 0
+        aplicarEstado(centavos, !tinhaMenos)
+        return
+      }
+
+      if (raw === "-") {
+        aplicarEstado(0, permitirNegativo)
+        return
+      }
+
+      const digitos = raw.replace(/\D/g, "").slice(0, MAX_DIGITOS_CENTAVOS)
+      const centavos = digitos ? Number(digitos) : 0
+
+      if (centavos === 0) {
+        setTexto("")
+        entregar(null)
+        return
+      }
+
+      const ehNegativo = permitirNegativo && raw.trim().startsWith("-")
+      aplicarEstado(centavos, ehNegativo)
     }
 
     const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-      const lido = ler(texto)
-      entregar(lido)
-      if (lido !== null) setTexto(formatarMoeda(lido))
+      if (texto === "-") {
+        setTexto("")
+        entregar(null)
+      }
       onBlur?.(e)
     }
 
-    // CONTRATO-21: o valor colado segue a mesma regra ("100" vira R$ 100,00)
+    // CONTRATO-21: o valor colado segue lerValorDigitado ("100" vira R$ 100,00)
     const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-      const lido = ler(e.clipboardData.getData("text"))
-      if (lido === null) return
+      const colado = e.clipboardData.getData("text")
+      const lido = lerValorDigitado(colado, { negativo: permitirNegativo })
       e.preventDefault()
+      if (lido === null) return
       setTexto(formatarMoeda(lido))
       entregar(lido)
     }
@@ -70,10 +119,11 @@ export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
         ref={ref}
         inputMode="decimal"
         value={texto}
+        onKeyDown={handleKeyDown}
         onChange={handleChange}
         onBlur={handleBlur}
         onPaste={handlePaste}
-        placeholder="0,00"
+        placeholder={props.placeholder ?? "0,00"}
         className={cn("text-right font-mono", className)}
       />
     )

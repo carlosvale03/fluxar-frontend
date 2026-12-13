@@ -159,7 +159,7 @@ describe("Total do mês", () => {
     const bloco = mostrar(planoDoMes({ total: null, total_origin: null, incomes: [] }))
 
     await userEvent.click(within(bloco).getByRole("button", { name: "Ainda não recebi: informar valor esperado" }))
-    await userEvent.type(within(bloco).getByLabelText("Quanto você espera receber em novembro"), "3500")
+    await userEvent.type(within(bloco).getByLabelText("Quanto você espera receber em novembro"), "350000")
     await userEvent.click(within(bloco).getByRole("button", { name: "Salvar valor esperado" }))
 
     await vi.waitFor(() =>

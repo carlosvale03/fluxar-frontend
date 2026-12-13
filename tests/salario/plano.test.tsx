@@ -214,7 +214,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
     await userEvent.type(screen.getByLabelText("Nome do pote 1"), "Aluguel")
     await userEvent.click(within(parteNoEditor("Aluguel")).getByRole("button", { name: "R$" }))
-    await userEvent.type(screen.getByLabelText("Valor de Aluguel"), "1200")
+    await userEvent.type(screen.getByLabelText("Valor de Aluguel"), "120000")
     await userEvent.click(screen.getByLabelText("Para onde vai Aluguel"))
     await userEvent.click(await screen.findByRole("option", { name: "Reserva" }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))

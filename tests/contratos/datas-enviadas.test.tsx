@@ -142,14 +142,14 @@ describe.each(["America/Sao_Paulo", "Europe/Lisbon"])("Datas enviadas sem hora n
 
     const { unmount } = render(<GoalDepositForm goal={META} open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
     await escolherConta()
-    digitarValor("100")
+    digitarValor("10000")
     await userEvent.click(screen.getByRole("button", { name: /registrar aporte/i }))
     await vi.waitFor(() => expect(aportar).toHaveBeenCalledTimes(1))
     unmount()
 
     render(<GoalWithdrawForm goal={META} open onOpenChange={vi.fn()} onSuccess={vi.fn()} />)
     await escolherConta()
-    digitarValor("100")
+    digitarValor("10000")
     await userEvent.click(screen.getByRole("button", { name: /registrar resgate/i }))
     await vi.waitFor(() => expect(resgatar).toHaveBeenCalledTimes(1))
 

@@ -65,7 +65,7 @@ describe("Gasto planejado do mês", () => {
 
     await userEvent.type(within(dialogo).getByLabelText("Descrição"), "Presente da mãe")
     await escolherCategoria("Presentes")
-    await userEvent.type(within(dialogo).getByLabelText("Valor"), "100")
+    await userEvent.type(within(dialogo).getByLabelText("Valor"), "10000")
     await userEvent.click(within(dialogo).getByRole("button", { name: "Incluir no plano" }))
 
     await vi.waitFor(() =>
@@ -84,7 +84,7 @@ describe("Gasto planejado do mês", () => {
   it("sem descrição e sem categoria, indica os campos e não envia", async () => {
     const dialogo = abrir()
 
-    await userEvent.type(within(dialogo).getByLabelText("Valor"), "100")
+    await userEvent.type(within(dialogo).getByLabelText("Valor"), "10000")
     await userEvent.click(within(dialogo).getByRole("button", { name: "Incluir no plano" }))
 
     await vi.waitFor(() => expect(within(dialogo).getByLabelText("Descrição")).toHaveAttribute("aria-invalid", "true"))
@@ -113,7 +113,7 @@ describe("Gasto planejado do mês", () => {
 
     await userEvent.type(within(dialogo).getByLabelText("Descrição"), "Presente da mãe")
     await escolherCategoria("Presentes")
-    await userEvent.type(within(dialogo).getByLabelText("Valor"), "100")
+    await userEvent.type(within(dialogo).getByLabelText("Valor"), "10000")
     await userEvent.click(within(dialogo).getByRole("button", { name: "Incluir no plano" }))
 
     await vi.waitFor(() =>
