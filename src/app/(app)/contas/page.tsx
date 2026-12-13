@@ -58,7 +58,7 @@ export default function AccountsPage() {
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null)
 
   // Filter States
-  const [filterTypes, setFilterTypes] = useState<AccountType[]>([AccountType.CHECKING, AccountType.WALLET])
+  const [filterTypes, setFilterTypes] = useState<AccountType[]>([])
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE")
   const [selectedBanks, setSelectedBanks] = useState<string[]>([])
@@ -121,7 +121,7 @@ export default function AccountsPage() {
   })
 
   const resetFilters = () => {
-      setFilterTypes([AccountType.CHECKING, AccountType.WALLET])
+      setFilterTypes([])
       setStatusFilter("ACTIVE")
       setSelectedBanks([])
       setMinBalance("")

@@ -8,7 +8,6 @@ import {
   FileText,
   Table as TableIcon,
   HelpCircle,
-  History,
   Info,
 } from "lucide-react"
 import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
@@ -32,7 +31,6 @@ import { TransactionFilters, FilterState } from "@/components/transactions/trans
 import { startOfMonth, endOfMonth } from "date-fns"
 import { importExportService } from "@/services/import-export"
 import { toast } from "sonner"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 type Formato = "PDF" | "XLS"
@@ -63,7 +61,6 @@ export default function ImportExportPage() {
   const [isAssistenteOpen, setIsAssistenteOpen] = useState(false)
 
   // Additional Actions state
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [guideActiveTab, setGuideActiveTab] = useState("ofx")
 
@@ -116,28 +113,6 @@ export default function ImportExportPage() {
       />
 
       <AssistenteDePlanilha open={isAssistenteOpen} onOpenChange={setIsAssistenteOpen} />
-
-      {/* Sheet para Histórico */}
-      <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
-        <SheetContent className="sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle className="flex items-center gap-2">
-              <History className="h-5 w-5 text-fg-secondary" aria-hidden="true" />
-              Histórico de importações
-            </SheetTitle>
-            <SheetDescription>
-              Suas últimas importações de extratos e planilhas.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col items-center justify-center space-y-3 py-20 text-center">
-            <Zimi estado="dormindo" tamanho={52} />
-            <div className="space-y-1">
-              <h3 className="text-sm font-semibold">Nenhuma importação recente</h3>
-              <p className="text-xs text-muted-foreground">O histórico detalhado ainda não está disponível.</p>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
 
       {/* Dialog para Guia de Formatos */}
       <Dialog open={isGuideOpen} onOpenChange={setIsGuideOpen}>
@@ -207,16 +182,10 @@ export default function ImportExportPage() {
         titulo="Importar"
         apoio="Extratos e planilhas"
         acoes={
-          <>
-            <Button variant="ghost" onClick={() => setIsHistoryOpen(true)}>
-              <History aria-hidden="true" />
-              Ver histórico
-            </Button>
-            <Button variant="ghost" onClick={() => setIsGuideOpen(true)}>
-              <HelpCircle aria-hidden="true" />
-              Ver guia de formatos
-            </Button>
-          </>
+          <Button variant="ghost" onClick={() => setIsGuideOpen(true)}>
+            <HelpCircle aria-hidden="true" />
+            Ver guia de formatos
+          </Button>
         }
       />
 
