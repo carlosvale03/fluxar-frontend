@@ -1,11 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import { AlertCircle, CheckCircle2, Landmark, XCircle } from "lucide-react"
+import { AlertCircle, CheckCircle2, Landmark, Scissors, XCircle } from "lucide-react"
 
 import { textoDasSugeridas } from "@/components/transactions/import-dialog"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { usePlan } from "@/hooks/use-plan"
 import type { RejeitadaDaImportacao, ResultadoDaImportacao as Resultado } from "@/types/importacao"
 
 // IMPCOMP-49: "<aba>, linha <n>: <motivo>"
@@ -21,6 +22,8 @@ interface ResultadoDaImportacaoProps {
 // IMPCOMP-49: os quatro totais, as contas criadas, os totais por aba e as
 // rejeitadas com a aba, o número e o motivo
 export function ResultadoDaImportacao({ resultado, onFechar }: ResultadoDaImportacaoProps) {
+  const { podeUsar } = usePlan()
+  const partilhaLiberada = podeUsar("gestao_do_salario") === true
   const abas = Object.entries(resultado.by_sheet ?? {})
   const contasCriadas = resultado.accounts_created ?? []
 
@@ -63,6 +66,24 @@ export function ResultadoDaImportacao({ resultado, onFechar }: ResultadoDaImport
             className="shrink-0 text-sm font-semibold text-gold-line underline-offset-4 hover:underline"
           >
             Revisar sugeridas
+          </Link>
+        </div>
+      )}
+
+      {resultado.imported > 0 && partilhaLiberada && (
+        <div className="flex items-center justify-between gap-3 rounded-r-lg border border-l-[3px] border-border border-l-gold bg-card p-4">
+          <div className="flex items-center gap-2.5">
+            <Scissors className="h-4 w-4 shrink-0 text-gold-line" aria-hidden="true" />
+            <p className="text-sm text-foreground">
+              Recebeu salário neste arquivo? Divida nos potes antes de gastar.
+            </p>
+          </div>
+          <Link
+            href="/salario"
+            onClick={onFechar}
+            className="shrink-0 text-sm font-semibold text-gold-line underline-offset-4 hover:underline"
+          >
+            Ir para a Partilha
           </Link>
         </div>
       )}

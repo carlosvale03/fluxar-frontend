@@ -58,7 +58,7 @@ export default function AccountsPage() {
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null)
 
   // Filter States
-  const [filterTypes, setFilterTypes] = useState<AccountType[]>([AccountType.CHECKING, AccountType.WALLET])
+  const [filterTypes, setFilterTypes] = useState<AccountType[]>([])
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">("ACTIVE")
   const [selectedBanks, setSelectedBanks] = useState<string[]>([])
@@ -97,6 +97,14 @@ export default function AccountsPage() {
     fetchAccounts()
   }, [fetchAccounts])
 
+  useEffect(() => {
+    const aoCriar = () => {
+      void fetchAccounts()
+    }
+    window.addEventListener("azimute:transacao-criada", aoCriar)
+    return () => window.removeEventListener("azimute:transacao-criada", aoCriar)
+  }, [fetchAccounts])
+
   const filteredAccounts = accounts.filter(acc => {
       const matchesType = filterTypes.length === 0 || filterTypes.includes(acc.type as AccountType)
       const matchesStatus = statusFilter === "ALL" || (statusFilter === "ACTIVE" ? acc.is_active : !acc.is_active)
@@ -113,7 +121,7 @@ export default function AccountsPage() {
   })
 
   const resetFilters = () => {
-      setFilterTypes([AccountType.CHECKING, AccountType.WALLET])
+      setFilterTypes([])
       setStatusFilter("ACTIVE")
       setSelectedBanks([])
       setMinBalance("")

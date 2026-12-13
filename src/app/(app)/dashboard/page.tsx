@@ -20,6 +20,7 @@ import { BudgetSummary } from "@/components/dashboard/BudgetSummary"
 import { toast } from "sonner"
 import { tratarErro, ROTULO_TENTAR_DE_NOVO } from "@/lib/erros"
 import { usePlan } from "@/hooks/use-plan"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { useZimiTamanho, type ZimiTamanhoPreset } from "@/hooks/use-zimi-tamanho"
 import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -35,6 +36,7 @@ import {
     ChevronLeft,
     ChevronRight,
     CreditCard as CreditCardIcon,
+    ListPlus,
     Plus,
     Receipt,
     RotateCw,
@@ -201,6 +203,7 @@ export default function DashboardPage() {
 
     // PERM-19 e PERM-26: comparação mensal, análise por tag e personalização
     const { podeUsar } = usePlan()
+    const { abrirRegistro, abrirLote } = useRegistroGlobal()
     const comparacaoMensal = podeUsar("comparacao_mensal")
     const analisePorTag = podeUsar("analise_por_tag")
     const personalizar = podeUsar("personalizar_dashboard")
@@ -271,6 +274,14 @@ export default function DashboardPage() {
         fetchData()
     }, [selectedMonth, selectedYear, comparacaoMensal, analisePorTag])
 
+    useEffect(() => {
+        const aoCriar = () => {
+            void fetchData()
+        }
+        window.addEventListener("azimute:transacao-criada", aoCriar)
+        return () => window.removeEventListener("azimute:transacao-criada", aoCriar)
+    }, [selectedMonth, selectedYear, comparacaoMensal, analisePorTag])
+
     const handlePrevMonth = () => {
         if (selectedMonth === 1) {
             setSelectedMonth(12)
@@ -299,18 +310,21 @@ export default function DashboardPage() {
         setBalaoAberto(true)
     }
 
-    const temDadosNoMes = useMemo(() => {
+    const temLancamentos = useMemo(() => {
         if (!report) return false
         const resumo = report.summary
+        return Number(resumo.monthly_income ?? 0) > 0 || Number(resumo.monthly_expense ?? 0) > 0
+    }, [report])
+
+    const temRotas = useMemo(() => {
+        if (!report) return false
         const acima = report.budgets?.over_limit_count ?? 0
         const perto = report.budgets?.near_limit_count ?? 0
         const ok = report.budgets?.ok_count ?? 0
-        return (
-            Number(resumo.monthly_income ?? 0) > 0 ||
-            Number(resumo.monthly_expense ?? 0) > 0 ||
-            ok + perto + acima > 0
-        )
+        return ok + perto + acima > 0
     }, [report])
+
+    const temDadosNoMes = temLancamentos || temRotas
 
     const leiturasZimi = useMemo(
         () => (report ? construirLeiturasDoZimi(report, temDadosNoMes) : null),
@@ -363,25 +377,30 @@ export default function DashboardPage() {
                 <DropdownMenuContent align="end" className="w-60">
                     <DropdownMenuLabel className="label text-muted-foreground">Novo lançamento</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => handleOpenForm("INCOME")} className="gap-3">
+                    <DropdownMenuItem onClick={() => abrirRegistro({ aba: "INCOME" })} className="gap-3">
                         <ArrowUpCircle className="h-4 w-4 text-inflow" aria-hidden="true" />
                         Entrada
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleOpenForm("EXPENSE")} className="gap-3">
+                    <DropdownMenuItem onClick={() => abrirRegistro({ aba: "EXPENSE" })} className="gap-3">
                         <ArrowDownCircle className="h-4 w-4 text-outflow" aria-hidden="true" />
                         Saída
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setIsTransferOpen(true)} className="gap-3">
+                    <DropdownMenuItem onClick={() => abrirRegistro({ aba: "TRANSFER" })} className="gap-3">
                         <ArrowRightLeft className="h-4 w-4 text-fg-secondary" aria-hidden="true" />
                         Transferência
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setIsCardExpenseOpen(true)} className="gap-3">
+                    <DropdownMenuItem onClick={() => abrirRegistro({ aba: "CARD" })} className="gap-3">
                         <CreditCardIcon className="h-4 w-4 text-fg-secondary" aria-hidden="true" />
                         Gasto no cartão
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setIsInvoicePaymentOpen(true)} className="gap-3">
                         <Receipt className="h-4 w-4 text-fg-secondary" aria-hidden="true" />
                         Pagamento de fatura
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => abrirLote()} className="gap-3">
+                        <ListPlus className="h-4 w-4 text-gold-line" aria-hidden="true" />
+                        Lançar em lote (L)
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -529,8 +548,8 @@ export default function DashboardPage() {
             >
                 {cabecalho}
 
-                {/* Trilha inicial compacta (só aparece quando o mês está sem dados) */}
-                <OnboardingRumo temDadosNoMes={temDadosNoMes} />
+                {/* Trilha inicial progressiva */}
+                <OnboardingRumo temLancamentos={temLancamentos} temRotas={temRotas} temDadosNoMes={temDadosNoMes} />
 
                 {/* Faixa 1 + Faixa 2: Posição unificada com Patrimônio + Zimi pousado em camada absoluta sobre os Indicadores */}
                 <div className="space-y-4">
