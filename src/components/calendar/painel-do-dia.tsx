@@ -4,9 +4,10 @@ import type { RefObject } from "react"
 import Link from "next/link"
 import { format, isToday } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { ArrowUpRight, CalendarX2, Check, Clock, CreditCard, Loader2, Plus, RotateCw } from "lucide-react"
+import { ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarX2, Check, Clock, CreditCard, Loader2, Plus, RotateCw } from "lucide-react"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
+import { contraparteTransferencia } from "@/components/transactions/conta-do-lancamento"
 import { capitalizar } from "@/components/calendar/calendario-utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -187,6 +188,7 @@ export function PainelDoDia({
                 tx.type === "TRANSFER" || tx.type === "TRANSFER_OUT" || tx.type === "TRANSFER_IN"
               const pendente = tx.status === "PENDING"
               const ehCartao =
+                !tx.account &&
                 !tx.account_detail &&
                 Boolean(
                   tx.credit_card ||
@@ -194,8 +196,18 @@ export function PainelDoDia({
                     tx.type === "CREDIT_CARD" ||
                     tx.type === "CREDIT_CARD_EXPENSE"
                 )
-              const origem = tx.credit_card_detail?.name ?? tx.account_detail?.name
+              const origem = ehCartao
+                ? (tx.credit_card_detail?.name ?? "Cartão")
+                : (tx.account_detail?.name ?? tx.credit_card_detail?.name)
               const instituicao = resolverInstituicao(tx.account_detail?.institution, origem)
+
+              const contraparte = contraparteTransferencia(tx, origem)
+              const IconeContraparte =
+                contraparte?.direcao === "out"
+                  ? ArrowRight
+                  : contraparte?.direcao === "in"
+                    ? ArrowLeft
+                    : ArrowLeftRight
 
               return (
                 <li key={tx.id} className="py-2.5 first:pt-1 last:pb-0">
@@ -205,9 +217,9 @@ export function PainelDoDia({
                         {ehCartao && !instituicao ? (
                           <span
                             aria-hidden="true"
-                            className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-elevated text-fg-secondary"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-elevated text-fg-secondary"
                           >
-                            <CreditCard className="h-3.5 w-3.5" />
+                            <CreditCard className="h-4 w-4" />
                           </span>
                         ) : (
                           <LogoInstituicao
@@ -228,10 +240,23 @@ export function PainelDoDia({
                             </Badge>
                           )}
                         </div>
-                        {(tx.category_detail?.name || origem) && (
-                          <p className="truncate text-xs text-muted-foreground">
-                            {[tx.category_detail?.name, origem].filter(Boolean).join(" · ")}
-                          </p>
+                        {(tx.category_detail?.name || origem || contraparte) && (
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+                            {(tx.category_detail?.name || origem) && (
+                              <span className="truncate">
+                                {[tx.category_detail?.name, origem].filter(Boolean).join(" · ")}
+                              </span>
+                            )}
+                            {contraparte && (
+                              <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                                {(tx.category_detail?.name || origem) && <span aria-hidden="true">·</span>}
+                                <IconeContraparte className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span className="truncate">
+                                  {contraparte.rotulo} {contraparte.nome}
+                                </span>
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>

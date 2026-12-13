@@ -16,17 +16,17 @@ interface LogoInstituicaoProps {
 }
 
 const TAMANHOS = {
-  xs: "h-5 w-5 rounded-[5px]",
-  sm: "h-7 w-7 rounded-md",
-  md: "h-10 w-10 rounded-lg",
-  lg: "h-11 w-11 rounded-lg",
+  xs: "h-6 w-6 rounded-md",
+  sm: "h-8 w-8 rounded-lg",
+  md: "h-10 w-10 rounded-xl",
+  lg: "h-12 w-12 rounded-xl",
 } as const
 
 const TAMANHO_ICONE = {
-  xs: "h-3 w-3",
+  xs: "h-3.5 w-3.5",
   sm: "h-4 w-4",
   md: "h-5 w-5",
-  lg: "h-5 w-5",
+  lg: "h-6 w-6",
 } as const
 
 function iniciais(nome: string): string {
@@ -55,16 +55,22 @@ export function LogoInstituicao({
   }, [url])
 
   const cor = corFallback || instituicao?.cor || "var(--az-text-muted)"
+  const corMarca = corFallback || instituicao?.cor
 
   if (url && !erroImagem) {
     return (
       <span
         aria-hidden="true"
         className={cn(
-          "relative flex shrink-0 items-center justify-center overflow-hidden border border-border-subtle bg-white p-1 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.04)]",
+          "relative flex shrink-0 items-center justify-center overflow-hidden border border-border-subtle/60 p-0",
           TAMANHOS[tamanho],
           className
         )}
+        style={{
+          backgroundColor: corMarca
+            ? `color-mix(in srgb, ${corMarca} 8%, #f1f5f9)`
+            : "#f1f5f9",
+        }}
       >
         <img
           src={url}
