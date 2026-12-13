@@ -1,19 +1,21 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { toast } from "sonner"
 import {
-  CreditCard as CreditCardIcon,
-  Palette,
+  Building,
+  Check,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  ChevronsUpDown,
+  Palette,
+  Search,
 } from "lucide-react"
-import { MoneyInput } from "@/components/ui/money-input"
-import { formatarMoeda, maiorQueZero } from "@/lib/dinheiro"
 
+import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -23,6 +25,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { MoneyInput } from "@/components/ui/money-input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Select,
   SelectContent,
@@ -30,32 +37,56 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { usePlan } from "@/hooks/use-plan"
+import { formatarMoeda, maiorQueZero } from "@/lib/dinheiro"
+import { tratarErro } from "@/lib/erros"
+import { buscarInstituicoes, resolverInstituicao } from "@/lib/instituicoes"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/apiClient"
-import { CreditCard } from "@/types/cards"
-import { BANKS } from "@/data/banks"
 import { Account, AccountType } from "@/types/accounts"
-import { tratarErro } from "@/lib/erros"
-import { usePlan } from "@/hooks/use-plan"
+import { CreditCard } from "@/types/cards"
 
-// ...
+const PRESET_COLORS = [
+  "#6366f1",
+  "#10b981",
+  "#3b82f6",
+  "#f43f5e",
+  "#f59e0b",
+  "#8b5cf6",
+  "#06b6d4",
+  "#ec4899",
+  "#14b8a6",
+  "#f97316",
+  "#84cc16",
+  "#64748b",
+  "#475569",
+  "#2dd4bf",
+  "#fb7185",
+  "#c084fc",
+]
+
+const COR_FALLBACK = "#64748B"
 
 const cardSchema = z.object({
   name: z.string().min(1, "Informe o apelido do cartão."),
   // CONTRATO-17: o limite vai à API como texto decimal ("1234.56")
   limit: z.string().refine(maiorQueZero, {
-      message: "Informe um limite maior que zero.",
+    message: "Informe um limite maior que zero.",
   }),
-  closing_day: z.string().refine((val) => {
+  closing_day: z.string().refine(
+    (val) => {
       const num = Number(val)
       return !isNaN(num) && num >= 1 && num <= 31
-  }, { message: "Escolha um dia de fechamento entre 1 e 31." }),
-  due_day: z.string().refine((val) => {
+    },
+    { message: "Escolha um dia de fechamento entre 1 e 31." }
+  ),
+  due_day: z.string().refine(
+    (val) => {
       const num = Number(val)
       return !isNaN(num) && num >= 1 && num <= 31
-  }, { message: "Escolha um dia de vencimento entre 1 e 31." }),
+    },
+    { message: "Escolha um dia de vencimento entre 1 e 31." }
+  ),
   institution: z.string().optional(),
   color: z.string().optional(),
   account_id: z.string().min(1, "Escolha a conta que paga a fatura."),
@@ -71,12 +102,12 @@ interface CreditCardFormDialogProps {
   onOpenChange?: (open: boolean) => void
 }
 
-export function CreditCardFormDialog({ 
-    card, 
-    trigger, 
-    onSuccess, 
-    open: controlledOpen, 
-    onOpenChange: setControlledOpen 
+export function CreditCardFormDialog({
+  card,
+  trigger,
+  onSuccess,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
 }: CreditCardFormDialogProps) {
   const [internalOpen, setInternalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -84,7 +115,9 @@ export function CreditCardFormDialog({
   const { atualizarUso } = usePlan()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [isVisualOpen, setIsVisualOpen] = useState(true)
-  
+  const [instituicaoAberta, setInstituicaoAberta] = useState(false)
+  const [buscaInstituicao, setBuscaInstituicao] = useState("")
+
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
   const setOpen = isControlled ? setControlledOpen : setInternalOpen
@@ -106,7 +139,7 @@ export function CreditCardFormDialog({
       limit: "0",
       closing_day: "1",
       due_day: "10",
-      institution: "",
+      institution: "other",
       color: "#6366f1",
       account_id: "",
     },
@@ -118,16 +151,56 @@ export function CreditCardFormDialog({
   const watchedColor = watch("color")
   const watchedLimit = watch("limit")
 
+  const instituicaoEscolhida = useMemo(
+    () =>
+      watchedInstitution && watchedInstitution !== "other"
+        ? resolverInstituicao(watchedInstitution)
+        : null,
+    [watchedInstitution]
+  )
+
+  const previaInstituicao = useMemo(
+    () => resolverInstituicao(watchedInstitution, watchedName),
+    [watchedInstitution, watchedName]
+  )
+
+  const instituicoesFiltradas = useMemo(
+    () => buscarInstituicoes(buscaInstituicao, 40),
+    [buscaInstituicao]
+  )
+
+  const corMarcaPreview = previaInstituicao?.cor ?? watchedColor ?? COR_FALLBACK
+
+  useEffect(() => {
+    if (!instituicaoAberta) setBuscaInstituicao("")
+  }, [instituicaoAberta])
+
+  useEffect(() => {
+    if (!watchedInstitution || watchedInstitution === "other") {
+      setIsVisualOpen(true)
+    }
+  }, [watchedInstitution])
+
   // Fetch accounts when dialog opens
   useEffect(() => {
-    if (open) {
-        api.get("/accounts/").then(res => {
-            const data = res.data
-            setAccounts(data || [])
-        }).catch(err => {
-            console.error("Failed to fetch accounts", err)
-            toast.error("Não foi possível carregar as contas. Feche o formulário e abra de novo.")
+    if (!open) return
+    let ativo = true
+    api
+      .get<Account[] | { results?: Account[] }>("/accounts/")
+      .then((res) => {
+        if (!ativo) return
+        const raw = res.data
+        const lista = Array.isArray(raw) ? raw : (raw?.results ?? [])
+        setAccounts(lista)
+      })
+      .catch((err) => {
+        if (!ativo) return
+        tratarErro(err, {
+          mensagemPadrao: "Não foi possível carregar as contas. Feche o formulário e abra de novo.",
         })
+      })
+    return () => {
+      ativo = false
     }
   }, [open])
 
@@ -138,20 +211,20 @@ export function CreditCardFormDialog({
         limit: card.limit,
         closing_day: card.closing_day.toString(),
         due_day: card.due_day.toString(),
-        institution: card.institution || "",
+        institution: card.institution || "other",
         color: card.color || "#6366f1",
         account_id: card.account_id || "",
       })
-    } else {
-        reset({
-            name: "",
-            limit: "0",
-            closing_day: "1",
-            due_day: "10",
-            institution: "",
-            color: "#6366f1", // Default color for new card
-            account_id: "",
-        })
+    } else if (open) {
+      reset({
+        name: "",
+        limit: "0",
+        closing_day: "1",
+        due_day: "10",
+        institution: "other",
+        color: "#6366f1",
+        account_id: "",
+      })
     }
   }, [card, reset, open])
 
@@ -159,13 +232,13 @@ export function CreditCardFormDialog({
     setIsLoading(true)
     try {
       const payload = {
-          name: data.name,
-          limit: data.limit,
-          closing_day: Number(data.closing_day),
-          due_day: Number(data.due_day),
-          institution: data.institution,
-          color: data.color,
-          account_id: data.account_id
+        name: data.name,
+        limit: data.limit,
+        closing_day: Number(data.closing_day),
+        due_day: Number(data.due_day),
+        institution: data.institution === "other" ? "" : (data.institution ?? ""),
+        color: data.color,
+        account_id: data.account_id,
       }
 
       if (isEditing && card) {
@@ -176,8 +249,8 @@ export function CreditCardFormDialog({
         toast.success("Cartão criado.")
         void atualizarUso()
       }
-      
-      if (setOpen) setOpen(false)
+
+      setOpen?.(false)
       onSuccess?.()
     } catch (error) {
       // CONTRATO-30: o erro de cada campo vai para o campo; o resto, ao Sonner
@@ -191,218 +264,405 @@ export function CreditCardFormDialog({
     }
   }
 
-  const selectedBank = BANKS.find(b => b.value === watchedInstitution)
+  const contasElegiveis = useMemo(
+    () =>
+      accounts.filter(
+        (acc) =>
+          acc.is_active &&
+          (acc.type === AccountType.CHECKING || acc.type === AccountType.WALLET)
+      ),
+    [accounts]
+  )
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
 
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[480px]">
-        <form onSubmit={handleSubmit(onSubmit)}>
-            {/* Cabeçalho com a prévia do cartão */}
+      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[520px]">
+        <ScrollArea className="max-h-[90vh]">
+          <form onSubmit={handleSubmit(onSubmit)}>
+            {/* Cabeçalho com prévia do cartão estilo pasta */}
             <div className="border-b border-border p-6">
-                <DialogHeader className="mb-5">
-                    <DialogTitle>
-                        {isEditing ? "Editar cartão" : "Novo cartão"}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {isEditing ? "Altere os dados do cartão de crédito." : "Cadastre um cartão de crédito ligado à conta que paga a fatura."}
-                    </DialogDescription>
-                </DialogHeader>
+              <DialogHeader className="mb-5">
+                <DialogTitle>{isEditing ? "Editar cartão" : "Novo cartão"}</DialogTitle>
+                <DialogDescription>
+                  {isEditing
+                    ? "Altere os dados do cartão de crédito."
+                    : "Cadastre um cartão de crédito ligado à conta que paga a fatura."}
+                </DialogDescription>
+              </DialogHeader>
 
-                {/* Prévia: superfície sóbria; a cor do cartão (dado do usuário, P-08) fica na faixa lateral */}
-                <div aria-hidden="true" className="relative overflow-hidden rounded-lg border border-border bg-card p-4 pl-5">
-                    <span className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: watchedColor || "var(--az-text-muted)" }} />
-                    <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                            <p className="label text-muted-foreground">{selectedBank?.label || "Meu cartão"}</p>
-                            <p className="display-s mt-1 truncate">{watchedName || "Nome do cartão"}</p>
-                        </div>
-                        <CreditCardIcon className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div
+                aria-hidden="true"
+                className="overflow-hidden rounded-2xl border border-border bg-card"
+              >
+                <div
+                  className="flex items-center justify-between gap-3 px-4 py-3"
+                  style={{
+                    background: `linear-gradient(135deg, color-mix(in srgb, ${corMarcaPreview} 16%, transparent) 0%, color-mix(in srgb, ${corMarcaPreview} 5%, transparent) 60%, transparent 100%)`,
+                  }}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <LogoInstituicao
+                      instituicao={previaInstituicao}
+                      corFallback={corMarcaPreview}
+                      tamanho="md"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-fg-secondary">
+                        {previaInstituicao?.nome ?? "Meu cartão"}
+                      </p>
+                      <p className="display-s truncate text-foreground">
+                        {watchedName || "Nome do cartão"}
+                      </p>
                     </div>
-                    <div className="mt-4">
-                        <p className="label text-muted-foreground">Limite total</p>
-                        <p className="value-l">{formatarMoeda(watchedLimit)}</p>
-                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="label text-muted-foreground">Limite total</p>
+                    <p className="value-m text-foreground">{formatarMoeda(watchedLimit)}</p>
+                  </div>
                 </div>
+              </div>
             </div>
 
             {/* Campos */}
-            <div className="max-h-[50vh] space-y-6 overflow-y-auto p-6">
+            <div className="space-y-6 p-6">
+              {/* Seção 1: Identificação */}
+              <fieldset className="space-y-4">
+                <legend className="label mb-3 text-muted-foreground">Identificação</legend>
 
-                {/* Seção 1: Identidade */}
-                <fieldset className="space-y-4">
-                    <legend className="label mb-3 text-muted-foreground">Identificação</legend>
+                <div className="space-y-2">
+                  <Label htmlFor="name">Apelido do cartão</Label>
+                  <Input
+                    id="name"
+                    placeholder="Ex.: Nubank Principal"
+                    aria-invalid={!!errors.name}
+                    aria-describedby={errors.name ? "name-erro" : undefined}
+                    {...register("name")}
+                  />
+                  {errors.name && (
+                    <p id="name-erro" className="text-xs text-outflow">
+                      {errors.name.message}
+                    </p>
+                  )}
+                </div>
 
-                    <div className="space-y-2">
-                        <Label htmlFor="name">Apelido do cartão</Label>
-                        <Input
-                            id="name"
-                            placeholder="Ex.: Nubank Principal"
-                            aria-invalid={!!errors.name}
-                            aria-describedby={errors.name ? "name-erro" : undefined}
-                            {...register("name")}
-                        />
-                        {errors.name && <p id="name-erro" className="text-xs text-outflow">{errors.name.message}</p>}
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label htmlFor="account_id">Conta que paga a fatura</Label>
-                        <Select
-                            onValueChange={(val) => setValue("account_id", val, { shouldValidate: true })}
-                            value={watch("account_id")}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="instituicao-do-cartao">Instituição</Label>
+                    <Popover open={instituicaoAberta} onOpenChange={setInstituicaoAberta} modal>
+                      <PopoverTrigger asChild>
+                        <Button
+                          id="instituicao-do-cartao"
+                          type="button"
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={instituicaoAberta}
+                          className="w-full justify-between px-3 font-normal"
                         >
-                            <SelectTrigger
-                                id="account_id"
-                                aria-invalid={!!errors.account_id}
-                                aria-describedby={errors.account_id ? "account_id-erro" : undefined}
-                                className={cn(errors.account_id && "border-outflow")}
-                            >
-                                <SelectValue placeholder="Selecione a conta para débito" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {accounts
-                                    .filter(acc => acc.is_active && (acc.type === AccountType.CHECKING || acc.type === AccountType.WALLET))
-                                    .map(acc => (
-                                        <SelectItem key={acc.id} value={acc.id}>
-                                            <div className="flex items-center gap-2">
-                                                <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: acc.color || "var(--az-text-muted)" }} />
-                                                {acc.name}
-                                            </div>
-                                        </SelectItem>
-                                    ))}
-                            </SelectContent>
-                        </Select>
-                        {errors.account_id && <p id="account_id-erro" className="text-xs text-outflow">{errors.account_id.message}</p>}
-                    </div>
-
-                    <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="instituicao-do-cartao">Instituição</Label>
-                                <Select
-                                    onValueChange={(val) => {
-                                        setValue("institution", val)
-                                        const bankColor = BANKS.find(b => b.value === val)?.color
-                                        if (bankColor) {
-                                            setValue("color", bankColor)
-                                            setIsVisualOpen(false)
-                                        } else {
-                                            setIsVisualOpen(true)
-                                        }
-                                    }}
-                                    value={watch("institution")}
-                                >
-                                <SelectTrigger id="instituicao-do-cartao">
-                                    <SelectValue placeholder="Opcional" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {BANKS.map((bank) => (
-                                        <SelectItem key={bank.value} value={bank.value}>
-                                            <div className="flex items-center gap-2">
-                                                <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ background: bank.color }} />
-                                                {bank.label}
-                                            </div>
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="cor-do-cartao">Cor do cartão</Label>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsVisualOpen(!isVisualOpen)}
-                                    aria-expanded={isVisualOpen}
-                                    className="flex cursor-pointer items-center gap-1 rounded-sm text-xs text-fg-secondary transition-colors duration-fast hover:text-foreground"
-                                >
-                                    {isVisualOpen ? "Recolher" : "Personalizar"}
-                                    {isVisualOpen ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
-                                </button>
-                            </div>
-
-                            <div className={cn(
-                                "relative flex h-9 items-center rounded-md border border-input px-3 transition-colors duration-fast focus-within:ring-2 focus-within:ring-ring",
-                                isVisualOpen && "bg-elevated"
-                            )}>
-                                <input
-                                    id="cor-do-cartao"
-                                    type="color"
-                                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                                    value={watch("color") || "#6366f1"}
-                                    onChange={(e) => setValue("color", e.target.value)}
+                          <span className="flex min-w-0 items-center gap-2">
+                            {instituicaoEscolhida ? (
+                              <>
+                                <LogoInstituicao
+                                  instituicao={instituicaoEscolhida}
+                                  tamanho="xs"
                                 />
-                                <span aria-hidden="true" className="mr-2 h-4 w-4 shrink-0 rounded-full" style={{ background: watchedColor }} />
-                                <span className="font-mono text-xs uppercase">{watchedColor}</span>
-                                <Palette className="ml-auto h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                            </div>
+                                <span className="truncate">{instituicaoEscolhida.nome}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Building
+                                  className="h-4 w-4 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate text-muted-foreground">
+                                  Outro / Sem instituição
+                                </span>
+                              </>
+                            )}
+                          </span>
+                          <ChevronsUpDown
+                            className="ml-2 h-4 w-4 shrink-0 opacity-50"
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-[300px] p-0 sm:w-[320px]">
+                        <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+                          <Search
+                            className="h-4 w-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <Input
+                            value={buscaInstituicao}
+                            onChange={(e) => setBuscaInstituicao(e.target.value)}
+                            placeholder="Buscar banco ou código..."
+                            aria-label="Buscar instituição"
+                            className="h-7 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                          />
                         </div>
+                        <div className="max-h-[240px] space-y-0.5 overflow-y-auto p-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setValue("institution", "other")
+                              setInstituicaoAberta(false)
+                            }}
+                            className={cn(
+                              "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-elevated",
+                              (!watchedInstitution || watchedInstitution === "other") &&
+                                "bg-elevated font-medium"
+                            )}
+                          >
+                            <span className="flex items-center gap-2">
+                              <Building className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                              <span>Outro / Sem instituição</span>
+                            </span>
+                            {(!watchedInstitution || watchedInstitution === "other") && (
+                              <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />
+                            )}
+                          </button>
+
+                          {instituicoesFiltradas.length === 0 ? (
+                            <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                              Nenhuma instituição encontrada.
+                            </p>
+                          ) : (
+                            instituicoesFiltradas.map((inst) => {
+                              const selecionada = instituicaoEscolhida?.id === inst.id
+                              return (
+                                <button
+                                  key={inst.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setValue("institution", inst.id)
+                                    setValue("color", inst.cor)
+                                    setIsVisualOpen(false)
+                                    setInstituicaoAberta(false)
+                                  }}
+                                  className={cn(
+                                    "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-elevated",
+                                    selecionada && "bg-elevated font-medium"
+                                  )}
+                                >
+                                  <span className="flex min-w-0 items-center gap-2.5">
+                                    <LogoInstituicao instituicao={inst} tamanho="xs" />
+                                    <span className="truncate">{inst.nome}</span>
+                                  </span>
+                                  <span className="flex shrink-0 items-center gap-1.5">
+                                    {inst.compe && (
+                                      <span className="font-mono text-[11px] text-muted-foreground">
+                                        {inst.compe}
+                                      </span>
+                                    )}
+                                    {selecionada && (
+                                      <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />
+                                    )}
+                                  </span>
+                                </button>
+                              )
+                            })
+                          )}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="account_id">Conta que paga a fatura</Label>
+                    <Select
+                      onValueChange={(val) =>
+                        setValue("account_id", val, { shouldValidate: true })
+                      }
+                      value={watch("account_id")}
+                    >
+                      <SelectTrigger
+                        id="account_id"
+                        aria-invalid={!!errors.account_id}
+                        aria-describedby={errors.account_id ? "account_id-erro" : undefined}
+                        className={cn(errors.account_id && "border-outflow")}
+                      >
+                        <SelectValue placeholder="Selecione a conta" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {contasElegiveis.map((acc) => {
+                          const instConta = resolverInstituicao(acc.institution, acc.name)
+                          return (
+                            <SelectItem key={acc.id} value={acc.id}>
+                              <div className="flex items-center gap-2">
+                                <LogoInstituicao
+                                  instituicao={instConta}
+                                  corFallback={acc.color || undefined}
+                                  tipoConta={acc.type}
+                                  tamanho="xs"
+                                />
+                                <span>{acc.name}</span>
+                              </div>
+                            </SelectItem>
+                          )
+                        })}
+                      </SelectContent>
+                    </Select>
+                    {errors.account_id && (
+                      <p id="account_id-erro" className="text-xs text-outflow">
+                        {errors.account_id.message}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </fieldset>
+
+              {/* Seção 2: Ciclo e Limites */}
+              <fieldset className="space-y-4 border-t border-border pt-6">
+                <legend className="label mb-3 text-muted-foreground">Ciclo e limite</legend>
+
+                <div className="space-y-2">
+                  <Label htmlFor="limit">Limite total de crédito</Label>
+                  <MoneyInput
+                    id="limit"
+                    value={watch("limit")}
+                    onValueChange={(val) => setValue("limit", val ?? "")}
+                    aria-invalid={!!errors.limit}
+                    aria-describedby={errors.limit ? "limit-erro" : undefined}
+                  />
+                  {errors.limit && (
+                    <p id="limit-erro" className="text-xs text-outflow">
+                      {errors.limit.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="closing_day">Dia do fechamento</Label>
+                    <Input
+                      id="closing_day"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="31"
+                      className="font-mono"
+                      aria-invalid={!!errors.closing_day}
+                      aria-describedby={errors.closing_day ? "closing_day-erro" : undefined}
+                      {...register("closing_day")}
+                    />
+                    {errors.closing_day && (
+                      <p id="closing_day-erro" className="text-xs text-outflow">
+                        {errors.closing_day.message}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="due_day">Dia do vencimento</Label>
+                    <Input
+                      id="due_day"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="31"
+                      className="font-mono"
+                      aria-invalid={!!errors.due_day}
+                      aria-describedby={errors.due_day ? "due_day-erro" : undefined}
+                      {...register("due_day")}
+                    />
+                    {errors.due_day && (
+                      <p id="due_day-erro" className="text-xs text-outflow">
+                        {errors.due_day.message}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </fieldset>
+
+              {/* Seção 3: Visual */}
+              <div className="space-y-3 border-t border-border pt-6">
+                <button
+                  type="button"
+                  onClick={() => setIsVisualOpen(!isVisualOpen)}
+                  aria-expanded={isVisualOpen}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-sm"
+                >
+                  <span className="label text-muted-foreground">Cor do cartão</span>
+                  <span className="flex items-center gap-1 text-sm text-fg-secondary transition-colors duration-fast hover:text-foreground">
+                    {isVisualOpen ? "Recolher" : "Personalizar"}
+                    {isVisualOpen ? (
+                      <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </span>
+                </button>
+
+                {isVisualOpen && (
+                  <div className="space-y-4 rounded-lg border border-border p-4">
+                    <div className="grid grid-cols-8 gap-2">
+                      {PRESET_COLORS.map((color) => {
+                        const isSelected = watchedColor === color
+                        return (
+                          <button
+                            key={color}
+                            type="button"
+                            aria-label={`Cor ${color}`}
+                            aria-pressed={isSelected}
+                            className={cn(
+                              "relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-transform duration-fast ease-az-out hover:scale-110",
+                              isSelected &&
+                                "ring-2 ring-ring ring-offset-2 ring-offset-background"
+                            )}
+                            style={{ backgroundColor: color }}
+                            onClick={() => setValue("color", color)}
+                          >
+                            {isSelected && (
+                              <Check
+                                className="h-4 w-4 rounded-full bg-background p-0.5 text-foreground"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        )
+                      })}
                     </div>
-                </fieldset>
 
-                {/* Seção 2: Ciclo e Limites */}
-                <fieldset className="space-y-4 border-t border-border pt-6">
-                    <legend className="label mb-3 text-muted-foreground">Ciclo e limite</legend>
+                    <div className="flex flex-col items-start gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
+                      <Label
+                        htmlFor="cor-personalizada-cartao"
+                        className="flex shrink-0 items-center gap-2 text-sm text-fg-secondary"
+                      >
+                        <Palette className="h-4 w-4" aria-hidden="true" />
+                        Cor personalizada
+                      </Label>
 
-                    <div className="space-y-2">
-                        <Label htmlFor="limit">Limite total de crédito</Label>
-                        <MoneyInput
-                            id="limit"
-                            value={watch("limit")}
-                            onValueChange={(val) => setValue("limit", val ?? "")}
-                            aria-invalid={!!errors.limit}
-                            aria-describedby={errors.limit ? "limit-erro" : undefined}
+                      <div className="flex w-full flex-1 items-center gap-3">
+                        <Input
+                          type="color"
+                          aria-label="Escolher cor"
+                          className="h-9 w-12 cursor-pointer p-1"
+                          value={watchedColor || "#000000"}
+                          onChange={(e) => setValue("color", e.target.value)}
                         />
-                        {errors.limit && <p id="limit-erro" className="text-xs text-outflow">{errors.limit.message}</p>}
+                        <Input
+                          id="cor-personalizada-cartao"
+                          placeholder="#HEXADECIMAL"
+                          value={watchedColor}
+                          onChange={(e) => setValue("color", e.target.value)}
+                          className="flex-1 font-mono uppercase"
+                          maxLength={7}
+                        />
+                      </div>
                     </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="closing_day">Dia do fechamento</Label>
-                            <Input
-                                id="closing_day"
-                                type="number"
-                                inputMode="numeric"
-                                min="1"
-                                max="31"
-                                className="font-mono"
-                                aria-invalid={!!errors.closing_day}
-                                aria-describedby={errors.closing_day ? "closing_day-erro" : undefined}
-                                {...register("closing_day")}
-                            />
-                            {errors.closing_day && <p id="closing_day-erro" className="text-xs text-outflow">{errors.closing_day.message}</p>}
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="due_day">Dia do vencimento</Label>
-                            <Input
-                                id="due_day"
-                                type="number"
-                                inputMode="numeric"
-                                min="1"
-                                max="31"
-                                className="font-mono"
-                                aria-invalid={!!errors.due_day}
-                                aria-describedby={errors.due_day ? "due_day-erro" : undefined}
-                                {...register("due_day")}
-                            />
-                            {errors.due_day && <p id="due_day-erro" className="text-xs text-outflow">{errors.due_day.message}</p>}
-                        </div>
-                    </div>
-                </fieldset>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Rodapé */}
-            <div className="flex justify-end border-t border-border p-4">
-                <Button
-                    type="submit"
-                    loading={isLoading}
-                    className="w-full sm:w-auto"
-                >
-                    {isEditing ? "Salvar alterações" : "Criar cartão"}
-                </Button>
+            <div className="flex justify-end border-t border-border p-4 px-6">
+              <Button type="submit" loading={isLoading} className="w-full sm:w-auto">
+                {isEditing ? "Salvar alterações" : "Criar cartão"}
+              </Button>
             </div>
-        </form>
+          </form>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   )
