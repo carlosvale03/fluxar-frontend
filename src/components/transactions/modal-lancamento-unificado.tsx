@@ -512,7 +512,11 @@ export function ModalLancamentoUnificado({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-hidden p-0 sm:max-w-[560px]">
+      <DialogContent
+        className="max-h-[92vh] overflow-hidden p-0 sm:max-w-[560px]"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <ScrollArea className="max-h-[92vh]">
           <div className="p-6">
             <DialogHeader className="mb-4">

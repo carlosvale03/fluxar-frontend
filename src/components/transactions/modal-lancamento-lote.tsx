@@ -556,12 +556,8 @@ export function ModalLancamentoLote({
             setConfirmandoDescarte(true)
           }
         }}
-        onPointerDownOutside={(e) => {
-          if (linhasPreenchidas.length > 0 && !confirmandoDescarte) {
-            e.preventDefault()
-            setConfirmandoDescarte(true)
-          }
-        }}
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
       >
         <div className="flex max-h-[92vh] flex-col">
           {/* Cabeçalho */}
