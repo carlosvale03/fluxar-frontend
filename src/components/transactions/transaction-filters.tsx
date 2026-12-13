@@ -288,7 +288,7 @@ export function TransactionFilters({ onApplyFilters, currentFilters }: Transacti
                             Todas as contas
                         </SelectItem>
 
-                        {["WALLET", "CHECKING", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].map((type, typeIndex) => {
+                        {["WALLET", "CHECKING", "VOUCHER", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].map((type, typeIndex) => {
                             const groupAccounts = accounts.filter(acc => acc.is_active && acc.type === type);
                             if (groupAccounts.length === 0) return null;
 

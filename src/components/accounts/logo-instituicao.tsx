@@ -81,7 +81,7 @@ export function LogoInstituicao({
   const iconeClasse = TAMANHO_ICONE[tamanho]
   let conteudo: React.ReactNode = <Wallet className={iconeClasse} />
 
-  if (instituicao?.categoria === "beneficio") {
+  if (instituicao?.categoria === "beneficio" || tipoConta === AccountType.VOUCHER) {
     conteudo = <Utensils className={iconeClasse} />
   } else if (instituicao?.categoria === "corretora" || tipoConta === AccountType.INVESTMENT) {
     conteudo = <TrendingUp className={iconeClasse} />

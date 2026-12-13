@@ -45,6 +45,7 @@ const quickFilterOptions = [
     { label: "Poupança", value: AccountType.SAVINGS },
     { label: "Investimentos", value: AccountType.INVESTMENT },
     { label: "Cofrinhos", value: AccountType.PIGGY_BANK },
+    { label: "Voucher", value: AccountType.VOUCHER },
 ]
 
 const GRUPOS_CONTAS: {
@@ -58,6 +59,12 @@ const GRUPOS_CONTAS: {
         titulo: "Dia a dia",
         apoio: "Conta corrente e carteira",
         tipos: [AccountType.CHECKING, AccountType.WALLET],
+    },
+    {
+        id: "vouchers",
+        titulo: "Vouchers e Benefícios",
+        apoio: "Vale alimentação, refeição e benefícios",
+        tipos: [AccountType.VOUCHER],
     },
     {
         id: "reservas",
@@ -252,7 +259,11 @@ export default function AccountsPage() {
       total += centavos
       if (centavos < 0) negativas.push(conta)
 
-      if (conta.type === AccountType.CHECKING || conta.type === AccountType.WALLET) {
+      if (
+        conta.type === AccountType.CHECKING ||
+        conta.type === AccountType.WALLET ||
+        conta.type === AccountType.VOUCHER
+      ) {
         disponivel += centavos
       } else if (conta.type === AccountType.SAVINGS || conta.type === AccountType.PIGGY_BANK) {
         reservas += centavos
@@ -391,11 +402,11 @@ export default function AccountsPage() {
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <button
                   type="button"
-                  onClick={() => alternarGrupoResumo([AccountType.CHECKING, AccountType.WALLET])}
-                  aria-pressed={mesmoConjuntoTipos(filterTypes, [AccountType.CHECKING, AccountType.WALLET])}
+                  onClick={() => alternarGrupoResumo([AccountType.CHECKING, AccountType.WALLET, AccountType.VOUCHER])}
+                  aria-pressed={mesmoConjuntoTipos(filterTypes, [AccountType.CHECKING, AccountType.WALLET, AccountType.VOUCHER])}
                   className={cn(
                     "cursor-pointer rounded-xl border p-3 text-left transition-colors duration-fast",
-                    mesmoConjuntoTipos(filterTypes, [AccountType.CHECKING, AccountType.WALLET])
+                    mesmoConjuntoTipos(filterTypes, [AccountType.CHECKING, AccountType.WALLET, AccountType.VOUCHER])
                       ? "border-gold-line bg-elevated"
                       : "border-border-subtle bg-surface hover:border-border-strong hover:bg-elevated/60"
                   )}
