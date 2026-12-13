@@ -30,9 +30,8 @@ import { getCategories } from "@/services/categories"
 import { createBudget, updateBudget } from "@/services/budgets"
 import { toast } from "sonner"
 import { tratarErro } from "@/lib/erros"
+import { SeletorCategoria } from "@/components/categories/seletor-categoria"
 import { DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
-import { LucideIcon } from "@/components/ui/icon-picker"
-import { cn } from "@/lib/utils"
 
 const formSchema = z.object({
   category: z.string().min(1, "Escolha a categoria da rota."),
@@ -73,24 +72,8 @@ export function BudgetForm({ budget, onSuccess, onCancel, defaultMonth, defaultY
     const fetchCategories = async () => {
       try {
         const data = await getCategories()
-        const expenseCats = data.filter(cat => cat.type === "EXPENSE")
-        
-        // Flatten categories for Select
-        const organized: Category[] = []
-        expenseCats.forEach(parent => {
-            organized.push(parent)
-            if (parent.subcategories) {
-                parent.subcategories.forEach(child => {
-                    organized.push({
-                        ...child,
-                        name: `↳ ${child.name}`
-                    })
-                })
-            }
-        })
-        setCategories(organized)
+        setCategories((data ?? []).filter((cat) => cat.type === "EXPENSE"))
       } catch (error) {
-        console.error("Failed to fetch categories", error)
         tratarErro(error, { mensagemPadrao: "Não foi possível carregar as categorias. Feche o formulário e abra de novo." })
       }
     }
@@ -158,28 +141,17 @@ export function BudgetForm({ budget, onSuccess, onCancel, defaultMonth, defaultY
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Categoria</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={!!budget}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Escolha uma categoria" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent className="max-h-[300px]">
-                    {categories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        <div className="flex items-center gap-2">
-                            {/* A cor da categoria é dado do usuário (P-08) */}
-                            <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center" style={{ color: cat.color }}>
-                                <LucideIcon name={cat.icon} className="h-4 w-4" />
-                            </span>
-                            <span className={cn(cat.name.startsWith("↳") && "ml-1 text-muted-foreground")}>
-                                {cat.name}
-                            </span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <FormControl>
+                  <SeletorCategoria
+                    categories={categories}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    disabled={!!budget}
+                    fallbackCategory={budget?.category_detail}
+                    placeholder="Escolha uma categoria"
+                  />
+                </FormControl>
                 {!!budget && (
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Info className="h-3.5 w-3.5" aria-hidden="true" />
