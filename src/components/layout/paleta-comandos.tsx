@@ -9,8 +9,8 @@ import {
   CreditCard as CreditCardIcon,
   FileUp,
   ListPlus,
-  Path,
   Plus,
+  Route,
   Scale,
   Search,
   Settings,
@@ -151,7 +151,7 @@ export function PaletaComandos({
         rotulo: "Planejar Rotas",
         apoio: "Definir limites e remanejar orçamentos por categoria",
         buscaExtra: "orcamentos limites categorias",
-        icone: Path,
+        icone: Route,
         executar: () => irPara("/orcamentos"),
       },
       {
