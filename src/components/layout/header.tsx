@@ -402,25 +402,25 @@ export function Header() {
                 aria-label="Mais módulos e conta"
                 className={cn(
                   "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1.5 transition-colors duration-fast",
-                  ativoMais || ativoPrincipal === "/relatorios" ? "text-foreground" : "text-fg-muted"
+                  ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "text-foreground" : "text-fg-muted"
                 )}
               >
                 <span
                   className={cn(
                     "flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-fast",
-                    ativoMais || ativoPrincipal === "/relatorios" ? "bg-gold/15 text-gold-line" : "text-fg-muted"
+                    ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "bg-gold/15 text-gold-line" : "text-fg-muted"
                   )}
                 >
                   <SquaresFour
                     size={20}
-                    weight={ativoMais || ativoPrincipal === "/relatorios" ? "duotone" : "regular"}
+                    weight={ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "duotone" : "regular"}
                     aria-hidden="true"
                   />
                 </span>
                 <span
                   className={cn(
                     "whitespace-nowrap text-[11px] leading-none",
-                    ativoMais || ativoPrincipal === "/relatorios" ? "font-semibold text-foreground" : "font-medium"
+                    ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "font-semibold text-foreground" : "font-medium"
                   )}
                 >
                   Mais

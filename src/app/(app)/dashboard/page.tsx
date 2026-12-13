@@ -310,18 +310,21 @@ export default function DashboardPage() {
         setBalaoAberto(true)
     }
 
-    const temDadosNoMes = useMemo(() => {
+    const temLancamentos = useMemo(() => {
         if (!report) return false
         const resumo = report.summary
+        return Number(resumo.monthly_income ?? 0) > 0 || Number(resumo.monthly_expense ?? 0) > 0
+    }, [report])
+
+    const temRotas = useMemo(() => {
+        if (!report) return false
         const acima = report.budgets?.over_limit_count ?? 0
         const perto = report.budgets?.near_limit_count ?? 0
         const ok = report.budgets?.ok_count ?? 0
-        return (
-            Number(resumo.monthly_income ?? 0) > 0 ||
-            Number(resumo.monthly_expense ?? 0) > 0 ||
-            ok + perto + acima > 0
-        )
+        return ok + perto + acima > 0
     }, [report])
+
+    const temDadosNoMes = temLancamentos || temRotas
 
     const leiturasZimi = useMemo(
         () => (report ? construirLeiturasDoZimi(report, temDadosNoMes) : null),
@@ -545,8 +548,8 @@ export default function DashboardPage() {
             >
                 {cabecalho}
 
-                {/* Trilha inicial compacta (só aparece quando o mês está sem dados) */}
-                <OnboardingRumo temDadosNoMes={temDadosNoMes} />
+                {/* Trilha inicial progressiva */}
+                <OnboardingRumo temLancamentos={temLancamentos} temRotas={temRotas} temDadosNoMes={temDadosNoMes} />
 
                 {/* Faixa 1 + Faixa 2: Posição unificada com Patrimônio + Zimi pousado em camada absoluta sobre os Indicadores */}
                 <div className="space-y-4">
