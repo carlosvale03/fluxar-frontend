@@ -35,6 +35,7 @@ export function CentralPendencias() {
   const [aberto, setAberto] = useState(false)
   const [dados, setDados] = useState<ActionCenterReport | null>(null)
   const [carregando, setCarregando] = useState(false)
+  const [erroCarregamento, setErroCarregamento] = useState(false)
   const [efetivandoId, setEfetivandoId] = useState<string | null>(null)
 
   const bloqueadoPorAdequacao = user?.access?.downgrade_required === true
@@ -43,10 +44,11 @@ export function CentralPendencias() {
     if (!user || bloqueadoPorAdequacao) return
     try {
       setCarregando(true)
+      setErroCarregamento(false)
       const res = await getActionCenter()
       setDados(res)
     } catch {
-      // Falha silenciosa no indicador global do header; tenta de novo ao abrir
+      setErroCarregamento(true)
     } finally {
       setCarregando(false)
     }
@@ -131,9 +133,11 @@ export function CentralPendencias() {
               {total > 0 ? `Hoje · ${total} ${total === 1 ? "ponto" : "pontos"}` : "Tudo em dia"}
             </p>
             <p className="text-xs text-fg-secondary">
-              {total > 0
-                ? "Resolva em um clique sem sair da tela."
-                : "Nenhuma pendência imediata nas suas contas e rotas."}
+              {erroCarregamento && !dados
+                ? "Não foi possível atualizar as pendências agora."
+                : total > 0
+                  ? "Resolva em um clique sem sair da tela."
+                  : "Nenhuma pendência imediata nas suas contas e rotas."}
             </p>
           </div>
         </div>

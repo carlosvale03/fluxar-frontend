@@ -87,7 +87,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
       if (catRes.status === "fulfilled") setCategorias(catRes.value.data || [])
       if (cardRes.status === "fulfilled") setCartoes(cardRes.value.data || [])
       if (histRes.status === "fulfilled") {
-        setHistorico(histRes.value.data?.results || [])
+        setHistorico(histRes.value.data?.results ?? [])
       }
       jaCarregou.current = true
     } catch (error) {
@@ -221,10 +221,13 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
   )
 }
 
+const REGISTRO_GLOBAL_PADRAO: RegistroGlobalContextValue = {
+  abrirRegistro: () => {},
+  abrirLote: () => {},
+  abrirConferirSaldos: () => {},
+  recarregarDependencias: async () => {},
+}
+
 export function useRegistroGlobal(): RegistroGlobalContextValue {
-  const ctx = useContext(RegistroGlobalContext)
-  if (!ctx) {
-    throw new Error("useRegistroGlobal deve ser usado dentro de RegistroGlobalProvider")
-  }
-  return ctx
+  return useContext(RegistroGlobalContext) ?? REGISTRO_GLOBAL_PADRAO
 }

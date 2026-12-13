@@ -75,7 +75,7 @@ function lerDoStorage(): ZimiTamanhoPreset {
       return salvo as ZimiTamanhoPreset
     }
   } catch {
-    // Modo privado ou storage indisponível
+    return TAMANHO_ZIMI_PADRAO
   }
   return TAMANHO_ZIMI_PADRAO
 }
@@ -105,7 +105,7 @@ export function useZimiTamanho() {
       window.localStorage.setItem(STORAGE_KEY, novo)
       window.dispatchEvent(new CustomEvent(EVENTO_MUDANCA, { detail: novo }))
     } catch {
-      // Ignora falha de storage
+      return
     }
   }, [])
 

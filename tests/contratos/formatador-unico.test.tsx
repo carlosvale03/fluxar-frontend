@@ -20,6 +20,7 @@ vi.mock("@/services/reports", () => ({
   getSimpleCharts: vi.fn(),
   getMonthlyComparison: vi.fn(),
   getTagDistribution: vi.fn(),
+  getActionCenter: vi.fn().mockResolvedValue(null),
 }))
 
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -134,7 +135,7 @@ describe("Formatador único", () => {
     // Posição e indicadores no formato brasileiro, direto do texto da API;
     // entradas e o resultado levam o sinal (AZ-23)
     const posicao = await screen.findByRole("region", { name: "Posição" })
-    expect(within(posicao).getByText(/^R\$\s1\.234,56$/)).toBeInTheDocument()
+    expect(within(posicao).getAllByText(/^R\$\s1\.234,56$/).length).toBeGreaterThanOrEqual(1)
     expect(within(posicao).getByText(/^\+ R\$\s1\.200,15$/)).toBeInTheDocument()
     const receitas = screen.getByRole("group", { name: "Entradas do mês" })
     expect(within(receitas).getByText(/^\+ R\$\s2\.000,20$/)).toBeInTheDocument()

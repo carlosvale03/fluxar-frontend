@@ -84,7 +84,7 @@ export function ColarExtratoDialog({
       setContas(contasAtivas)
       setCartoes(cartoesLista)
       if (catRes.status === "fulfilled") setCategorias(catRes.value.data || [])
-      if (histRes.status === "fulfilled") setHistorico(histRes.value.data?.results || [])
+      if (histRes.status === "fulfilled") setHistorico(histRes.value.data?.results ?? [])
 
       const ultimaConta = lerUltimaConta()
       setDestinoId(contasAtivas.find((a) => a.id === ultimaConta)?.id ?? contasAtivas[0]?.id ?? "")

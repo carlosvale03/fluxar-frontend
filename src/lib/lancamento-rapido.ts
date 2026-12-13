@@ -23,7 +23,7 @@ function salvarStorage(chave: string, valor: string): void {
   try {
     window.localStorage.setItem(chave, valor)
   } catch {
-    // Ignora falha de armazenamento em modo privado
+    return
   }
 }
 

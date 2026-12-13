@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 
 import { anunciarFimDaSessao, aoFimDaSessao, renovarSessao } from "@/lib/sessao-entre-abas"
-import { registrarAcoesDePlano } from "@/lib/erros"
+import { registrarAcoesDePlano, tratarErro } from "@/lib/erros"
 import type { Acesso, Plano } from "@/types/planos"
 import {
   CHAVE_DA_VOLTA_DOS_TERMOS,
@@ -144,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
       })
     } catch (error) {
-      console.error("Failed to persist theme preference", error)
+      tratarErro(error, { mensagemPadrao: "Não foi possível salvar a preferência de tema." })
     }
   }
 
