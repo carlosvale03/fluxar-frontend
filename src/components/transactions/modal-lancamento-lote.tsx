@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { ZimiDicaRapida } from "@/components/transactions/zimi-dica-rapida"
 import { Calendar } from "@/components/ui/calendar"
 import {
   Dialog,
@@ -716,6 +717,14 @@ export function ModalLancamentoLote({
                 >
                   Inserir
                 </Button>
+                <ZimiDicaRapida
+                  nomeContaExemplo={contasAtivas[0]?.name}
+                  nomeCartaoExemplo={cartoes[0]?.name}
+                  onSelecionarExemplo={(texto) => {
+                    setEntradaRapida(texto)
+                    setTimeout(() => rapidaInputRef.current?.focus(), 40)
+                  }}
+                />
               </div>
               {previewRapido && (previewRapido.amount || previewRapido.description) && (
                 <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-fg-secondary">

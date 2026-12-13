@@ -23,6 +23,7 @@ import { AccountFormDialog } from "@/components/accounts/account-form-dialog"
 import { CategoryForm } from "@/components/categories/CategoryForm"
 import { AvisoCompacto } from "@/components/planos/recurso-bloqueado"
 import { TagSelector } from "@/components/tags/TagSelector"
+import { ZimiDicaRapida } from "@/components/transactions/zimi-dica-rapida"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
@@ -174,6 +175,7 @@ export function ModalLancamentoUnificado({
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false)
 
   const descricaoInputRef = useRef<HTMLInputElement | null>(null)
+  const entradaRapidaInputRef = useRef<HTMLInputElement | null>(null)
   const tipoCategoriaAtual: "INCOME" | "EXPENSE" = aba === "INCOME" ? "INCOME" : "EXPENSE"
 
   const categoriasDaAba = useMemo(
@@ -548,12 +550,23 @@ export function ModalLancamentoUnificado({
 
             {/* Digitação rápida em 1 linha */}
             <div className="mb-5 rounded-lg border border-border-subtle bg-surface p-3">
-              <Label htmlFor="entrada-rapida-input" className="text-xs font-medium text-fg-secondary">
-                Digitação rápida (opcional)
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="entrada-rapida-input" className="text-xs font-medium text-fg-secondary">
+                  Digitação rápida (opcional)
+                </Label>
+                <ZimiDicaRapida
+                  nomeContaExemplo={contasAtivas[0]?.name}
+                  nomeCartaoExemplo={cartoes[0]?.name}
+                  onSelecionarExemplo={(texto) => {
+                    setEntradaRapida(texto)
+                    setTimeout(() => entradaRapidaInputRef.current?.focus(), 40)
+                  }}
+                />
+              </div>
               <div className="mt-1.5 flex gap-2">
                 <Input
                   id="entrada-rapida-input"
+                  ref={entradaRapidaInputRef}
                   value={entradaRapida}
                   onChange={(e) => setEntradaRapida(e.target.value)}
                   onKeyDown={(e) => {
