@@ -83,12 +83,13 @@ interface ImportDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   type: "OFX" | "SPREADSHEET"
+  arquivoInicial?: File | null
 }
 
 type ImportStep = "CONFIG" | "MAPPING" | "ACCOUNT_ASSOCIATION" | "SUMMARY"
 type ImportSubType = "INCOME_EXPENSE" | "TRANSFER"
 
-export function ImportDialog({ open, onOpenChange, type }: ImportDialogProps) {
+export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: ImportDialogProps) {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [selectedAccountId, setSelectedAccountId] = useState<string>("")
   const [file, setFile] = useState<File | null>(null)
@@ -120,12 +121,12 @@ export function ImportDialog({ open, onOpenChange, type }: ImportDialogProps) {
   useEffect(() => {
     if (open) {
       fetchAccounts()
-      resetState()
+      resetState(arquivoInicial ?? null)
     }
-  }, [open])
+  }, [open, arquivoInicial])
 
-  const resetState = () => {
-    setFile(null)
+  const resetState = (initialFile: File | null = null) => {
+    setFile(initialFile)
     setSummary(null)
     setSelectedAccountId("")
     setStep("CONFIG")

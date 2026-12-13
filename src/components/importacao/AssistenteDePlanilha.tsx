@@ -36,6 +36,7 @@ type AbaDaRevisao = "abas" | "contas" | "linhas"
 interface AssistenteDePlanilhaProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  arquivoInicial?: File | null
 }
 
 // IMPCOMP-37: o resumo fixo no topo da revisão. A cor acompanha sempre o
@@ -130,17 +131,23 @@ function IndicadorDeEtapas({ atual }: { atual: Etapa }) {
 
 // O conteúdo só existe com o diálogo aberto: fechar descarta o arquivo, a
 // análise e o plano
-export function AssistenteDePlanilha({ open, onOpenChange }: AssistenteDePlanilhaProps) {
+export function AssistenteDePlanilha({ open, onOpenChange, arquivoInicial }: AssistenteDePlanilhaProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[95vh] overflow-hidden p-0 sm:max-w-[960px]">
-        <ConteudoDoAssistente onFechar={() => onOpenChange(false)} />
+        <ConteudoDoAssistente onFechar={() => onOpenChange(false)} arquivoInicial={arquivoInicial} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function ConteudoDoAssistente({ onFechar }: { onFechar: () => void }) {
+function ConteudoDoAssistente({
+  onFechar,
+  arquivoInicial,
+}: {
+  onFechar: () => void
+  arquivoInicial?: File | null
+}) {
   const { atualizarUso } = usePlan()
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [analise, setAnalise] = useState<AnaliseDeImportacao | null>(null)
@@ -168,6 +175,8 @@ function ConteudoDoAssistente({ onFechar }: { onFechar: () => void }) {
     }
   }
 
+  const arquivoInicialProcessado = useRef<File | null>(null)
+
   useEffect(() => {
     void carregarContas()
     return () => {
@@ -175,6 +184,14 @@ function ConteudoDoAssistente({ onFechar }: { onFechar: () => void }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (arquivoInicial && arquivoInicial !== arquivoInicialProcessado.current) {
+      arquivoInicialProcessado.current = arquivoInicial
+      void escolherArquivo(arquivoInicial)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arquivoInicial])
 
   // O erro de um campo de conta vai para a conta na aba Contas; os demais
   // vão para o Sonner
