@@ -5,11 +5,13 @@ import { Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
+import { useAuth } from "@/contexts/auth-context"
 
 const semAssinatura = () => () => {}
 
 export function ThemeToggle() {
-  const { setTheme, resolvedTheme } = useTheme()
+  const { resolvedTheme } = useTheme()
+  const { atualizarTema } = useAuth()
   // O tema só é conhecido no navegador; no servidor o rótulo fica neutro
   const montado = React.useSyncExternalStore(semAssinatura, () => true, () => false)
   const escuro = montado && resolvedTheme === "dark"
@@ -19,7 +21,7 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(escuro ? "light" : "dark")}
+      onClick={() => void atualizarTema(escuro ? "light" : "dark")}
       title={rotulo}
       aria-label={rotulo}
     >
