@@ -371,8 +371,8 @@ export default function AccountsPage() {
                   <Valor
                     valor={deCentavos(resumo.total)}
                     direcao={resumo.total < 0 ? "saida" : "neutro"}
-                    tamanho="xl"
-                    className="mt-1 block"
+                    tamanho="l"
+                    className="mt-1 block text-2xl sm:text-3xl"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
