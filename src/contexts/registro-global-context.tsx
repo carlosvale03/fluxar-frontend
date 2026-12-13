@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 
+import { ModalConferirSaldos } from "@/components/accounts/modal-conferir-saldos"
 import { useAvisoDoSalario } from "@/components/salario/AvisoDoSalario"
 import { ModalLancamentoLote } from "@/components/transactions/modal-lancamento-lote"
 import { ModalLancamentoUnificado } from "@/components/transactions/modal-lancamento-unificado"
@@ -27,6 +28,7 @@ interface OpcoesAbrirLote {
 interface RegistroGlobalContextValue {
   abrirRegistro: (opcoes?: OpcoesAbrirRegistro) => void
   abrirLote: (opcoes?: OpcoesAbrirLote) => void
+  abrirConferirSaldos: () => void
   recarregarDependencias: () => Promise<void>
 }
 
@@ -43,6 +45,8 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
 
   const [loteAberto, setLoteAberto] = useState(false)
   const [dataLote, setDataLote] = useState<Date | undefined>(undefined)
+
+  const [conferirSaldosAberto, setConferirSaldosAberto] = useState(false)
 
   const [contas, setContas] = useState<Account[]>([])
   const [cartoes, setCartoes] = useState<CreditCard[]>([])
@@ -114,6 +118,11 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
     [garantirDependencias]
   )
 
+  const abrirConferirSaldos = useCallback(() => {
+    void recarregarDependencias()
+    setConferirSaldosAberto(true)
+  }, [recarregarDependencias])
+
   // Atalhos globais: N (novo lançamento) e L (lançamento em lote)
   useEffect(() => {
     if (!user) return
@@ -157,7 +166,9 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
   }
 
   return (
-    <RegistroGlobalContext.Provider value={{ abrirRegistro, abrirLote, recarregarDependencias }}>
+    <RegistroGlobalContext.Provider
+      value={{ abrirRegistro, abrirLote, abrirConferirSaldos, recarregarDependencias }}
+    >
       {children}
 
       {user && (
@@ -184,6 +195,14 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
             cartoes={cartoes}
             categorias={categorias}
             historico={historico}
+            onConcluido={() => {
+              void recarregarDependencias()
+            }}
+          />
+          <ModalConferirSaldos
+            open={conferirSaldosAberto}
+            onOpenChange={setConferirSaldosAberto}
+            contas={contas}
             onConcluido={() => {
               void recarregarDependencias()
             }}
