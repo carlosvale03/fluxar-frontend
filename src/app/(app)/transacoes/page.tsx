@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, Fragment } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
     Plus, Download, ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ArrowRightLeft,
-    CreditCard, Receipt, Edit, Trash, ChevronLeft, ChevronRight, CheckCircle, Repeat, Search, X, Inbox, Upload, ListPlus
+    CreditCard, Receipt, Edit, Trash, ChevronLeft, ChevronRight, CheckCircle, Repeat, Search, X, Inbox, Upload, ListPlus, Copy, Tag
 } from "lucide-react"
 import {
     parseISO,
@@ -36,6 +36,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Checkbox } from "@/components/ui/checkbox"
+import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
+import { SeletorCategoriaInline } from "@/components/transactions/seletor-categoria-inline"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -175,6 +178,9 @@ export default function TransactionsPage() {
   // Edit/Delete state
   const [transactionToEdit, setTransactionToEdit] = useState<Transaction | null>(null)
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [executandoLote, setExecutandoLote] = useState(false)
+  const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
 
   const handleOpenForm = (type: "INCOME" | "EXPENSE") => {
       setFormType(type)
@@ -274,8 +280,9 @@ export default function TransactionsPage() {
       setPage(1)
   }, [principalParam])
 
+  const { podeUsar, atualizarUso } = usePlan()
   // VINCULO-20: com o recurso travado, o filtro da principal não abre
-  const vinculosLiberados = usePlan().podeUsar("vinculos") === true
+  const vinculosLiberados = podeUsar("vinculos") === true
   const abrirPrincipal = (id: string) => router.push(urlDaPrincipal(id))
 
   const limparFiltroDaPrincipal = () => {
@@ -476,6 +483,7 @@ export default function TransactionsPage() {
 
       // CONTRATO-02: as transações vêm paginadas
       setData(response.data.results)
+      setSelectedIds([])
       setTotal(response.data.count)
       setTotalPages(response.data.total_pages)
       setTotaisDoDia(response.data.day_totals ?? {})
@@ -625,6 +633,109 @@ export default function TransactionsPage() {
           <Valor valor={totaisDoDia[dia] ?? 0} />
       </span>
   )
+
+  const selecionadas = data.filter((t) => selectedIds.includes(t.id))
+  const todasSelecionadas = data.length > 0 && selectedIds.length === data.length
+
+  const alternarSelecao = (id: string) => {
+      setSelectedIds((prev) =>
+          prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      )
+  }
+
+  const alternarTodas = () => {
+      setSelectedIds(todasSelecionadas ? [] : data.map((t) => t.id))
+  }
+
+  const pendentesSelecionadas = selecionadas.some(
+      (t) => t.status === "PENDING" && (t.type === "EXPENSE" || t.type === "INCOME")
+  )
+
+  const tipoCategoriaLote: "INCOME" | "EXPENSE" | null = (() => {
+      if (selecionadas.length === 0) return null
+      const aceitaCategoria = (t: Transaction) =>
+          t.type === "INCOME" || t.type === "EXPENSE" || t.type === "CREDIT_CARD" || t.type === "CREDIT_CARD_EXPENSE"
+      if (!selecionadas.every(aceitaCategoria)) return null
+      const todasReceitas = selecionadas.every((t) => t.type === "INCOME")
+      const todasDespesas = selecionadas.every((t) => t.type !== "INCOME")
+      if (todasReceitas) return "INCOME"
+      if (todasDespesas) return "EXPENSE"
+      return null
+  })()
+
+  const trocarCategoriaInline = async (transaction: Transaction, categoryId: string) => {
+      try {
+          await api.patch(`/transactions/${transaction.id}/`, { category: categoryId })
+          toast.success("Categoria atualizada.")
+          fetchTransactions()
+      } catch (error) {
+          tratarErro(error, { mensagemPadrao: "Não foi possível trocar a categoria." })
+      }
+  }
+
+  const duplicarLancamento = (transaction: Transaction) => {
+      const catId =
+          (typeof transaction.category === "object"
+              ? (transaction.category as { id?: string })?.id
+              : transaction.category) || transaction.category_detail?.id
+      const accId =
+          (typeof transaction.account === "object"
+              ? (transaction.account as { id?: string })?.id
+              : transaction.account) || transaction.account_detail?.id
+      const cardId =
+          (typeof transaction.credit_card === "object"
+              ? (transaction.credit_card as { id?: string })?.id
+              : transaction.credit_card) || transaction.credit_card_detail?.id
+
+      const aba =
+          transaction.type === "INCOME"
+              ? "INCOME"
+              : transaction.type === "CREDIT_CARD" || transaction.type === "CREDIT_CARD_EXPENSE"
+                ? "CARD"
+                : "EXPENSE"
+
+      abrirRegistro({
+          aba,
+          dataInicial: new Date(),
+          valoresIniciais: {
+              description: transaction.description,
+              amount: transaction.amount,
+              categoryId: catId ?? "",
+              accountId: accId,
+              cardId,
+          },
+      })
+  }
+
+  const executarAcaoLote = async (
+      action: "set_category" | "confirm_pending" | "delete",
+      categoryId?: string
+  ) => {
+      if (selectedIds.length === 0) return
+      setExecutandoLote(true)
+      try {
+          const res = await api.post<{ affected_count: number }>("/transactions/bulk-action/", {
+              transaction_ids: selectedIds,
+              action,
+              ...(categoryId ? { category_id: categoryId } : {}),
+          })
+          const qtd = res.data?.affected_count ?? selectedIds.length
+          if (action === "set_category") {
+              toast.success(qtd === 1 ? "Categoria atualizada em 1 lançamento." : `Categoria atualizada em ${qtd} lançamentos.`)
+          } else if (action === "confirm_pending") {
+              toast.success(qtd === 1 ? "1 lançamento confirmado." : `${qtd} lançamentos confirmados.`)
+          } else {
+              toast.success(qtd === 1 ? "1 lançamento excluído." : `${qtd} lançamentos excluídos.`)
+              void atualizarUso()
+          }
+          setSelectedIds([])
+          fetchTransactions()
+      } catch (error) {
+          tratarErro(error, { mensagemPadrao: "Não foi possível concluir a ação em lote." })
+      } finally {
+          setExecutandoLote(false)
+      }
+  }
 
   const filtrosAtivos = chips.length > 0 || !!buscaComEspera
   // A busca também sai junto dos filtros, para a lista voltar inteira
@@ -966,6 +1077,14 @@ export default function TransactionsPage() {
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
+                <TableHead className="w-10 pr-0">
+                  <Checkbox
+                    checked={todasSelecionadas}
+                    onCheckedChange={alternarTodas}
+                    aria-label="Selecionar todos os lançamentos desta página"
+                    disabled={isLoading || data.length === 0}
+                  />
+                </TableHead>
                 <TableHead className="w-[88px]">Hora</TableHead>
                 <TableHead>Lançamento</TableHead>
                 <TableHead className="hidden lg:table-cell">Tipo</TableHead>
@@ -979,6 +1098,7 @@ export default function TransactionsPage() {
                 {isLoading ? (
                     Array.from({ length: 5 }).map((_, i) => (
                         <TableRow key={i} className="hover:bg-transparent">
+                            <TableCell className="pr-0"><Skeleton className="h-4 w-4" /></TableCell>
                             <TableCell><Skeleton className="h-4 w-10" /></TableCell>
                             <TableCell>
                                 <div className="flex items-center gap-3">
@@ -995,13 +1115,13 @@ export default function TransactionsPage() {
                     ))
                 ) : data.length === 0 ? (
                     <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={7} className="p-0">{vazio}</TableCell>
+                        <TableCell colSpan={8} className="p-0">{vazio}</TableCell>
                     </TableRow>
                 ) : dias.map(({ dia, transacoes }) => (
                     <Fragment key={dia}>
                         {/* Cabeçalho do dia */}
                         <TableRow className="bg-background hover:bg-background">
-                            <TableCell colSpan={7} className="py-2">
+                            <TableCell colSpan={8} className="py-2">
                                 <div className="flex items-center justify-between gap-4">
                                     <span className="label text-fg-secondary">
                                         {format(dataLocal(dia), "dd 'de' MMMM", { locale: ptBR })}
@@ -1016,9 +1136,27 @@ export default function TransactionsPage() {
                             const tipo = configuracaoDoTipo(transaction.type)
                             const isPending = transaction.status === 'PENDING'
                             const conta = contaDe(transaction)
+                            const selecionada = selectedIds.includes(transaction.id)
+                            const aceitaCategoria =
+                                transaction.type === "INCOME" ||
+                                transaction.type === "EXPENSE" ||
+                                transaction.type === "CREDIT_CARD" ||
+                                transaction.type === "CREDIT_CARD_EXPENSE"
+                            const podeDuplicar = aceitaCategoria
+                            const catIdAtual =
+                                (typeof transaction.category === "object"
+                                    ? (transaction.category as { id?: string })?.id
+                                    : transaction.category) || transaction.category_detail?.id
 
                             return (
-                                <TableRow key={transaction.id} className="group">
+                                <TableRow key={transaction.id} className={cn("group", selecionada && "bg-gold/5")}>
+                                    <TableCell className="pr-0 align-top">
+                                        <Checkbox
+                                            checked={selecionada}
+                                            onCheckedChange={() => alternarSelecao(transaction.id)}
+                                            aria-label={`Selecionar ${transaction.description}`}
+                                        />
+                                    </TableCell>
                                     <TableCell className="align-top">
                                         <div className="flex flex-col items-start gap-1">
                                             <span className="font-mono text-xs text-muted-foreground">
@@ -1068,7 +1206,30 @@ export default function TransactionsPage() {
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex flex-col items-start gap-1">
-                                            {transaction.category_detail ? (
+                                            {aceitaCategoria ? (
+                                                <SeletorCategoriaInline
+                                                    categorias={categories}
+                                                    tipo={transaction.type === "INCOME" ? "INCOME" : "EXPENSE"}
+                                                    categoriaAtualId={catIdAtual}
+                                                    onSelecionar={(catId) => trocarCategoriaInline(transaction, catId)}
+                                                    trigger={
+                                                        <button
+                                                            type="button"
+                                                            title="Trocar categoria"
+                                                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                        >
+                                                            {transaction.category_detail ? (
+                                                                <>
+                                                                    <PontoDeCor cor={transaction.category_detail.color} />
+                                                                    {transaction.category_detail.name}
+                                                                </>
+                                                            ) : (
+                                                                <span className="text-muted-foreground">Geral</span>
+                                                            )}
+                                                        </button>
+                                                    }
+                                                />
+                                            ) : transaction.category_detail ? (
                                                 <span className="inline-flex items-center gap-1.5 text-sm text-fg-secondary">
                                                     <PontoDeCor cor={transaction.category_detail.color} />
                                                     {transaction.category_detail.name}
@@ -1110,6 +1271,18 @@ export default function TransactionsPage() {
                                                     aria-label={`Efetivar ${transaction.description}`}
                                                 >
                                                     <CheckCircle aria-hidden="true" />
+                                                </Button>
+                                            )}
+                                            {podeDuplicar && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-8 w-8"
+                                                    onClick={() => duplicarLancamento(transaction)}
+                                                    aria-label={`Duplicar ${transaction.description}`}
+                                                    title="Duplicar para hoje"
+                                                >
+                                                    <Copy aria-hidden="true" />
                                                 </Button>
                                             )}
                                             <Button
@@ -1172,6 +1345,85 @@ export default function TransactionsPage() {
             />
         </div>
       </div>
+      {/* Barra flutuante de ações em lote */}
+      {selectedIds.length > 0 && (
+        <div
+          role="region"
+          aria-label="Ações em lote"
+          className="fixed bottom-6 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-xl border border-border-strong bg-elevated px-4 py-2.5 shadow-[0_14px_34px_rgba(11,18,32,0.2)] md:flex dark:shadow-[0_14px_34px_rgba(0,0,0,0.55)]"
+        >
+          <span className="text-xs font-semibold text-foreground">
+            {selectedIds.length} {selectedIds.length === 1 ? "selecionado" : "selecionados"}
+          </span>
+          <div className="h-4 w-px bg-border" />
+
+          {tipoCategoriaLote ? (
+            <SeletorCategoriaInline
+              categorias={categories}
+              tipo={tipoCategoriaLote}
+              align="center"
+              disabled={executandoLote}
+              onSelecionar={(catId) => executarAcaoLote("set_category", catId)}
+              trigger={
+                <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={executandoLote}>
+                  <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Trocar categoria
+                </Button>
+              }
+            />
+          ) : (
+            <span className="text-[11px] text-muted-foreground" title="Selecione apenas entradas ou apenas saídas para trocar categoria em lote">
+              Tipos mistos
+            </span>
+          )}
+
+          {pendentesSelecionadas && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 text-xs text-inflow"
+              disabled={executandoLote}
+              onClick={() => void executarAcaoLote("confirm_pending")}
+            >
+              <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              Confirmar pendentes
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            disabled={executandoLote}
+            onClick={() => setConfirmarExclusaoLote(true)}
+          >
+            <Trash className="h-3.5 w-3.5" aria-hidden="true" />
+            Excluir
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs text-muted-foreground"
+            disabled={executandoLote}
+            onClick={() => setSelectedIds([])}
+          >
+            Limpar
+          </Button>
+        </div>
+      )}
+
+      <ConfirmacaoDestrutiva
+        aberta={confirmarExclusaoLote}
+        onAbertaChange={setConfirmarExclusaoLote}
+        titulo={`Excluir ${selectedIds.length} ${selectedIds.length === 1 ? "lançamento" : "lançamentos"}?`}
+        descricao="Todos os lançamentos selecionados serão excluídos e os saldos recalculados. Isso não pode ser desfeito."
+        rotuloConfirmar="Excluir selecionados"
+        onConfirmar={() => executarAcaoLote("delete")}
+      />
     </div>
   )
 }

@@ -5,7 +5,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { ModalConferirSaldos } from "@/components/accounts/modal-conferir-saldos"
 import { useAvisoDoSalario } from "@/components/salario/AvisoDoSalario"
 import { ModalLancamentoLote } from "@/components/transactions/modal-lancamento-lote"
-import { ModalLancamentoUnificado } from "@/components/transactions/modal-lancamento-unificado"
+import {
+  ModalLancamentoUnificado,
+  type ValoresIniciaisRegistro,
+} from "@/components/transactions/modal-lancamento-unificado"
 import { useAuth } from "@/hooks/use-auth"
 import { tratarErro } from "@/lib/erros"
 import type { AbaDeLancamento } from "@/lib/lancamento-rapido"
@@ -19,6 +22,7 @@ interface OpcoesAbrirRegistro {
   aba?: AbaDeLancamento
   recorrentePadrao?: boolean
   dataInicial?: Date
+  valoresIniciais?: ValoresIniciaisRegistro
 }
 
 interface OpcoesAbrirLote {
@@ -42,6 +46,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
   const [abaInicial, setAbaInicial] = useState<AbaDeLancamento>("EXPENSE")
   const [recorrentePadrao, setRecorrentePadrao] = useState(false)
   const [dataRegistro, setDataRegistro] = useState<Date | undefined>(undefined)
+  const [valoresIniciais, setValoresIniciais] = useState<ValoresIniciaisRegistro | undefined>(undefined)
 
   const [loteAberto, setLoteAberto] = useState(false)
   const [dataLote, setDataLote] = useState<Date | undefined>(undefined)
@@ -104,6 +109,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
       setAbaInicial(opcoes?.aba ?? "EXPENSE")
       setRecorrentePadrao(opcoes?.recorrentePadrao === true)
       setDataRegistro(opcoes?.dataInicial)
+      setValoresIniciais(opcoes?.valoresIniciais)
       setRegistroAberto(true)
     },
     [garantirDependencias]
@@ -179,6 +185,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
             abaInicial={abaInicial}
             recorrentePadrao={recorrentePadrao}
             dataInicial={dataRegistro}
+            valoresIniciais={valoresIniciais}
             contas={contas}
             cartoes={cartoes}
             categorias={categorias}

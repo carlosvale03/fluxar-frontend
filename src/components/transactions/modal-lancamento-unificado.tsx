@@ -77,12 +77,21 @@ interface CategoriaOrganizada extends Category {
   parentColor?: string
 }
 
+export interface ValoresIniciaisRegistro {
+  description?: string
+  amount?: string
+  categoryId?: string
+  accountId?: string
+  cardId?: string
+}
+
 interface ModalLancamentoUnificadoProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   abaInicial?: AbaDeLancamento
   recorrentePadrao?: boolean
   dataInicial?: Date
+  valoresIniciais?: ValoresIniciaisRegistro
   contas: Account[]
   cartoes: CreditCard[]
   categorias: Category[]
@@ -136,6 +145,7 @@ export function ModalLancamentoUnificado({
   abaInicial = "EXPENSE",
   recorrentePadrao = false,
   dataInicial,
+  valoresIniciais,
   contas,
   cartoes,
   categorias,
@@ -188,17 +198,19 @@ export function ModalLancamentoUnificado({
     if (!open) return
     setAba(abaInicial)
     setEntradaRapida("")
-    setDescription("")
-    setAmount("")
+    setDescription(valoresIniciais?.description ?? "")
+    setAmount(valoresIniciais?.amount ?? "")
     setDate(dataInicial ?? new Date())
-    setCategoryId("")
+    setCategoryId(valoresIniciais?.categoryId ?? "")
+    if (valoresIniciais?.accountId) setAccountId(valoresIniciais.accountId)
+    if (valoresIniciais?.cardId) setCardId(valoresIniciais.cardId)
     setInstallments("1")
     setIsRecurring(recorrentePadrao && recorrentesLiberadas)
     setFrequency("MONTHLY")
     setTags([])
     setErros({})
     setMostrarSugestoes(false)
-  }, [open, abaInicial, recorrentePadrao, dataInicial, recorrentesLiberadas])
+  }, [open, abaInicial, recorrentePadrao, dataInicial, valoresIniciais, recorrentesLiberadas])
 
   // Pré-seleciona conta e cartão lembrados quando listas carregam
   useEffect(() => {
