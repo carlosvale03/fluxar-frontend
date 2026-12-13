@@ -1,11 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { toast } from "sonner"
-import { Wallet, Landmark, Building, Palette, Check } from "lucide-react"
+import { Landmark, Palette, Check, ChevronsUpDown, Search, Building } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -35,7 +36,8 @@ import { ChevronDown, ChevronUp } from "lucide-react"
 import { api } from "@/services/apiClient"
 import { accountsService } from "@/services/accounts"
 import { Account, AccountType, AccountTypeLabels } from "@/types/accounts"
-import { BANKS } from "@/data/banks"
+import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
+import { buscarInstituicoes, resolverInstituicao } from "@/lib/instituicoes"
 import { cn } from "@/lib/utils"
 import { deCentavos, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
@@ -100,6 +102,8 @@ export function AccountFormDialog({
   // PERM-20: criar ou excluir muda o uso dos limites do /auth/me
   const { atualizarUso } = usePlan()
   const [isVisualOpen, setIsVisualOpen] = useState(true)
+  const [instituicaoAberta, setInstituicaoAberta] = useState(false)
+  const [buscaInstituicao, setBuscaInstituicao] = useState("")
   
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : internalOpen
@@ -129,19 +133,33 @@ export function AccountFormDialog({
 
   const watchColor = watch("color")
   const watchInstitution = watch("institution")
+  const watchName = watch("name")
+  const watchType = watch("type")
 
-  // Auto-fill color when institution changes
+  const instituicaoEscolhida = useMemo(
+    () => (watchInstitution && watchInstitution !== "other" ? resolverInstituicao(watchInstitution) : null),
+    [watchInstitution]
+  )
+
+  const previaInstituicao = useMemo(
+    () => resolverInstituicao(watchInstitution, watchName),
+    [watchInstitution, watchName]
+  )
+
+  const instituicoesFiltradas = useMemo(
+    () => buscarInstituicoes(buscaInstituicao, 40),
+    [buscaInstituicao]
+  )
+
   useEffect(() => {
-    if (watchInstitution && watchInstitution !== "other") {
-      const bank = BANKS.find(b => b.value === watchInstitution)
-      if (bank) {
-        setValue("color", bank.color)
-        setIsVisualOpen(false) // Minimize when a specific bank is chosen
-      }
-    } else {
-      setIsVisualOpen(true) // Expand when "Other" or no institution
+    if (!instituicaoAberta) setBuscaInstituicao("")
+  }, [instituicaoAberta])
+
+  useEffect(() => {
+    if (!watchInstitution || watchInstitution === "other") {
+      setIsVisualOpen(true)
     }
-  }, [watchInstitution, setValue])
+  }, [watchInstitution])
 
   useEffect(() => {
     if (account) {
@@ -253,14 +271,13 @@ export function AccountFormDialog({
             <div className="p-6">
                 <DialogHeader className="mb-6">
                     <div className="flex items-center gap-3">
-                        {/* Prévia da cor escolhida (dado do usuário, P-08) */}
-                        <span
-                            aria-hidden="true"
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-border bg-elevated"
-                            style={{ color: watchColor }}
-                        >
-                            <Wallet className="h-5 w-5" />
-                        </span>
+                        {/* Prévia da instituição / cor escolhida (dado do usuário, P-08) */}
+                        <LogoInstituicao
+                            instituicao={previaInstituicao}
+                            corFallback={watchColor}
+                            tipoConta={watchType}
+                            tamanho="md"
+                        />
                         <div>
                             <DialogTitle>
                                 {isEditing ? "Editar conta" : "Nova conta"}
@@ -294,33 +311,110 @@ export function AccountFormDialog({
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
                                 <Label htmlFor="instituicao">Instituição</Label>
-                                <Select
-                                    onValueChange={(val) => setValue("institution", val)}
-                                    value={watchInstitution || "other"}
-                                >
-                                    <SelectTrigger id="instituicao">
-                                        <div className="flex items-center gap-2">
-                                            {(!watchInstitution || watchInstitution === "other") && (
-                                                <Building className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                                            )}
-                                            <SelectValue placeholder="Banco ou carteira" />
+                                <Popover open={instituicaoAberta} onOpenChange={setInstituicaoAberta} modal>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                            id="instituicao"
+                                            type="button"
+                                            variant="outline"
+                                            role="combobox"
+                                            aria-expanded={instituicaoAberta}
+                                            className="w-full justify-between px-3 font-normal"
+                                        >
+                                            <span className="flex min-w-0 items-center gap-2">
+                                                {instituicaoEscolhida ? (
+                                                    <>
+                                                        <LogoInstituicao
+                                                            instituicao={instituicaoEscolhida}
+                                                            tamanho="xs"
+                                                        />
+                                                        <span className="truncate">{instituicaoEscolhida.nome}</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Building className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                                        <span className="truncate text-muted-foreground">Outro / Sem instituição</span>
+                                                    </>
+                                                )}
+                                            </span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent align="start" className="w-[300px] p-0 sm:w-[320px]">
+                                        <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+                                            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                            <Input
+                                                value={buscaInstituicao}
+                                                onChange={(e) => setBuscaInstituicao(e.target.value)}
+                                                placeholder="Buscar banco, código ou benefício..."
+                                                aria-label="Buscar instituição"
+                                                className="h-7 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                                            />
                                         </div>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="other">Outro / Carteira</SelectItem>
-                                        <SelectGroup>
-                                            <SelectLabel className="label text-muted-foreground">Principais bancos</SelectLabel>
-                                            {BANKS.map((bank) => (
-                                                <SelectItem key={bank.value} value={bank.value}>
-                                                    <div className="flex items-center gap-2">
-                                                        <span aria-hidden="true" className="h-3 w-3 rounded-full border border-border" style={{ backgroundColor: bank.color }} />
-                                                        <span>{bank.label}</span>
-                                                    </div>
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
+                                        <div className="max-h-[240px] space-y-0.5 overflow-y-auto p-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setValue("institution", "other")
+                                                    setInstituicaoAberta(false)
+                                                }}
+                                                className={cn(
+                                                    "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-elevated",
+                                                    (!watchInstitution || watchInstitution === "other") && "bg-elevated font-medium"
+                                                )}
+                                            >
+                                                <span className="flex items-center gap-2">
+                                                    <Building className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                                                    <span>Outro / Sem instituição</span>
+                                                </span>
+                                                {(!watchInstitution || watchInstitution === "other") && (
+                                                    <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />
+                                                )}
+                                            </button>
+
+                                            {instituicoesFiltradas.length === 0 ? (
+                                                <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                                                    Nenhuma instituição encontrada.
+                                                </p>
+                                            ) : (
+                                                instituicoesFiltradas.map((inst) => {
+                                                    const selecionada = instituicaoEscolhida?.id === inst.id
+                                                    return (
+                                                        <button
+                                                            key={inst.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setValue("institution", inst.id)
+                                                                setValue("color", inst.cor)
+                                                                setIsVisualOpen(false)
+                                                                setInstituicaoAberta(false)
+                                                            }}
+                                                            className={cn(
+                                                                "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-elevated",
+                                                                selecionada && "bg-elevated font-medium"
+                                                            )}
+                                                        >
+                                                            <span className="flex min-w-0 items-center gap-2.5">
+                                                                <LogoInstituicao instituicao={inst} tamanho="xs" />
+                                                                <span className="truncate">{inst.nome}</span>
+                                                            </span>
+                                                            <span className="flex shrink-0 items-center gap-1.5">
+                                                                {inst.compe && (
+                                                                    <span className="font-mono text-[11px] text-muted-foreground">
+                                                                        {inst.compe}
+                                                                    </span>
+                                                                )}
+                                                                {selecionada && (
+                                                                    <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />
+                                                                )}
+                                                            </span>
+                                                        </button>
+                                                    )
+                                                })
+                                            )}
+                                        </div>
+                                    </PopoverContent>
+                                </Popover>
                             </div>
 
                             <div className="space-y-2">
