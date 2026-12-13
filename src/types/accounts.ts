@@ -4,7 +4,8 @@ export enum AccountType {
     SAVINGS = "SAVINGS",
     WALLET = "WALLET",
     INVESTMENT = "INVESTMENT",
-    PIGGY_BANK = "PIGGY_BANK"
+    PIGGY_BANK = "PIGGY_BANK",
+    VOUCHER = "VOUCHER"
 }
 
 export const AccountTypeLabels: Record<AccountType, string> = {
@@ -12,7 +13,8 @@ export const AccountTypeLabels: Record<AccountType, string> = {
     [AccountType.SAVINGS]: "Poupança",
     [AccountType.WALLET]: "Carteira",
     [AccountType.INVESTMENT]: "Investimento",
-    [AccountType.PIGGY_BANK]: "Cofrinho"
+    [AccountType.PIGGY_BANK]: "Cofrinho",
+    [AccountType.VOUCHER]: "Voucher"
 }
 
 export interface Account {

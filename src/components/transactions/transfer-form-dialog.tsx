@@ -469,13 +469,13 @@ export function TransferFormDialog({ open, onOpenChange, onSuccess, initialData 
                                                <Separator />
                                            </div>
 
-                                           {["WALLET", "CHECKING", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].map((type, typeIndex) => {
+                                           {["WALLET", "CHECKING", "VOUCHER", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].map((type, typeIndex) => {
                                                const groupAccounts = accounts.filter(acc => acc.is_active && acc.type === type);
                                                if (groupAccounts.length === 0) return null;
 
                                                return (
                                                    <div key={type}>
-                                                       {typeIndex > 0 && accounts.some(acc => acc.is_active && ["WALLET", "CHECKING", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].slice(0, typeIndex).includes(acc.type)) && (
+                                                       {typeIndex > 0 && accounts.some(acc => acc.is_active && ["WALLET", "CHECKING", "VOUCHER", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].slice(0, typeIndex).includes(acc.type)) && (
                                                            <div className="px-2 my-2">
                                                                <Separator />
                                                            </div>
@@ -556,13 +556,13 @@ export function TransferFormDialog({ open, onOpenChange, onSuccess, initialData 
                                                <Separator />
                                            </div>
 
-                                           {["WALLET", "CHECKING", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].map((type, typeIndex) => {
+                                           {["WALLET", "CHECKING", "VOUCHER", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].map((type, typeIndex) => {
                                                const groupAccounts = accounts.filter(acc => acc.is_active && acc.type === type);
                                                if (groupAccounts.length === 0) return null;
 
                                                return (
                                                    <div key={type}>
-                                                       {typeIndex > 0 && accounts.some(acc => acc.is_active && ["WALLET", "CHECKING", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].slice(0, typeIndex).includes(acc.type)) && (
+                                                       {typeIndex > 0 && accounts.some(acc => acc.is_active && ["WALLET", "CHECKING", "VOUCHER", "SAVINGS", "PIGGY_BANK", "INVESTMENT"].slice(0, typeIndex).includes(acc.type)) && (
                                                            <div className="px-2 my-2">
                                                                <Separator />
                                                            </div>
