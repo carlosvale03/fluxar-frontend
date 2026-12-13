@@ -83,11 +83,11 @@ afterEach(() => {
 
 // A página inteira é pesada no jsdom quando a suíte roda em paralelo
 describe("Página da Partilha", { timeout: 15000 }, () => {
-  it("o menu de recursos leva à Partilha", async () => {
+  it("o menu de recursos leva à Partilha", () => {
     render(<Header />)
 
-    await userEvent.click(screen.getByRole("button", { name: "Mais" }))
-    expect(await screen.findByRole("menuitem", { name: /Partilha/ })).toHaveAttribute("href", "/salario")
+    const [navPrincipal] = screen.getAllByRole("navigation", { name: "Navegação principal" })
+    expect(within(navPrincipal).getByRole("link", { name: /Partilha/ })).toHaveAttribute("href", "/salario")
   })
 
   it("com o recurso travado, mostra o aviso do plano e não chama as rotas", async () => {

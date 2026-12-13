@@ -30,13 +30,13 @@ export interface ItemDeNavegacao {
   destaque?: boolean
 }
 
-// D-12 e AZ-21: cinco destinos principais
+// D-12 e AZ-21: cinco destinos principais (com Partilha promovida pelo posicionamento D-18)
 export const NAVEGACAO_PRINCIPAL: ItemDeNavegacao[] = [
   { nome: "Ponte de Comando", nomeCurto: "Comando", apoio: "Visão geral do mês", href: "/dashboard", icone: Compass },
   { nome: "Diário de Bordo", nomeCurto: "Diário", apoio: "Entradas e saídas", href: "/transacoes", icone: BookOpenText },
+  { nome: "Partilha", nomeCurto: "Partilha", apoio: "Divisão planejada do salário", href: "/salario", icone: Scales },
   { nome: "Rotas", nomeCurto: "Rotas", apoio: "Limites de gasto por categoria", href: "/orcamentos", icone: Path },
   { nome: "Destinos", nomeCurto: "Destinos", apoio: "Metas de economia", href: "/metas", icone: FlagPennant },
-  { nome: "Cartas", nomeCurto: "Cartas", apoio: "Relatórios", href: "/relatorios", icone: MapTrifold },
 ]
 
 // ... e o resto agrupado no mega-menu "Mais"
@@ -44,7 +44,7 @@ export const NAVEGACAO_MAIS: ItemDeNavegacao[] = [
   { nome: "Contas", apoio: "Saldos das contas e carteiras", href: "/contas", icone: Vault, grupo: "operacao" },
   { nome: "Cartões", apoio: "Faturas abertas e parcelamentos", href: "/cartoes", icone: CreditCard, grupo: "operacao" },
   { nome: "Recorrentes", apoio: "Lançamentos fixos e séries", href: "/transacoes/recorrentes", icone: ArrowsClockwise, grupo: "operacao" },
-  { nome: "Partilha", apoio: "Divisão planejada do salário", href: "/salario", icone: Scales, grupo: "operacao", destaque: true },
+  { nome: "Cartas", apoio: "Relatórios", href: "/relatorios", icone: MapTrifold, grupo: "operacao", destaque: true },
   { nome: "Calendário", apoio: "Vencimentos e fechamentos", href: "/calendario", icone: CalendarBlank, grupo: "planejamento" },
   { nome: "Categorias", apoio: "Categorias e classes de gasto", href: "/categorias", icone: Stack, grupo: "planejamento" },
   { nome: "Marcadores", apoio: "Tags transversais livres", href: "/tags", icone: Tag, grupo: "planejamento" },

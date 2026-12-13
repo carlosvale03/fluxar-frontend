@@ -48,7 +48,7 @@ import { seloDaReserva, seloDoPoderDeAporte } from "@/lib/saude-financeira"
 import { usePlan } from "@/hooks/use-plan"
 import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
-import { NAVEGACAO_PRINCIPAL } from "@/components/layout/navegacao"
+import { NAVEGACAO_MAIS, NAVEGACAO_PRINCIPAL } from "@/components/layout/navegacao"
 import { ErroDoBloco } from "@/components/reports/erro-do-bloco"
 import { GastosPuxados } from "@/components/reports/GastosPuxados"
 
@@ -57,7 +57,7 @@ import { GastosPuxados } from "@/components/reports/GastosPuxados"
 const numero = (valor: string | undefined) => paraCentavos(valor) / 100
 
 // Título e linha de apoio da página vêm da navegação (PRODUCT.md §3)
-const PAGINA = NAVEGACAO_PRINCIPAL.find((item) => item.href === "/relatorios")!
+const PAGINA = [...NAVEGACAO_PRINCIPAL, ...NAVEGACAO_MAIS].find((item) => item.href === "/relatorios")!
 
 const PERIODOS = [
     { label: "Mês", value: "this_month" },

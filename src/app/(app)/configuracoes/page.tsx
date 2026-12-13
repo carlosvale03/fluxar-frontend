@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch"
 import { tratarErro } from "@/lib/erros"
 import { ExcluirConta } from "@/components/privacidade/excluir-conta"
 import { ConsentimentoDeMelhoria } from "@/components/privacidade/consentimento"
+import { ZimiTamanhoConfig } from "@/components/configuracoes/ZimiTamanhoConfig"
 
 // --- Settings Form Schema ---
 const settingsSchema = z.object({
@@ -299,6 +300,8 @@ export default function SettingsPage() {
                       {settingsErrors.theme && <p role="alert" className="text-xs text-outflow">{settingsErrors.theme.message}</p>}
                   </CardContent>
               </Card>
+
+              <ZimiTamanhoConfig />
           </div>
       </TabsContent>
 

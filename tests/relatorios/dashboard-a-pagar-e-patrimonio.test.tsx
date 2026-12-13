@@ -18,6 +18,7 @@ vi.mock("@/services/reports", () => ({
   getSimpleCharts: vi.fn(),
   getMonthlyComparison: vi.fn(),
   getTagDistribution: vi.fn(),
+  getActionCenter: vi.fn().mockResolvedValue(null),
 }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/apiClient")>()),

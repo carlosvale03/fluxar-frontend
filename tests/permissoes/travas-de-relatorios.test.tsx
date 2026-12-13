@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { STORAGE_KEY_LAYOUT } from "@/components/dashboard/dashboard-customizer"
 import CalendarPage from "@/app/(app)/calendario/page"
 import DashboardPage from "@/app/(app)/dashboard/page"
 import ReportsPage from "@/app/(app)/relatorios/page"
@@ -34,6 +35,7 @@ vi.mock("@/services/reports", () => ({
   getMonthlyComparison: vi.fn(),
   getTagDistribution: vi.fn(),
   getCalendarReport: vi.fn(),
+  getActionCenter: vi.fn().mockResolvedValue(null),
 }))
 vi.mock("@/services/tags", () => ({ getTags: vi.fn(), deleteTag: vi.fn(), getTagInsights: vi.fn() }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -176,7 +178,7 @@ describe("Dashboard", () => {
   ])
 
   it("comparacao_mensal e analise_por_tag fechados: avisos no lugar dos módulos e nenhuma rota travada", async () => {
-    localStorage.setItem("dashboard_layout_config", LAYOUT_COM_TAGS)
+    localStorage.setItem(STORAGE_KEY_LAYOUT, LAYOUT_COM_TAGS)
     comAcesso(["comparacao_mensal", "analise_por_tag"])
     render(<DashboardPage />)
 
@@ -189,7 +191,7 @@ describe("Dashboard", () => {
   })
 
   it("personalizar_dashboard fechado: o botão dá lugar ao aviso e o layout salvo não vale", async () => {
-    localStorage.setItem("dashboard_layout_config", LAYOUT_COM_TAGS)
+    localStorage.setItem(STORAGE_KEY_LAYOUT, LAYOUT_COM_TAGS)
     comAcesso(["personalizar_dashboard"])
     render(<DashboardPage />)
 
@@ -201,7 +203,7 @@ describe("Dashboard", () => {
   })
 
   it("com as travas abertas, carrega a comparação, as tags e deixa personalizar", async () => {
-    localStorage.setItem("dashboard_layout_config", LAYOUT_COM_TAGS)
+    localStorage.setItem(STORAGE_KEY_LAYOUT, LAYOUT_COM_TAGS)
     comAcesso()
     render(<DashboardPage />)
 

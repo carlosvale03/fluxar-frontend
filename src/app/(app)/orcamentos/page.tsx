@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import { Budget } from "@/types/budgets"
 import { getBudgets, deleteBudget } from "@/services/budgets"
@@ -9,9 +9,11 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { BarraDeRota } from "@/components/ui/medicao"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
-import { PlusCircle, Pencil, Trash2, AlertTriangle, CheckCircle, AlertCircle, Search, Eye, Copy, ChevronLeft, ChevronRight, Info } from "lucide-react"
+import { PlusCircle, Pencil, Trash2, AlertTriangle, CheckCircle, AlertCircle, Search, Eye, Copy, ChevronLeft, ChevronRight, Info, ListChecks, ArrowRightLeft } from "lucide-react"
 import { BudgetForm } from "@/components/budgets/BudgetForm"
 import { ImportBudgetsDialog } from "@/components/budgets/ImportBudgetsDialog"
+import { ModalPlanejarRotas } from "@/components/budgets/modal-planejar-rotas"
+import { ModalRemanejarRota } from "@/components/budgets/modal-remanejar-rota"
 import { AvisoDoPlano } from "@/components/planos/recurso-bloqueado"
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
 import { LucideIcon } from "@/components/ui/icon-picker"
@@ -60,6 +62,8 @@ function TelaDeOrcamentos() {
   const [editingBudget, setEditingBudget] = useState<Budget | undefined>(undefined)
   const [deletingBudget, setDeletingBudget] = useState<Budget | null>(null)
   const [isImportOpen, setIsImportOpen] = useState(false)
+  const [isPlanejarLoteOpen, setIsPlanejarLoteOpen] = useState(false)
+  const [rotaParaCobrir, setRotaParaCobrir] = useState<Budget | null>(null)
 
 
   const currentDate = new Date()
@@ -83,6 +87,16 @@ function TelaDeOrcamentos() {
   useEffect(() => {
     fetchBudgets()
   }, [selectedMonth, selectedYear])
+
+  const fetchBudgetsRef = useRef(fetchBudgets)
+  fetchBudgetsRef.current = fetchBudgets
+  useEffect(() => {
+    const aoCriar = () => {
+      void fetchBudgetsRef.current()
+    }
+    window.addEventListener("azimute:transacao-criada", aoCriar)
+    return () => window.removeEventListener("azimute:transacao-criada", aoCriar)
+  }, [])
 
   const handlePrevMonth = () => {
     if (selectedMonth === 1) {
@@ -210,6 +224,11 @@ function TelaDeOrcamentos() {
         }
         acoes={
           <>
+            <Button variant="outline" onClick={() => setIsPlanejarLoteOpen(true)}>
+              <ListChecks aria-hidden="true" />
+              Planejar em lote
+            </Button>
+
             <Button variant="outline" onClick={() => setIsImportOpen(true)}>
               <Copy aria-hidden="true" />
               Copiar rotas
@@ -335,10 +354,24 @@ function TelaDeOrcamentos() {
                       </p>
 
                       {budget.status === 'OVER_LIMIT' && (
-                          <p className="flex items-center gap-2 text-sm text-warn">
-                              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                              Acima do limite em {formatarMoeda(deCentavos(Math.max(0, paraCentavos(budget.total_spent) - paraCentavos(budget.amount_limit))))}
-                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="flex items-center gap-2 text-sm text-warn">
+                                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                Acima do limite em {formatarMoeda(deCentavos(Math.max(0, paraCentavos(budget.total_spent) - paraCentavos(budget.amount_limit))))}
+                            </p>
+                            {budgets.some((b) => b.id !== budget.id && paraCentavos(b.amount_limit) > paraCentavos(b.total_spent)) && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 gap-1 px-2 text-xs"
+                                onClick={() => setRotaParaCobrir(budget)}
+                              >
+                                <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
+                                Cobrir desvio
+                              </Button>
+                            )}
+                          </div>
                       )}
                   </div>
 
@@ -439,6 +472,22 @@ function TelaDeOrcamentos() {
           onSuccess={fetchBudgets}
           targetMonth={selectedMonth}
           targetYear={selectedYear}
+        />
+
+        <ModalPlanejarRotas
+          open={isPlanejarLoteOpen}
+          onOpenChange={setIsPlanejarLoteOpen}
+          month={selectedMonth}
+          year={selectedYear}
+          onSalvo={fetchBudgets}
+        />
+
+        <ModalRemanejarRota
+          open={!!rotaParaCobrir}
+          onOpenChange={(aberto) => !aberto && setRotaParaCobrir(null)}
+          rotaEstourada={rotaParaCobrir}
+          todasAsRotas={budgets}
+          onConcluido={fetchBudgets}
         />
 
     </div>

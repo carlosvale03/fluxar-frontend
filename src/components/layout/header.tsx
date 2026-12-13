@@ -9,12 +9,15 @@ import {
   CrownSimple,
   GearSix,
   Layout,
+  ListPlus,
+  Plus,
   SignOut,
   SquaresFour,
   UserCircle,
 } from "@phosphor-icons/react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
+import { CentralPendencias } from "@/components/layout/central-pendencias"
 import { Logo } from "@/components/layout/logo"
 import { Zimi } from "@/components/brand/zimi"
 import { Button } from "@/components/ui/button"
@@ -45,6 +48,7 @@ import {
   type ItemDeNavegacao,
 } from "@/components/layout/navegacao"
 import { useAuth } from "@/hooks/use-auth"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { getAbsoluteUrl, cn } from "@/lib/utils"
 
 type Usuario = NonNullable<ReturnType<typeof useAuth>["user"]>
@@ -132,6 +136,7 @@ TileMobile.displayName = "TileMobile"
 // o restante agrupado em 2 colunas no mega-menu "Mais". No celular, 4 destinos curtos + "Mais".
 export function Header() {
   const { user, logout, isLoading } = useAuth()
+  const { abrirRegistro, abrirLote } = useRegistroGlobal()
   const pathname = usePathname()
 
   if (semCasca(pathname)) return null
@@ -152,10 +157,6 @@ export function Header() {
             <Link href="/" aria-label="Azimute, página inicial" className="flex items-center gap-2">
               <Logo tamanho={26} />
             </Link>
-            <span className="hidden items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2 py-1 font-mono text-[11px] text-fg-muted xl:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-inflow" aria-hidden="true" />
-              000° N
-            </span>
           </div>
 
           {user && (
@@ -252,6 +253,45 @@ export function Header() {
           )}
 
           <div className="flex items-center justify-end gap-2">
+            {user && (
+              <div className="hidden items-center md:flex">
+                <Button
+                  size="sm"
+                  onClick={() => abrirRegistro()}
+                  className="rounded-r-none"
+                  title="Novo lançamento (atalho N)"
+                >
+                  <Plus size={15} weight="bold" aria-hidden="true" />
+                  <span>Registrar</span>
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      aria-label="Mais opções de registro"
+                      className="rounded-l-none border-l border-gold-ink/20 px-2"
+                    >
+                      <CaretDown size={13} weight="bold" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem onClick={() => abrirRegistro()} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <Plus size={15} weight="bold" aria-hidden="true" /> Registrar avulso
+                      </span>
+                      <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">N</kbd>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => abrirLote()} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <ListPlus size={15} weight="duotone" aria-hidden="true" /> Lançar em lote
+                      </span>
+                      <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">L</kbd>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
+            <CentralPendencias />
             <ThemeToggle />
 
             {isLoading ? (
@@ -310,6 +350,20 @@ export function Header() {
       </header>
 
       {user && (
+        <div className="fixed bottom-20 right-4 z-30 md:hidden">
+          <Button
+            size="default"
+            onClick={() => abrirRegistro()}
+            aria-label="Registrar lançamento"
+            className="h-11 rounded-full px-4 shadow-lg"
+          >
+            <Plus size={17} weight="bold" aria-hidden="true" />
+            <span>Registrar</span>
+          </Button>
+        </div>
+      )}
+
+      {user && (
         <nav
           aria-label="Navegação principal"
           className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border-subtle bg-surface/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
@@ -350,25 +404,25 @@ export function Header() {
                 aria-label="Mais módulos e conta"
                 className={cn(
                   "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-1.5 transition-colors duration-fast",
-                  ativoMais || ativoPrincipal === "/relatorios" ? "text-foreground" : "text-fg-muted"
+                  ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "text-foreground" : "text-fg-muted"
                 )}
               >
                 <span
                   className={cn(
                     "flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-fast",
-                    ativoMais || ativoPrincipal === "/relatorios" ? "bg-gold/15 text-gold-line" : "text-fg-muted"
+                    ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "bg-gold/15 text-gold-line" : "text-fg-muted"
                   )}
                 >
                   <SquaresFour
                     size={20}
-                    weight={ativoMais || ativoPrincipal === "/relatorios" ? "duotone" : "regular"}
+                    weight={ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "duotone" : "regular"}
                     aria-hidden="true"
                   />
                 </span>
                 <span
                   className={cn(
                     "whitespace-nowrap text-[11px] leading-none",
-                    ativoMais || ativoPrincipal === "/relatorios" ? "font-semibold text-foreground" : "font-medium"
+                    ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "font-semibold text-foreground" : "font-medium"
                   )}
                 >
                   Mais
@@ -378,7 +432,7 @@ export function Header() {
             <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl border-border-strong bg-surface p-0">
               <SheetHeader className="border-b border-border-subtle px-4 py-3 text-left">
                 <div className="flex items-center gap-3">
-                  <Zimi estado="no-rumo" tamanho={40} />
+                  <Zimi estado="no-rumo" tamanho={40} ignorarPreferencia />
                   <div>
                     <SheetTitle className="text-base">Carta de navegação</SheetTitle>
                     <SheetDescription className="text-xs">Escolha um módulo ou ajuste sua conta.</SheetDescription>

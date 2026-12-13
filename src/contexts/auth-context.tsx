@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 
 import { anunciarFimDaSessao, aoFimDaSessao, renovarSessao } from "@/lib/sessao-entre-abas"
-import { registrarAcoesDePlano } from "@/lib/erros"
+import { registrarAcoesDePlano, tratarErro } from "@/lib/erros"
 import type { Acesso, Plano } from "@/types/planos"
 import {
   CHAVE_DA_VOLTA_DOS_TERMOS,
@@ -79,6 +79,7 @@ interface AuthContextType {
   login: (token: string, user?: User) => Promise<void>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
+  atualizarTema: (novoTema: "light" | "dark" | "system") => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType)
@@ -95,14 +96,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<"carregando" | "pronto" | "erro">("carregando")
   const router = useRouter()
   const fimAnunciado = useRef(false)
+  const ultimoTemaAplicado = useRef<string | null>(null)
   const { setTheme } = useTheme()
 
   // CONTRATO-27: o tema salvo nas preferências vale ao carregar o usuário,
-  // em qualquer página; é o único ponto que aplica o tema do usuário
+  // em qualquer página; só reaplica quando o par usuário+tema realmente muda
+  const userId = user?.id
   const temaDoUsuario = user?.preferences?.theme
   useEffect(() => {
-    if (temaDoUsuario) setTheme(temaDoUsuario)
-  }, [temaDoUsuario, setTheme])
+    if (!userId || !temaDoUsuario) {
+      if (!userId) ultimoTemaAplicado.current = null
+      return
+    }
+    const chave = `${userId}:${temaDoUsuario}`
+    if (ultimoTemaAplicado.current === chave) return
+    ultimoTemaAplicado.current = chave
+    setTheme(temaDoUsuario)
+  }, [userId, temaDoUsuario, setTheme])
+
+  const atualizarTema = async (novoTema: "light" | "dark" | "system") => {
+    setTheme(novoTema)
+    if (!user) return
+
+    ultimoTemaAplicado.current = `${user.id}:${novoTema}`
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            preferences: {
+              ...prev.preferences,
+              theme: novoTema,
+            },
+          }
+        : prev
+    )
+
+    try {
+      await api.patch("/users/me/", {
+        preferences: {
+          currency: user.preferences?.currency || "BRL",
+          language: user.preferences?.language || "pt-BR",
+          theme: novoTema,
+          notifications: user.preferences?.notifications ?? {
+            email: true,
+            push: false,
+          },
+        },
+      })
+    } catch (error) {
+      tratarErro(error, { mensagemPadrao: "Não foi possível salvar a preferência de tema." })
+    }
+  }
 
   const refreshUser = async () => {
     const response = await api.get("/auth/me/")
@@ -237,6 +281,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         refreshUser,
+        atualizarTema,
       }}
     >
       {children}

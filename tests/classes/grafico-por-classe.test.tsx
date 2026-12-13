@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import DashboardPage from "@/app/(app)/dashboard/page"
 import ReportsPage from "@/app/(app)/relatorios/page"
+import { STORAGE_KEY_LAYOUT } from "@/components/dashboard/dashboard-customizer"
 import { ClassDistributionChart, porcentagemDaClasse } from "@/components/dashboard/ClassDistributionChart"
 import type { User } from "@/contexts/auth-context"
 import * as relatorios from "@/services/reports"
@@ -31,6 +32,7 @@ vi.mock("@/services/reports", () => ({
   getAdvancedCharts: vi.fn(),
   getMonthlyComparison: vi.fn(),
   getTagDistribution: vi.fn(),
+  getActionCenter: vi.fn().mockResolvedValue(null),
 }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/apiClient")>()),
@@ -161,6 +163,13 @@ describe("Gráfico por classe", () => {
   })
 
   it("no dashboard, o gráfico fica ao lado das despesas por categoria e o clique usa o período dos gráficos", async () => {
+    localStorage.setItem(
+      STORAGE_KEY_LAYOUT,
+      JSON.stringify([
+        { id: "EXPENSE_DISTRIBUTION", visible: true },
+        { id: "CLASS_DISTRIBUTION", visible: true },
+      ]),
+    )
     render(<DashboardPage />)
 
     await userEvent.click(await screen.findByRole("button", { name: "Ver os lançamentos de Essencial" }))
