@@ -104,9 +104,19 @@ export function DestinoCard({
       {goal.image && (
         <div
           aria-hidden="true"
-          className="h-24 w-full border-b border-border bg-cover bg-center"
-          style={{ backgroundImage: `url(${getAbsoluteUrl(goal.image)})` }}
-        />
+          className="relative flex h-40 w-full items-center justify-center overflow-hidden border-b border-border bg-elevated/60 sm:h-44"
+        >
+          <div
+            className="absolute inset-0 scale-110 bg-cover bg-center opacity-25 blur-xl"
+            style={{ backgroundImage: `url(${getAbsoluteUrl(goal.image)})` }}
+          />
+          <img
+            src={getAbsoluteUrl(goal.image)}
+            alt=""
+            loading="lazy"
+            className="relative z-10 h-full w-full object-contain p-2"
+          />
+        </div>
       )}
 
       {/* Topo estilo pasta com recorte (notch) no canto superior direito */}
