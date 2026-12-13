@@ -17,11 +17,14 @@ const Slider = React.forwardRef<
     )}
     {...props}
   >
-    <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-elevated">
-      <SliderPrimitive.Range className="absolute h-full bg-primary" />
+    <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-border-strong/70">
+      <SliderPrimitive.Range className="absolute h-full bg-gold" />
     </SliderPrimitive.Track>
     {/* O nome acessível vai para o thumb, que é o controle focável */}
-    <SliderPrimitive.Thumb aria-label={rotulo} className="block h-5 w-5 cursor-grab rounded-full border-2 border-gold bg-background ring-offset-background transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50" />
+    <SliderPrimitive.Thumb
+      aria-label={rotulo}
+      className="block h-5 w-5 cursor-grab rounded-full border-2 border-gold bg-surface shadow-sm ring-offset-background transition-colors duration-fast active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+    />
   </SliderPrimitive.Root>
 ))
 Slider.displayName = SliderPrimitive.Root.displayName
