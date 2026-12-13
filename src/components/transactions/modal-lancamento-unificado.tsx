@@ -52,7 +52,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { usePlan } from "@/hooks/use-plan"
 import { paraApi } from "@/lib/datas"
-import { maiorQueZero } from "@/lib/dinheiro"
+import { formatarMoeda, maiorQueZero } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import {
   type AbaDeLancamento,
@@ -297,12 +297,35 @@ export function ModalLancamentoUnificado({
     })
   }
 
+  const previewRapido = useMemo(() => {
+    if (!entradaRapida.trim()) return null
+    const parsed = parsearEntradaRapida(entradaRapida, {
+      contas: contasAtivas,
+      cartoes,
+      historico,
+      abaAtual: aba,
+    })
+    const tipoAlvo: "INCOME" | "EXPENSE" = (parsed.aba ?? aba) === "INCOME" ? "INCOME" : "EXPENSE"
+    const categoriaNome = parsed.category_id
+      ? achatarCategorias(categorias, tipoAlvo).find((c) => c.id === parsed.category_id)?.name
+      : undefined
+    const temAlgo =
+      parsed.amount ||
+      parsed.description ||
+      parsed.account_name ||
+      parsed.card_name ||
+      categoriaNome
+    if (!temAlgo) return null
+    return { ...parsed, categoriaNome }
+  }, [entradaRapida, contasAtivas, cartoes, historico, aba, categorias])
+
   const aplicarEntradaRapida = () => {
     if (!entradaRapida.trim()) return
     const resultado = parsearEntradaRapida(entradaRapida, {
       contas: contasAtivas,
       cartoes,
       historico,
+      abaAtual: aba,
     })
 
     const novaAba = resultado.aba ?? aba
@@ -548,6 +571,38 @@ export function ModalLancamentoUnificado({
                   Aplicar
                 </Button>
               </div>
+              {previewRapido && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {previewRapido.amount && (
+                    <span className="rounded-md border border-border bg-elevated px-2 py-0.5 font-mono font-medium text-foreground">
+                      {formatarMoeda(previewRapido.amount)}
+                    </span>
+                  )}
+                  {previewRapido.description && (
+                    <span className="rounded-md border border-border bg-elevated px-2 py-0.5 text-fg-secondary">
+                      {previewRapido.description}
+                    </span>
+                  )}
+                  {previewRapido.card_name && (
+                    <span className="rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 font-medium text-foreground">
+                      Cartão: {previewRapido.card_name}
+                      {previewRapido.installments && previewRapido.installments > 1
+                        ? ` (${previewRapido.installments}x)`
+                        : ""}
+                    </span>
+                  )}
+                  {previewRapido.account_name && (
+                    <span className="rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 font-medium text-foreground">
+                      Conta: {previewRapido.account_name}
+                    </span>
+                  )}
+                  {previewRapido.categoriaNome && (
+                    <span className="rounded-md border border-border bg-elevated px-2 py-0.5 text-fg-secondary">
+                      Categoria: {previewRapido.categoriaNome}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {cardBloqueado ? (

@@ -81,13 +81,59 @@ function normalizar(texto: string): string {
     .trim()
 }
 
+const STOPWORDS_DESTINO = new Set([
+  "conta",
+  "corrente",
+  "cartao",
+  "credito",
+  "debito",
+  "banco",
+  "digital",
+  "poupanca",
+  "principal",
+  "meu",
+  "minha",
+  "de",
+  "da",
+  "do",
+  "no",
+  "na",
+  "em",
+  "via",
+  "pelo",
+  "pela",
+  "com",
+])
+
+const PREPOSICOES_BORDA = new Set(["no", "na", "em", "de", "do", "da", "via", "pelo", "pela", "para", "pro", "pra"])
+const PISTAS_CARTAO = new Set(["credito", "cartao", "fatura"])
+const PISTAS_CONTA = new Set(["pix", "debito", "conta", "dinheiro", "especie"])
+
+const APELIDOS_BANCOS: Array<{ chaves: string[]; apelidos: string[] }> = [
+  { chaves: ["nubank", "nuconta", "nu pagamentos"], apelidos: ["nu", "nubank", "nuconta", "roxinho"] },
+  { chaves: ["itau"], apelidos: ["itau"] },
+  { chaves: ["inter"], apelidos: ["inter"] },
+  { chaves: ["banco do brasil", "bb"], apelidos: ["bb", "banco do brasil"] },
+  { chaves: ["mercado pago", "mercadopago"], apelidos: ["mp", "mercado pago", "mercadopago"] },
+  { chaves: ["c6"], apelidos: ["c6", "c6bank"] },
+  { chaves: ["santander"], apelidos: ["santander"] },
+  { chaves: ["bradesco"], apelidos: ["bradesco"] },
+  { chaves: ["caixa", "cef"], apelidos: ["caixa", "cef"] },
+  { chaves: ["picpay"], apelidos: ["picpay"] },
+  { chaves: ["xp"], apelidos: ["xp"] },
+  { chaves: ["btg"], apelidos: ["btg"] },
+  { chaves: ["carteira", "dinheiro", "especie"], apelidos: ["carteira", "dinheiro", "especie", "cash"] },
+]
+
 export interface ResultadoEntradaRapida {
   aba?: AbaDeLancamento
   amount?: string
   description?: string
   installments?: number
   account_id?: string
+  account_name?: string
   card_id?: string
+  card_name?: string
   category_id?: string
 }
 
@@ -109,7 +155,6 @@ export function sugerirCategoriaPeloHistorico(
 
   const candidatas = historico.filter((t) => compativel(t) && t.description)
 
-  // Prioriza correspondência exata ou por prefixo/inclusão forte
   const exata = candidatas.find((t) => normalizar(t.description) === termo)
   const incluida =
     exata ??
@@ -125,8 +170,77 @@ export function sugerirCategoriaPeloHistorico(
   return incluida.category_detail?.id || undefined
 }
 
+interface TermoDeBusca {
+  frase: string
+  peso: number
+}
+
+function gerarTermosDestino(nome: string, institution?: string | null): TermoDeBusca[] {
+  const termos: TermoDeBusca[] = []
+  const vistos = new Set<string>()
+  const adicionar = (fraseRaw: string, peso: number) => {
+    const frase = normalizar(fraseRaw)
+    if (!frase || frase.length < 2 || vistos.has(frase)) return
+    vistos.add(frase)
+    termos.push({ frase, peso })
+  }
+
+  const nomeNorm = normalizar(nome)
+  const instNorm = institution ? normalizar(institution) : ""
+
+  adicionar(nomeNorm, 100)
+  if (instNorm) adicionar(instNorm, 85)
+
+  for (const token of nomeNorm.split(/\s+/)) {
+    if (token.length >= 2 && !STOPWORDS_DESTINO.has(token)) {
+      adicionar(token, 70)
+    }
+  }
+  for (const token of instNorm.split(/\s+/)) {
+    if (token.length >= 2 && !STOPWORDS_DESTINO.has(token)) {
+      adicionar(token, 60)
+    }
+  }
+
+  const combinado = `${nomeNorm} ${instNorm}`
+  for (const grupo of APELIDOS_BANCOS) {
+    const bate = grupo.chaves.some((chave) => combinado.includes(chave))
+    if (bate) {
+      for (const apelido of grupo.apelidos) {
+        adicionar(apelido, 50)
+      }
+    }
+  }
+
+  return termos.sort((a, b) => b.peso - a.peso || b.frase.length - a.frase.length)
+}
+
+function encontrarMelhorMatch(
+  palavrasNorm: string[],
+  termos: TermoDeBusca[]
+): { peso: number; startIdx: number; len: number } | null {
+  for (const termo of termos) {
+    const palavrasTermo = termo.frase.split(/\s+/).filter(Boolean)
+    if (palavrasTermo.length === 0 || palavrasTermo.length > palavrasNorm.length) continue
+
+    for (let idx = 0; idx <= palavrasNorm.length - palavrasTermo.length; idx++) {
+      const fatia = palavrasNorm.slice(idx, idx + palavrasTermo.length)
+      if (fatia.every((p, pos) => p === palavrasTermo[pos])) {
+        return { peso: termo.peso, startIdx: idx, len: palavrasTermo.length }
+      }
+    }
+  }
+  return null
+}
+
+function capitalizar(texto: string): string {
+  const limpo = texto.trim()
+  if (!limpo) return ""
+  return limpo.charAt(0).toUpperCase() + limpo.slice(1)
+}
+
 /**
- * Interpreta texto livre em 1 linha (ex.: "45,90 mercado nubank", "120 tenis 3x inter", "+3500 salario").
+ * Interpreta texto livre em 1 linha (ex.: "40 mercado nubank", "120 tenis 3x inter", "+3500 salario").
  * Processamento 100% local, sem chamadas externas.
  */
 export function parsearEntradaRapida(
@@ -135,6 +249,7 @@ export function parsearEntradaRapida(
     contas: Account[]
     cartoes: CreditCard[]
     historico: Transaction[]
+    abaAtual?: AbaDeLancamento
   }
 ): ResultadoEntradaRapida {
   const bruto = texto.trim()
@@ -143,7 +258,6 @@ export function parsearEntradaRapida(
   let restante = bruto
   let aba: AbaDeLancamento | undefined
 
-  // Prefixo "+" indica entrada
   if (restante.startsWith("+")) {
     aba = "INCOME"
     restante = restante.slice(1).trim()
@@ -161,14 +275,13 @@ export function parsearEntradaRapida(
     }
   }
 
-  // Extrai valor monetário (primeiro token numérico válido que não seja apenas palavra)
+  // Extrai valor monetário
   let amount: string | undefined
   const tokens = restante.split(/\s+/).filter(Boolean)
   const tokensRestantes: string[] = []
   let i = 0
   while (i < tokens.length) {
     const token = tokens[i]
-    // Junta "R$" + próximo token se estiver separado ("R$ 45,90")
     if (!amount && /^r\$$/i.test(token) && i + 1 < tokens.length) {
       const combinado = lerValorDigitado(`${token}${tokens[i + 1]}`)
       if (combinado && maiorQueZero(combinado)) {
@@ -191,53 +304,96 @@ export function parsearEntradaRapida(
     i += 1
   }
 
-  // Procura menção a cartão ou conta (priorizando nomes mais longos primeiro)
-  let textoLimpo = tokensRestantes.join(" ")
-  const textoNorm = normalizar(textoLimpo)
+  const palavrasOriginais = [...tokensRestantes]
+  const palavrasNorm = palavrasOriginais.map(normalizar)
+
+  const temPistaCartao =
+    (installments !== undefined && installments > 1) ||
+    palavrasNorm.some((p) => PISTAS_CARTAO.has(p))
+  const temPistaConta = palavrasNorm.some((p) => PISTAS_CONTA.has(p))
+
+  // Avalia melhor conta e melhor cartão
+  let melhorConta: { conta: Account; peso: number; startIdx: number; len: number } | null = null
+  for (const conta of opcoes.contas.filter((c) => c.is_active !== false)) {
+    const termos = gerarTermosDestino(conta.name, conta.institution)
+    const match = encontrarMelhorMatch(palavrasNorm, termos)
+    if (match && (!melhorConta || match.peso > melhorConta.peso)) {
+      melhorConta = { conta, ...match }
+    }
+  }
+
+  let melhorCartao: { cartao: CreditCard; peso: number; startIdx: number; len: number } | null = null
+  for (const cartao of opcoes.cartoes) {
+    const termos = gerarTermosDestino(cartao.name, cartao.institution)
+    const match = encontrarMelhorMatch(palavrasNorm, termos)
+    if (match && (!melhorCartao || match.peso > melhorCartao.peso)) {
+      melhorCartao = { cartao, ...match }
+    }
+  }
 
   let card_id: string | undefined
+  let card_name: string | undefined
   let account_id: string | undefined
+  let account_name: string | undefined
+  let removerRange: { startIdx: number; len: number } | null = null
 
-  const removerTrecho = (origem: string, alvo: string): string => {
-    const palavrasOrigem = origem.split(/\s+/).filter(Boolean)
-    const palavrasAlvo = normalizar(alvo).split(/\s+/).filter(Boolean)
-    if (palavrasAlvo.length === 0) return origem
-
-    for (let idx = 0; idx <= palavrasOrigem.length - palavrasAlvo.length; idx++) {
-      const fatia = palavrasOrigem.slice(idx, idx + palavrasAlvo.length).map(normalizar)
-      if (fatia.every((p, pos) => p === palavrasAlvo[pos])) {
-        return [...palavrasOrigem.slice(0, idx), ...palavrasOrigem.slice(idx + palavrasAlvo.length)].join(" ")
-      }
-    }
-    return origem
+  const escolherCartao = () => {
+    if (!melhorCartao) return
+    card_id = melhorCartao.cartao.id
+    card_name = melhorCartao.cartao.name
+    if (!aba) aba = "CARD"
+    removerRange = { startIdx: melhorCartao.startIdx, len: melhorCartao.len }
   }
 
-  const cartoesOrdenados = [...opcoes.cartoes].sort((a, b) => b.name.length - a.name.length)
-  for (const cartao of cartoesOrdenados) {
-    const nomeNorm = normalizar(cartao.name)
-    if (nomeNorm && textoNorm.includes(nomeNorm)) {
-      card_id = cartao.id
-      if (!aba) aba = "CARD"
-      textoLimpo = removerTrecho(textoLimpo, cartao.name)
-      break
-    }
+  const escolherConta = () => {
+    if (!melhorConta) return
+    account_id = melhorConta.conta.id
+    account_name = melhorConta.conta.name
+    removerRange = { startIdx: melhorConta.startIdx, len: melhorConta.len }
   }
 
-  if (!card_id && aba !== "CARD") {
-    const contasOrdenadas = [...opcoes.contas]
-      .filter((c) => c.is_active !== false)
-      .sort((a, b) => b.name.length - a.name.length)
-    for (const conta of contasOrdenadas) {
-      const nomeNorm = normalizar(conta.name)
-      if (nomeNorm && textoNorm.includes(nomeNorm)) {
-        account_id = conta.id
-        textoLimpo = removerTrecho(textoLimpo, conta.name)
-        break
-      }
+  if (aba === "INCOME") {
+    escolherConta()
+  } else if (melhorConta && melhorCartao) {
+    if (temPistaCartao) {
+      escolherCartao()
+    } else if (temPistaConta) {
+      escolherConta()
+    } else if (melhorCartao.peso > melhorConta.peso) {
+      escolherCartao()
+    } else if (melhorConta.peso > melhorCartao.peso) {
+      escolherConta()
+    } else if (opcoes.abaAtual === "CARD") {
+      escolherCartao()
+    } else {
+      escolherConta()
     }
+  } else if (melhorCartao && !temPistaConta) {
+    escolherCartao()
+  } else if (melhorConta) {
+    escolherConta()
   }
 
-  const description = textoLimpo.trim()
+  // Remove tokens do destino reconhecido + pistas de meio de pagamento + preposições soltas nas bordas
+  let finais = palavrasOriginais.filter((_, idx) => {
+    if (removerRange && idx >= removerRange.startIdx && idx < removerRange.startIdx + removerRange.len) {
+      return false
+    }
+    const norm = palavrasNorm[idx]
+    if (PISTAS_CARTAO.has(norm) || (PISTAS_CONTA.has(norm) && norm !== "dinheiro")) {
+      return false
+    }
+    return true
+  })
+
+  while (finais.length > 1 && PREPOSICOES_BORDA.has(normalizar(finais[0]))) {
+    finais = finais.slice(1)
+  }
+  while (finais.length > 1 && PREPOSICOES_BORDA.has(normalizar(finais[finais.length - 1]))) {
+    finais = finais.slice(0, -1)
+  }
+
+  const description = capitalizar(finais.join(" "))
   const tipoParaCategoria: "INCOME" | "EXPENSE" = aba === "INCOME" ? "INCOME" : "EXPENSE"
   const category_id = description
     ? sugerirCategoriaPeloHistorico(description, tipoParaCategoria, opcoes.historico)
@@ -249,7 +405,9 @@ export function parsearEntradaRapida(
     description: description || undefined,
     installments,
     account_id,
+    account_name,
     card_id,
+    card_name,
     category_id,
   }
 }
