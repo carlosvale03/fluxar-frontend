@@ -17,7 +17,6 @@ import {
     ArrowDown, 
     GripVertical, 
     RotateCcw,
-    TrendingUp,
     Wallet,
     Target,
     CreditCard,
@@ -57,20 +56,18 @@ const COLORS = {
     amber: "var(--az-serie-1)",
 }
 
-// Exportado para a Ponte de Comando usar o layout padrão com personalizar_dashboard fechado (PERM-19)
+// Exportado para a Ponte de Comando usar o layout padrão enxuto (4 blocos essenciais abaixo do Cockpit Central)
 export const DEFAULT_CONFIG: DashboardModuleConfig[] = [
-    { id: "DAILY_CASH_FLOW", label: "Fluxo de caixa diário", visible: true, icon: TrendingUp, color: COLORS.green },
-    { id: "MONTHLY_BALANCE", label: "Balanço do mês", visible: true, icon: BarChart3, color: COLORS.blue },
-    { id: "BALANCE_EVOLUTION", label: "Evolução do saldo", visible: true, icon: BarChart3, color: COLORS.indigo },
-    { id: "BUDGET_SUMMARY", label: "Rotas", visible: true, icon: Wallet, color: COLORS.purple },
     { id: "EXPENSE_DISTRIBUTION", label: "Saídas por categoria", visible: true, icon: PieChart, color: COLORS.rose },
-    // CLASSE-28: ao lado do gráfico de saídas por categoria
-    { id: "CLASS_DISTRIBUTION", label: "Saídas por classe", visible: true, icon: PieChart, color: COLORS.purple },
-    { id: "INCOME_SOURCE", label: "Entradas por categoria", visible: true, icon: PieChart, color: COLORS.green },
+    { id: "BUDGET_SUMMARY", label: "Rotas", visible: true, icon: Wallet, color: COLORS.purple },
+    { id: "GOALS_JOURNEY", label: "Destinos", visible: true, icon: Target, color: COLORS.purple },
+    { id: "CREDIT_MANAGEMENT", label: "Gestão de crédito", visible: true, icon: CreditCard, color: COLORS.amber },
+    // Blocos opcionais (disponíveis no personalizador)
+    { id: "CLASS_DISTRIBUTION", label: "Saídas por classe", visible: false, icon: PieChart, color: COLORS.purple },
+    { id: "INCOME_SOURCE", label: "Entradas por categoria", visible: false, icon: PieChart, color: COLORS.green },
+    { id: "MONTHLY_BALANCE", label: "Balanço do mês", visible: false, icon: BarChart3, color: COLORS.blue },
     { id: "TAG_EXPENSE_DISTRIBUTION", label: "Saídas por marcador", visible: false, icon: PieChart, color: COLORS.rose },
     { id: "TAG_INCOME_SOURCE", label: "Entradas por marcador", visible: false, icon: PieChart, color: COLORS.green },
-    { id: "CREDIT_MANAGEMENT", label: "Gestão de crédito", visible: true, icon: CreditCard, color: COLORS.amber },
-    { id: "GOALS_JOURNEY", label: "Destinos", visible: true, icon: Target, color: COLORS.purple },
 ]
 
 interface DashboardCustomizerProps {
@@ -199,7 +196,7 @@ export function DashboardCustomizer({ open, onOpenChange, config, onConfigChange
                                         ref={(el) => { botoes.current.set(`${module.id}-subir`, el) }}
                                         variant="ghost"
                                         size="icon"
-                                        className="h-8 w-8"
+                                        className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
                                         aria-label={`Subir ${module.label}`}
                                         title="Subir"
                                         onClick={() => moveUp(index)}
@@ -211,7 +208,7 @@ export function DashboardCustomizer({ open, onOpenChange, config, onConfigChange
                                         ref={(el) => { botoes.current.set(`${module.id}-descer`, el) }}
                                         variant="ghost"
                                         size="icon"
-                                        className="h-8 w-8"
+                                        className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
                                         aria-label={`Descer ${module.label}`}
                                         title="Descer"
                                         onClick={() => moveDown(index)}
@@ -250,10 +247,12 @@ export function DashboardCustomizer({ open, onOpenChange, config, onConfigChange
     )
 }
 
+export const STORAGE_KEY_LAYOUT = "dashboard_layout_config_v2"
+
 export const getInitialConfig = (): DashboardModuleConfig[] => {
     if (typeof window === "undefined") return DEFAULT_CONFIG
     
-    const saved = localStorage.getItem("dashboard_layout_config")
+    const saved = localStorage.getItem(STORAGE_KEY_LAYOUT)
     if (!saved) return DEFAULT_CONFIG
 
     try {
