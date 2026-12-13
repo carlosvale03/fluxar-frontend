@@ -9,6 +9,8 @@ import {
   CrownSimple,
   GearSix,
   Layout,
+  ListPlus,
+  Plus,
   SignOut,
   SquaresFour,
   UserCircle,
@@ -45,6 +47,7 @@ import {
   type ItemDeNavegacao,
 } from "@/components/layout/navegacao"
 import { useAuth } from "@/hooks/use-auth"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { getAbsoluteUrl, cn } from "@/lib/utils"
 
 type Usuario = NonNullable<ReturnType<typeof useAuth>["user"]>
@@ -132,6 +135,7 @@ TileMobile.displayName = "TileMobile"
 // o restante agrupado em 2 colunas no mega-menu "Mais". No celular, 4 destinos curtos + "Mais".
 export function Header() {
   const { user, logout, isLoading } = useAuth()
+  const { abrirRegistro, abrirLote } = useRegistroGlobal()
   const pathname = usePathname()
 
   if (semCasca(pathname)) return null
@@ -152,10 +156,6 @@ export function Header() {
             <Link href="/" aria-label="Azimute, página inicial" className="flex items-center gap-2">
               <Logo tamanho={26} />
             </Link>
-            <span className="hidden items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2 py-1 font-mono text-xs text-fg-muted xl:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-inflow" aria-hidden="true" />
-              000° N
-            </span>
           </div>
 
           {user && (
@@ -252,6 +252,44 @@ export function Header() {
           )}
 
           <div className="flex items-center justify-end gap-2">
+            {user && (
+              <div className="hidden items-center md:flex">
+                <Button
+                  size="sm"
+                  onClick={() => abrirRegistro()}
+                  className="rounded-r-none"
+                  title="Novo lançamento (atalho N)"
+                >
+                  <Plus size={15} weight="bold" aria-hidden="true" />
+                  <span>Registrar</span>
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      aria-label="Mais opções de registro"
+                      className="rounded-l-none border-l border-gold-ink/20 px-2"
+                    >
+                      <CaretDown size={13} weight="bold" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem onClick={() => abrirRegistro()} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <Plus size={15} weight="bold" aria-hidden="true" /> Registrar avulso
+                      </span>
+                      <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">N</kbd>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => abrirLote()} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <ListPlus size={15} weight="duotone" aria-hidden="true" /> Lançar em lote
+                      </span>
+                      <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">L</kbd>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            )}
             <ThemeToggle />
 
             {isLoading ? (
@@ -308,6 +346,20 @@ export function Header() {
           </div>
         </div>
       </header>
+
+      {user && (
+        <div className="fixed bottom-20 right-4 z-30 md:hidden">
+          <Button
+            size="default"
+            onClick={() => abrirRegistro()}
+            aria-label="Registrar lançamento"
+            className="h-11 rounded-full px-4 shadow-lg"
+          >
+            <Plus size={17} weight="bold" aria-hidden="true" />
+            <span>Registrar</span>
+          </Button>
+        </div>
+      )}
 
       {user && (
         <nav

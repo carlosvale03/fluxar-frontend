@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, Fragment } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
     Plus, Download, ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ArrowRightLeft,
-    CreditCard, Receipt, Edit, Trash, ChevronLeft, ChevronRight, CheckCircle, Repeat, Search, X, Inbox, Upload
+    CreditCard, Receipt, Edit, Trash, ChevronLeft, ChevronRight, CheckCircle, Repeat, Search, X, Inbox, Upload, ListPlus
 } from "lucide-react"
 import {
     parseISO,
@@ -53,6 +53,7 @@ import { useAvisoDoSalario } from "@/components/salario/AvisoDoSalario"
 import { MarcaDoVinculo } from "@/components/transactions/marca-do-vinculo"
 import { AcoesDoVinculo, TipoDoGastoRelacionado, VincularTransacaoDialog } from "@/components/transactions/vincular-transacao"
 import { usePlan } from "@/hooks/use-plan"
+import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { urlDaPrincipal } from "@/services/vinculos"
 import Link from "next/link"
 
@@ -186,6 +187,7 @@ export default function TransactionsPage() {
 
   // SALARIO-19: lançar ou efetivar um salário recebido abre o aviso da divisão
   const { conferirSalario, avisoDoSalario } = useAvisoDoSalario()
+  const { abrirRegistro, abrirLote } = useRegistroGlobal()
 
   const handleEdit = (transaction: Transaction) => {
       setTransactionToEdit(transaction)
@@ -516,6 +518,16 @@ export default function TransactionsPage() {
 
   useEffect(() => () => buscaAtual.current?.abort(), [])
 
+  const fetchTransactionsRef = useRef(fetchTransactions)
+  fetchTransactionsRef.current = fetchTransactions
+  useEffect(() => {
+    const aoCriar = () => {
+      void fetchTransactionsRef.current()
+    }
+    window.addEventListener("azimute:transacao-criada", aoCriar)
+    return () => window.removeEventListener("azimute:transacao-criada", aoCriar)
+  }, [])
+
   // AZ-24: chips dos filtros ativos, cada um removível, e "Limpar filtros"
   const aplicarFiltros = (novos: FilterState) => {
       setFilters(novos)
@@ -687,20 +699,24 @@ export default function TransactionsPage() {
               <DropdownMenuContent align="end" className="min-w-[220px]">
                   <DropdownMenuLabel className="label text-muted-foreground">Tipo de lançamento</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => handleOpenForm("INCOME")}>
+                  <DropdownMenuItem onClick={() => abrirRegistro({ aba: "INCOME" })}>
                      <ArrowUpCircle className="mr-2 h-4 w-4 text-inflow" aria-hidden="true" /> Nova entrada
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleOpenForm("EXPENSE")}>
+                  <DropdownMenuItem onClick={() => abrirRegistro({ aba: "EXPENSE" })}>
                      <ArrowDownCircle className="mr-2 h-4 w-4 text-outflow" aria-hidden="true" /> Nova saída
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setIsCardExpenseOpen(true)}>
+                  <DropdownMenuItem onClick={() => abrirRegistro({ aba: "CARD" })}>
                      <CreditCard className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden="true" /> Compra no cartão
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setIsInvoicePaymentOpen(true)}>
                      <Receipt className="mr-2 h-4 w-4 text-muted-foreground" aria-hidden="true" /> Pagar fatura
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setIsTransferOpen(true)}>
+                  <DropdownMenuItem onClick={() => abrirRegistro({ aba: "TRANSFER" })}>
                       <ArrowRightLeft className="mr-2 h-4 w-4 text-info" aria-hidden="true" /> Transferência
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => abrirLote()}>
+                      <ListPlus className="mr-2 h-4 w-4 text-gold-line" aria-hidden="true" /> Lançar em lote (L)
                   </DropdownMenuItem>
               </DropdownMenuContent>
           </DropdownMenu>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import { Budget } from "@/types/budgets"
 import { getBudgets, deleteBudget } from "@/services/budgets"
@@ -83,6 +83,16 @@ function TelaDeOrcamentos() {
   useEffect(() => {
     fetchBudgets()
   }, [selectedMonth, selectedYear])
+
+  const fetchBudgetsRef = useRef(fetchBudgets)
+  fetchBudgetsRef.current = fetchBudgets
+  useEffect(() => {
+    const aoCriar = () => {
+      void fetchBudgetsRef.current()
+    }
+    window.addEventListener("azimute:transacao-criada", aoCriar)
+    return () => window.removeEventListener("azimute:transacao-criada", aoCriar)
+  }, [])
 
   const handlePrevMonth = () => {
     if (selectedMonth === 1) {

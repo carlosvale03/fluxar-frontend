@@ -97,6 +97,14 @@ export default function AccountsPage() {
     fetchAccounts()
   }, [fetchAccounts])
 
+  useEffect(() => {
+    const aoCriar = () => {
+      void fetchAccounts()
+    }
+    window.addEventListener("azimute:transacao-criada", aoCriar)
+    return () => window.removeEventListener("azimute:transacao-criada", aoCriar)
+  }, [fetchAccounts])
+
   const filteredAccounts = accounts.filter(acc => {
       const matchesType = filterTypes.length === 0 || filterTypes.includes(acc.type as AccountType)
       const matchesStatus = statusFilter === "ALL" || (statusFilter === "ACTIVE" ? acc.is_active : !acc.is_active)
