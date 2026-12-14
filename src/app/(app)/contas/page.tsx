@@ -131,9 +131,17 @@ export default function AccountsPage() {
     try {
       setIsLoading(true)
       const data = await accountsService.getAccounts(statusDaBusca)
-      if (busca === ultimaBusca.current) setAccounts(data || [])
-    } catch {
-      if (busca === ultimaBusca.current) toast.error("Não foi possível carregar as contas. Recarregue a página.")
+      const lista = Array.isArray(data)
+        ? data
+        : ((data as { results?: Account[] } | undefined)?.results ?? [])
+      if (busca === ultimaBusca.current) setAccounts(lista)
+    } catch (error) {
+      if (busca === ultimaBusca.current) {
+        tratarErro(error, {
+          mensagemPadrao: "Não foi possível carregar as contas.",
+          tentarDeNovo: fetchAccounts,
+        })
+      }
     } finally {
       if (busca === ultimaBusca.current) setIsLoading(false)
     }
