@@ -37,7 +37,12 @@ vi.mock("@/services/reports", () => ({
   getCalendarReport: vi.fn(),
   getActionCenter: vi.fn().mockResolvedValue(null),
 }))
-vi.mock("@/services/tags", () => ({ getTags: vi.fn(), deleteTag: vi.fn(), getTagInsights: vi.fn() }))
+vi.mock("@/services/tags", () => ({
+  getTags: vi.fn(),
+  getTagsPaginado: vi.fn(),
+  deleteTag: vi.fn(),
+  getTagInsights: vi.fn(),
+}))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/apiClient")>()),
   api: { get: vi.fn().mockResolvedValue({ data: [] }), post: vi.fn() },
@@ -84,7 +89,9 @@ beforeEach(() => {
   r.getMonthlyComparison.mockResolvedValue([])
   r.getTagDistribution.mockResolvedValue({ expense_by_tag: [], income_by_tag: [] } as never)
   r.getCalendarReport.mockResolvedValue({ days: [] } as never)
-  vi.mocked(tags.getTags).mockResolvedValue([{ id: "t1", name: "Viagem", color: "#ff0000" }] as never)
+  const listaTags = [{ id: "t1", name: "Viagem", color: "#ff0000" }]
+  vi.mocked(tags.getTags).mockResolvedValue(listaTags as never)
+  vi.mocked(tags.getTagsPaginado).mockResolvedValue(listaTags as never)
   localStorage.clear()
 })
 

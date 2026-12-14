@@ -38,7 +38,7 @@ import { percentualDaMedia, SEM_HISTORICO } from "@/lib/comparacoes"
 import { formatarMoeda } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
-import { deleteTag, getTagInsights, getTags, getTagsPaginado } from "@/services/tags"
+import { deleteTag, getTagInsights, getTagsPaginado } from "@/services/tags"
 import { Tag as TagType } from "@/types/categories"
 
 // Texto expansível dos exemplos de marcadores
