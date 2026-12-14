@@ -664,7 +664,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
           </p>
         </div>
         {passou > 0 && (
-          <p role="status" className="flex items-center gap-1.5 rounded-r-md border border-border border-l-[3px] border-l-warn bg-card px-3 py-2 text-[13px] font-medium text-warn">
+          <p role="status" className="flex items-center gap-1.5 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-[13px] font-medium text-warn">
             <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             Passou {formatarMoeda(item.exceeded)} do valor do pote
           </p>
@@ -702,31 +702,40 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
   return (
     // Enquanto gera, a janela não fecha, como no desfazer
     <Dialog open={open} onOpenChange={(aberta) => !gerando && onOpenChange(aberta)}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[680px]">
-        {/* Rolagem nativa: o ScrollArea do Radix põe o conteúdo num display: table, que cresce até o texto mais longo e corta a janela */}
-        <div className="max-h-[90vh] overflow-y-auto overflow-x-hidden">
-          <div className="space-y-6 p-6">
-            <DialogHeader className="pr-8">
-              <div className="flex items-start gap-3">
-                {resultado ? (
-                  <CheckCircle2 aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-inflow" />
-                ) : (
-                  <Scissors aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-gold-line" />
-                )}
-                <div className="min-w-0 space-y-0.5 text-left">
-                  <DialogTitle>
-                    {resultado ? "Divisão gerada" : "Revisar a divisão"}
-                  </DialogTitle>
-                  <DialogDescription className="[overflow-wrap:anywhere]">
-                    {resultado
-                      ? `${resultado.receipt.description ?? "Salário"} de ${formatarMoeda(resultado.receipt.amount)}`
-                      : revisao
-                        ? `${revisao.receipt.description} de ${formatarMoeda(revisao.receipt.amount)}, recebido em ${dataCurta(revisao.receipt.date)}`
-                        : "Calculando pelo seu plano"}
-                  </DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
+      <DialogContent
+        size="md"
+        layout="formulario"
+        className="bg-card p-0 text-card-foreground"
+        onInteractOutside={!resultado ? (evento) => evento.preventDefault() : undefined}
+      >
+        <DialogHeader className="space-y-0 rounded-t-none border-b border-border bg-gradient-to-b from-elevated/70 to-card pb-5 pl-6 pr-14 pt-6 sm:rounded-t-2xl">
+          <div className="flex items-start gap-3.5">
+            <span
+              aria-hidden="true"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold-line ring-1 ring-inset ring-gold/20"
+            >
+              {resultado ? (
+                <CheckCircle2 className="size-5 text-inflow" />
+              ) : (
+                <Scissors className="size-5" />
+              )}
+            </span>
+            <div className="min-w-0 flex-1 space-y-1 pt-0.5 text-left">
+              <DialogTitle className="display-m leading-tight text-foreground">
+                {resultado ? "Divisão gerada" : "Revisar a divisão"}
+              </DialogTitle>
+              <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                {resultado
+                  ? `${resultado.receipt.description ?? "Salário"} de ${formatarMoeda(resultado.receipt.amount)}`
+                  : revisao
+                    ? `${revisao.receipt.description} de ${formatarMoeda(revisao.receipt.amount)}, recebido em ${dataCurta(revisao.receipt.date)}`
+                    : "Calculando pelo seu plano"}
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="space-y-6 p-6">
 
             {resultado ? (
               <ResultadoDaDivisao divisao={resultado} onDesfazer={() => onDesfazer(resultado)} onFechar={() => onOpenChange(false)} />
@@ -842,7 +851,6 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                 </Button>
               </>
             )}
-          </div>
         </div>
       </DialogContent>
     </Dialog>

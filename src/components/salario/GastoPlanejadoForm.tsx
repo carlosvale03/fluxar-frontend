@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { CalendarPlus, Trash2 } from "lucide-react"
 import * as z from "zod"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { ModalDeDetalhes } from "@/components/ui/modal-de-detalhes"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { formatarMoeda, maiorQueZero } from "@/lib/dinheiro"
@@ -87,106 +89,116 @@ export function GastoPlanejadoForm({ aberto, onOpenChange, mes, categorias, gast
     }
   }
 
+  if (gasto) {
+    return (
+      <ModalDeDetalhes
+        aberto={aberto}
+        onFechar={() => onOpenChange(false)}
+        titulo="Gasto planejado"
+        descricao="Excluir tira o valor do previsto da categoria neste mês."
+        icone={Trash2}
+        tamanho="sm"
+        acoes={
+          <>
+            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button variant="destructive" disabled={enviando} onClick={excluir}>
+              Excluir
+            </Button>
+          </>
+        }
+      >
+        <div className="flex items-baseline justify-between gap-3 rounded-xl border border-border-subtle bg-elevated/60 p-3.5 text-sm">
+          <span className="font-medium text-foreground">{gasto.description}</span>
+          <span className="value-m">{formatarMoeda(gasto.amount)}</span>
+        </div>
+      </ModalDeDetalhes>
+    )
+  }
+
   return (
-    <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent>
-        {gasto ? (
+    <Form {...form}>
+      <ModalDeFormulario
+        aberto={aberto}
+        onFechar={() => onOpenChange(false)}
+        titulo="Novo gasto planejado"
+        descricao="Um gasto que só acontece neste mês. Ele entra no previsto da categoria."
+        icone={CalendarPlus}
+        tamanho="sm"
+        onSubmit={form.handleSubmit(incluir)}
+        semValidacaoNativa
+        acoes={
           <>
-            <DialogHeader>
-              <DialogTitle>Gasto planejado</DialogTitle>
-              <DialogDescription>Excluir tira o valor do previsto da categoria neste mês.</DialogDescription>
-            </DialogHeader>
-            <div className="flex items-baseline justify-between gap-3 rounded-md bg-elevated p-3 text-sm">
-              <span>{gasto.description}</span>
-              <span className="value-m">{formatarMoeda(gasto.amount)}</span>
-            </div>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancelar
-              </Button>
-              <Button variant="destructive" disabled={enviando} onClick={excluir}>
-                Excluir
-              </Button>
-            </DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={enviando}>
+              Incluir no plano
+            </Button>
           </>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>Novo gasto planejado</DialogTitle>
-              <DialogDescription>Um gasto que só acontece neste mês. Ele entra no previsto da categoria.</DialogDescription>
-            </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(incluir)} className="space-y-4" noValidate>
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Descrição</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Presente da mãe" maxLength={120} {...field} />
-                      </FormControl>
-                      <FormMessage className="text-[13px]" />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="category"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Categoria</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Escolha uma categoria" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent className="max-h-[300px]">
-                          {categorias.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage className="text-[13px]" />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="value"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Valor</FormLabel>
-                      <FormControl>
-                        <MoneyInput
-                          variante="destaque"
-                          value={field.value}
-                          onValueChange={(valor) => field.onChange(valor ?? "")}
-                          onBlur={field.onBlur}
-                          name={field.name}
-                          ref={field.ref}
-                        />
-                      </FormControl>
-                      <FormMessage className="text-[13px]" />
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter>
-                  <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                    Cancelar
-                  </Button>
-                  <Button type="submit" disabled={enviando}>
-                    Incluir no plano
-                  </Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+        }
+      >
+        <div className="space-y-4">
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Descrição</FormLabel>
+                <FormControl>
+                  <Input placeholder="Presente da mãe" maxLength={120} {...field} />
+                </FormControl>
+                <FormMessage className="text-[13px]" />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="category"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Categoria</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Escolha uma categoria" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent className="max-h-[300px]">
+                    {categorias.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage className="text-[13px]" />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="value"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Valor</FormLabel>
+                <FormControl>
+                  <MoneyInput
+                    variante="destaque"
+                    value={field.value}
+                    onValueChange={(valor) => field.onChange(valor ?? "")}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                  />
+                </FormControl>
+                <FormMessage className="text-[13px]" />
+              </FormItem>
+            )}
+          />
+        </div>
+      </ModalDeFormulario>
+    </Form>
   )
 }

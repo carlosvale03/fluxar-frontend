@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { CircleSlash } from "lucide-react"
+import { CircleSlash, SlidersHorizontal } from "lucide-react"
 
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Button } from "@/components/ui/button"
+import { ModalDeDetalhes } from "@/components/ui/modal-de-detalhes"
 import { Skeleton } from "@/components/ui/skeleton"
 import { nomeDoMes } from "@/lib/datas"
 import { formatarMoeda } from "@/lib/dinheiro"
@@ -45,55 +46,57 @@ export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProp
   }, [aberto, mes.year, mes.month])
 
   return (
-    <Sheet open={aberto} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle>Médias de gasto</SheetTitle>
-          <SheetDescription>
-            A média dos 3 últimos meses de cada categoria. Um mês com gasto acima de 3 vezes a mediana fica fora da média. O
-            previsto do mês começa por estes valores.
-          </SheetDescription>
-        </SheetHeader>
-
-        {!dados ? (
-          <div className="mt-6 space-y-2">
-            <Skeleton className="h-14 w-full rounded-md" />
-            <Skeleton className="h-14 w-full rounded-md" />
-          </div>
-        ) : !dados.categories.length ? (
-          <p className="mt-6 text-sm text-muted-foreground">{SEM_PADROES}</p>
-        ) : (
-          <ul aria-label="Médias por categoria" className="mt-6 divide-y divide-border rounded-md border border-border">
-            {dados.categories.map((c) => (
-              <li key={c.category} aria-label={c.category_name} className="space-y-1.5 p-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-[15px] font-semibold">{c.category_name}</span>
-                  <span className="text-[13px] text-muted-foreground">
-                    Média do mês <span className="value-m text-foreground">{formatarMoeda(c.average)}</span>
-                  </span>
-                </div>
-                <p className="text-[13px] text-muted-foreground">{poteDe(c)}</p>
-                <ul aria-label={`Meses de ${c.category_name}`} className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-                  {c.months.map((m) =>
-                    m.excluded ? (
-                      <li key={`${m.year}-${m.month}`} data-fora-da-media="" className="inline-flex items-center gap-1 text-warn">
-                        <CircleSlash aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          {nomeDoMes(m.month)}: <span className="value-m line-through">{formatarMoeda(m.spent)}</span> fora da média
-                        </span>
-                      </li>
-                    ) : (
-                      <li key={`${m.year}-${m.month}`}>
-                        {nomeDoMes(m.month)}: <span className="value-m">{formatarMoeda(m.spent)}</span>
-                      </li>
-                    ),
-                  )}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SheetContent>
-    </Sheet>
+    <ModalDeDetalhes
+      aberto={aberto}
+      onFechar={() => onOpenChange(false)}
+      titulo="Médias de gasto"
+      descricao="A média dos 3 últimos meses de cada categoria. Um mês com gasto acima de 3 vezes a mediana fica fora da média. O previsto do mês começa por estes valores."
+      icone={SlidersHorizontal}
+      tamanho="md"
+      acoes={
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          Fechar
+        </Button>
+      }
+    >
+      {!dados ? (
+        <div className="space-y-2">
+          <Skeleton className="h-14 w-full rounded-md" />
+          <Skeleton className="h-14 w-full rounded-md" />
+        </div>
+      ) : !dados.categories.length ? (
+        <p className="text-sm text-muted-foreground">{SEM_PADROES}</p>
+      ) : (
+        <ul aria-label="Médias por categoria" className="divide-y divide-border rounded-xl border border-border bg-surface">
+          {dados.categories.map((c) => (
+            <li key={c.category} aria-label={c.category_name} className="space-y-1.5 p-3.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-[15px] font-semibold">{c.category_name}</span>
+                <span className="text-[13px] text-muted-foreground">
+                  Média do mês <span className="value-m text-foreground">{formatarMoeda(c.average)}</span>
+                </span>
+              </div>
+              <p className="text-[13px] text-muted-foreground">{poteDe(c)}</p>
+              <ul aria-label={`Meses de ${c.category_name}`} className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+                {c.months.map((m) =>
+                  m.excluded ? (
+                    <li key={`${m.year}-${m.month}`} data-fora-da-media="" className="inline-flex items-center gap-1 text-warn">
+                      <CircleSlash aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        {nomeDoMes(m.month)}: <span className="value-m line-through">{formatarMoeda(m.spent)}</span> fora da média
+                      </span>
+                    </li>
+                  ) : (
+                    <li key={`${m.year}-${m.month}`}>
+                      {nomeDoMes(m.month)}: <span className="value-m">{formatarMoeda(m.spent)}</span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ModalDeDetalhes>
   )
 }

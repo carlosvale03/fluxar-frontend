@@ -485,6 +485,7 @@ export function GestaoDoSalario() {
               onSalvo={planoSalvo}
               onTrocarModelo={() => setTelaDoPlano("escolha")}
               onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+              onContaCriada={carregarOpcoes}
             />
           )}
         </div>
@@ -643,6 +644,7 @@ export function GestaoDoSalario() {
         categorias={categorias}
         salvas={plano?.salary_categories ?? null}
         onSalvas={categoriasSalvas}
+        onCategoriaCriada={carregarOpcoes}
       />
 
       <RevisaoDaDivisao
