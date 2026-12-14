@@ -374,15 +374,22 @@ export default function ReportsPage() {
     </DropdownMenu>
   )
 
+  const supportsInView = typeof window !== "undefined" && "IntersectionObserver" in window
   const atoProps = (indice: number) =>
     reduced
       ? {}
-      : {
-          initial: { opacity: 0, y: 12 },
-          whileInView: { opacity: 1, y: 0 },
-          viewport: { once: true, amount: 0.08 as const },
-          transition: { duration: 0.35, delay: indice * 0.06, ease: "easeOut" as const },
-        }
+      : supportsInView
+        ? {
+            initial: { opacity: 0, y: 12 },
+            whileInView: { opacity: 1, y: 0 },
+            viewport: { once: true, amount: 0.08 as const },
+            transition: { duration: 0.35, delay: indice * 0.06, ease: "easeOut" as const },
+          }
+        : {
+            initial: { opacity: 0, y: 12 },
+            animate: { opacity: 1, y: 0 },
+            transition: { duration: 0.35, delay: indice * 0.06, ease: "easeOut" as const },
+          }
 
   return (
     <div className="mx-auto w-full max-w-[1240px] space-y-6 px-4 py-6 md:px-6 md:py-8">

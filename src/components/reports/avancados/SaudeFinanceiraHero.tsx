@@ -36,7 +36,7 @@ export function SaudeFinanceiraHero({
   const [mostrarMemoria, setMostrarMemoria] = useState(false)
 
   if (hasError) {
-    return <ErroDoBloco titulo="Saúde financeira" onTentarDeNovo={onRetry} />
+    return <ErroDoBloco titulo="Saúde financeira" onTentarDeNovo={onRetry ?? (() => {})} />
   }
 
   const score = Math.max(0, Math.min(100, summary?.financial_score ?? 0))

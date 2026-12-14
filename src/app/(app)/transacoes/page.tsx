@@ -397,6 +397,9 @@ export default function TransactionsPage() {
   const rotuloSeguinte = viewMode === "WEEK" ? "Próxima semana" : viewMode === "YEAR" ? "Próximo ano" : "Próximo mês"
 
   // Handle URL parameter changes after initial mount
+  const searchParamsKey = searchParams.toString()
+  const lastSearchParamsKeyRef = useRef(searchParamsKey)
+
   useEffect(() => {
       const category = searchParams.get("category")
       const urlCategoryIds = searchParams.getAll("categoryId").filter(Boolean)
@@ -409,18 +412,21 @@ export default function TransactionsPage() {
       const urlStatus = urlStatusRaw === "PENDING" || urlStatusRaw === "COMPLETED" ? urlStatusRaw : undefined
       const searchVal = searchParams.get("search")
 
-      if (urlTagIds.length > 0 || urlWithoutTag || urlLinked || urlDateBasis || urlStatus || urlCategoryIds.length > 0 || urlClassIds.length > 0) {
-          setFilters(prev => ({
-              ...prev,
-              ...(urlCategoryIds.length > 0 ? { categoryIds: urlCategoryIds } : {}),
-              ...(urlClassIds.length > 0 ? { classIds: urlClassIds } : {}),
-              ...(urlTagIds.length > 0 ? { tagIds: urlTagIds } : {}),
-              without_tag: urlWithoutTag,
-              linked: urlLinked,
-              date_basis: urlDateBasis,
-              status: urlStatus,
-          }))
-          setPage(1)
+      if (lastSearchParamsKeyRef.current !== searchParamsKey) {
+          lastSearchParamsKeyRef.current = searchParamsKey
+          if (urlTagIds.length > 0 || urlWithoutTag || urlLinked || urlDateBasis || urlStatus || urlCategoryIds.length > 0 || urlClassIds.length > 0) {
+              setFilters(prev => ({
+                  ...prev,
+                  ...(urlCategoryIds.length > 0 ? { categoryIds: urlCategoryIds } : {}),
+                  ...(urlClassIds.length > 0 ? { classIds: urlClassIds } : {}),
+                  ...(urlTagIds.length > 0 ? { tagIds: urlTagIds } : {}),
+                  without_tag: urlWithoutTag,
+                  linked: urlLinked,
+                  date_basis: urlDateBasis,
+                  status: urlStatus,
+              }))
+              setPage(1)
+          }
       }
 
       if (category && (category === "sem_categoria" || categories.length > 0)) {
@@ -464,7 +470,7 @@ export default function TransactionsPage() {
       } else if (searchVal) {
           setSearch(searchVal)
       }
-  }, [searchParams, categories]) // Adicionado categories como dependência para o fallback funcionar
+  }, [searchParamsKey, categories]) // Adicionado categories como dependência para o fallback funcionar
 
   const handleConfirm = async (transaction: Transaction) => {
       try {
