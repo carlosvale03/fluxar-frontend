@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowLeft, ArrowRight, Check } from "lucide-react"
+import { ArrowLeft, Check } from "lucide-react"
 
 import { Zimi } from "@/components/brand/zimi"
 import { EditorDoPlano, type ParteInicial } from "@/components/salario/EditorDoPlano"
@@ -24,16 +24,17 @@ interface WizardDePrimeiroUsoProps {
   dividirDepois: string | null
   onSalvo: (plano: PlanoDoSalario) => void
   onContaCriada: () => Promise<void> | void
+  onAbrirCategorias?: () => void
 }
 
 const PASSOS = [
-  { numero: 1, titulo: "Quanto você ganha" },
-  { numero: 2, titulo: "Modelo de divisão" },
-  { numero: 3, titulo: "Onde guardar cada pote" },
+  { numero: 1, titulo: "Salário e modelo" },
+  { numero: 2, titulo: "Contas de cada pote" },
 ] as const
 
-// Fluxo guiado de 1º uso (!temPlano): 1 decisão clara por vez, sem exibir
-// etapas vazias abaixo.
+// Fluxo guiado de 1º uso (!temPlano): 2 passos focados.
+// Passo 1 mostra o salário mensal (opcional) simulando em tempo real os
+// valores em reais de cada modelo pronto; Passo 2 escolhe as contas e salva.
 export function WizardDePrimeiroUso({
   modelos,
   referencias,
@@ -42,6 +43,7 @@ export function WizardDePrimeiroUso({
   dividirDepois,
   onSalvo,
   onContaCriada,
+  onAbrirCategorias,
 }: WizardDePrimeiroUsoProps) {
   const sugestaoInicial =
     referencias?.month_salary?.amount ??
@@ -49,7 +51,7 @@ export function WizardDePrimeiroUso({
       ? referencias.history.salary_average
       : "")
 
-  const [passo, setPasso] = useState<1 | 2 | 3>(1)
+  const [passo, setPasso] = useState<1 | 2>(1)
   const [salarioDigitado, setSalarioDigitado] = useState<string>(sugestaoInicial)
   const [salarioTocado, setSalarioTocado] = useState(false)
   const [modeloSelecionado, setModeloSelecionado] = useState<ModeloDeDivisao | null>(null)
@@ -67,7 +69,7 @@ export function WizardDePrimeiroUso({
     setModeloSelecionado(modelo)
     setPartes(modelo.parts)
     setVersaoEditor((v) => v + 1)
-    setPasso(3)
+    setPasso(2)
   }
 
   return (
@@ -75,13 +77,12 @@ export function WizardDePrimeiroUso({
       {dividirDepois && (
         <Alert variant="info" role="status">
           <AlertDescription>
-            Monte seu plano rápido abaixo. Assim que salvar, abrimos a revisão da divisão da sua entrada.
+            Escolha um modelo e salve o seu plano. Em seguida, a revisão da divisão abre.
           </AlertDescription>
         </Alert>
       )}
 
-      {/* Barra de progresso do wizard */}
-      <ol aria-label="Passos da configuração inicial" className="grid grid-cols-3 gap-2">
+      <ol aria-label="Passos da configuração inicial" className="grid grid-cols-2 gap-2">
         {PASSOS.map((item) => {
           const concluido = passo > item.numero
           const atual = passo === item.numero
@@ -109,63 +110,43 @@ export function WizardDePrimeiroUso({
 
       <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
         {passo === 1 && (
-          <div className="mx-auto max-w-lg space-y-6 py-2">
-            <div className="flex items-start gap-3.5">
-              <div className="shrink-0">
-                <Zimi estado="boas-vindas" tamanho={56} interativo ignorarPreferencia />
+          <div className="space-y-6">
+            <div className="flex flex-col justify-between gap-4 rounded-xl bg-surface p-4 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3">
+                <div className="shrink-0">
+                  <Zimi estado="boas-vindas" tamanho={52} interativo ignorarPreferencia />
+                </div>
+                <div className="space-y-0.5">
+                  <h2 className="text-[16px] font-semibold">Vamos dividir seu salário em potes</h2>
+                  <p className="text-[13px] leading-relaxed text-fg-secondary">
+                    Informe quanto você ganha por mês (opcional) para ver os valores em reais em cada modelo.
+                  </p>
+                  {onAbrirCategorias && (
+                    <button
+                      type="button"
+                      onClick={onAbrirCategorias}
+                      className="text-[13px] font-medium text-fg-secondary underline-offset-4 hover:text-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Categorias de salário
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="space-y-1">
-                <h2 className="font-display text-[20px] font-semibold leading-tight">
-                  Quanto você recebe por mês, em média?
-                </h2>
-                <p className="text-[14px] leading-relaxed text-fg-secondary">
-                  Pode ser um valor aproximado. Uso isso apenas para mostrar quanto vai para cada pote em reais.
-                </p>
+              <div className="w-full shrink-0 space-y-1 sm:w-52">
+                <label htmlFor="salario-inicial-wizard" className="text-[12px] font-medium text-fg-secondary">
+                  Quanto você ganha (opcional)
+                </label>
+                <MoneyInput
+                  id="salario-inicial-wizard"
+                  variante="compacto"
+                  value={salarioEfetivo}
+                  onValueChange={(valor) => {
+                    setSalarioTocado(true)
+                    setSalarioDigitado(valor ?? "")
+                  }}
+                  className="h-10 tabular-nums"
+                />
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="salario-inicial-wizard" className="text-[14px] font-medium">
-                Salário mensal aproximado
-              </label>
-              <MoneyInput
-                id="salario-inicial-wizard"
-                value={salarioEfetivo}
-                onValueChange={(valor) => {
-                  setSalarioTocado(true)
-                  setSalarioDigitado(valor ?? "")
-                }}
-                className="h-12 text-lg tabular-nums"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setSalarioTocado(true)
-                  setSalarioDigitado("")
-                  setPasso(2)
-                }}
-              >
-                Pular esta etapa
-              </Button>
-              <Button type="button" className="h-10 px-5" onClick={() => setPasso(2)}>
-                Ver modelos recomendados
-                <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {passo === 2 && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-2">
-              <Button type="button" variant="ghost" className="h-9 px-2.5" onClick={() => setPasso(1)}>
-                <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Ajustar salário
-              </Button>
             </div>
 
             {modelos === null ? (
@@ -181,10 +162,10 @@ export function WizardDePrimeiroUso({
           </div>
         )}
 
-        {passo === 3 && (
+        {passo === 2 && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <Button type="button" variant="ghost" className="h-9 px-2.5" onClick={() => setPasso(2)}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button type="button" variant="ghost" className="h-9 px-2.5" onClick={() => setPasso(1)}>
                 <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 Trocar modelo
               </Button>
@@ -202,7 +183,7 @@ export function WizardDePrimeiroUso({
               referencias={referencias}
               salarioDoMes={salarioSimulado}
               onSalvo={onSalvo}
-              onTrocarModelo={() => setPasso(2)}
+              onTrocarModelo={() => setPasso(1)}
               onContaCriada={onContaCriada}
             />
           </div>

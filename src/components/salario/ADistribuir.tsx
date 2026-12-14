@@ -96,19 +96,22 @@ function Pilula({ categoria, potes, editavel, ocupada, mes, onPlano, onAceitar, 
             )}
           </>
         ) : editavel ? (
-          <EscolhaDoPote
-            categoria={{ id: categoria.category, name: nome }}
-            potes={potes}
-            atual={undefined}
-            mes={mes}
-            onPlano={onPlano}
-            onMovida={onMudou}
-          >
-            <Button variant="outline" className="h-9 gap-1 px-3 text-[13px]" aria-haspopup="listbox">
-              Escolher pote
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </EscolhaDoPote>
+          <>
+            <span>Sem sugestão</span>
+            <EscolhaDoPote
+              categoria={{ id: categoria.category, name: nome }}
+              potes={potes}
+              atual={undefined}
+              mes={mes}
+              onPlano={onPlano}
+              onMovida={onMudou}
+            >
+              <Button variant="outline" className="h-9 gap-1 px-3 text-[13px]" aria-haspopup="listbox">
+                Escolher pote
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </EscolhaDoPote>
+          </>
         ) : (
           <span>Sem sugestão</span>
         )}

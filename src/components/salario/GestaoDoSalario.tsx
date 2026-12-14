@@ -437,6 +437,7 @@ export function GestaoDoSalario() {
             dividirDepois={dividirDepois}
             onSalvo={planoSalvo}
             onContaCriada={carregarOpcoes}
+            onAbrirCategorias={() => setReceitasAbertas(true)}
           />
         ) : (
           <>
