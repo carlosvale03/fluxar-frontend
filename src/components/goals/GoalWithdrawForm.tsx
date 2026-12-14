@@ -1,18 +1,14 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
-import { ArrowRight } from "lucide-react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { ArrowDownLeft, ArrowRight, Plus } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog"
+import { toast } from "sonner"
+
+import { AccountFormDialog } from "@/components/accounts/account-form-dialog"
+import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,6 +19,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { MoneyInput } from "@/components/ui/money-input"
 import {
   Select,
@@ -31,35 +28,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Cofrinho, Goal, GoalWithdrawData, SALDO_LIVRE } from "@/types/goals"
-import { Account } from "@/types/accounts"
-import { goalsService } from "@/services/goals"
-import { accountsService } from "@/services/accounts"
-import { toast } from "sonner"
-import { formatCurrency } from "@/lib/utils"
-import { formatarMoeda, maiorQueZero, paraCentavos } from "@/lib/dinheiro"
 import { hojeNaApi } from "@/lib/datas"
+import { formatarMoeda, maiorQueZero, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
+import { resolverInstituicao } from "@/lib/instituicoes"
+import { accountsService } from "@/services/accounts"
+import { goalsService } from "@/services/goals"
+import { Account } from "@/types/accounts"
+import { Cofrinho, Goal, GoalWithdrawData, SALDO_LIVRE } from "@/types/goals"
 
 // CONTRATO-16: o saldo da meta chega como texto; a comparação é em centavos
-const withdrawSchema = (maxAmount: string) => z.object({
-  amount: z.string()
-    .refine((val) => {
-      // CONTRATO-17 e CONTRATO-19: o MoneyInput lê o valor por AD-009 e
-      // entrega o texto decimal ("1500.00") que vai à API
-      return maiorQueZero(val);
-    }, {
-      message: "O valor precisa ser maior que zero.",
-    })
-    .refine((val) => paraCentavos(val) <= paraCentavos(maxAmount), {
-      message: `O resgate vai até ${formatarMoeda(maxAmount)}, o valor guardado neste destino.`,
-    }),
-  account_to: z.string().min(1, "Escolha a conta que recebe o valor."),
-})
+const withdrawSchema = (maxAmount: string) =>
+  z.object({
+    amount: z
+      .string()
+      .refine(
+        (val) => {
+          // CONTRATO-17 e CONTRATO-19: o MoneyInput lê o valor por AD-009 e
+          // entrega o texto decimal ("1500.00") que vai à API
+          return maiorQueZero(val)
+        },
+        {
+          message: "O valor precisa ser maior que zero.",
+        }
+      )
+      .refine((val) => paraCentavos(val) <= paraCentavos(maxAmount), {
+        message: `O resgate vai até ${formatarMoeda(maxAmount)}, o valor guardado neste destino.`,
+      }),
+    account_to: z.string().min(1, "Escolha a conta que recebe o valor."),
+  })
 
 type WithdrawFormValues = {
-  amount: string;
-  account_to: string;
+  amount: string
+  account_to: string
 }
 
 interface GoalWithdrawFormProps {
@@ -71,11 +72,21 @@ interface GoalWithdrawFormProps {
   onSuccess: () => void
 }
 
-export function GoalWithdrawForm({ goal, cofrinho, open, onOpenChange, onSuccess }: GoalWithdrawFormProps) {
+export function GoalWithdrawForm({
+  goal,
+  cofrinho,
+  open,
+  onOpenChange,
+  onSuccess,
+}: GoalWithdrawFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [accounts, setAccounts] = useState<Account[]>([])
+  const [isAccountFormOpen, setIsAccountFormOpen] = useState(false)
 
-  const currentSchema = useMemo(() => withdrawSchema(goal?.current_amount || "0.00"), [goal?.current_amount])
+  const currentSchema = useMemo(
+    () => withdrawSchema(goal?.current_amount ?? "0.00"),
+    [goal?.current_amount]
+  )
 
   const form = useForm<WithdrawFormValues>({
     resolver: zodResolver(currentSchema),
@@ -85,29 +96,47 @@ export function GoalWithdrawForm({ goal, cofrinho, open, onOpenChange, onSuccess
     },
   })
 
-  useEffect(() => {
-    if (open) {
-      fetchAccounts()
-      form.reset()
-    }
-  }, [open, form])
-
-  const fetchAccounts = async () => {
+  const fetchAccounts = useCallback(async (): Promise<Account[]> => {
     try {
-      const data = await accountsService.getAccounts()
-      // Filtramos para não mostrar o próprio cofrinho da meta como destino (opcional, mas evita confusão)
-      const filtered = data.filter((acc: Account) => acc.id !== goal?.account && acc.is_active !== false)
+      const raw = await accountsService.getAccounts()
+      const lista = Array.isArray(raw)
+        ? raw
+        : ((raw as unknown as { results?: Account[] } | null)?.results ?? [])
+      const filtered = lista.filter(
+        (acc: Account) => acc.id !== goal?.account && acc.is_active !== false
+      )
       setAccounts(filtered)
+      return filtered
     } catch (error) {
       // CONTRATO-33: nenhuma falha silenciosa
-      tratarErro(error, { mensagemPadrao: "Não foi possível carregar as contas. Tente de novo.", tentarDeNovo: fetchAccounts })
+      tratarErro(error, {
+        mensagemPadrao: "Não foi possível carregar as contas. Tente de novo.",
+        tentarDeNovo: fetchAccounts,
+      })
+      return []
+    }
+  }, [goal?.account])
+
+  useEffect(() => {
+    if (open) {
+      void fetchAccounts()
+      form.reset({ amount: "", account_to: "" })
+    }
+  }, [open, form, fetchAccounts])
+
+  const handleAccountCreated = async () => {
+    const idsAntes = new Set(accounts.map((a) => a.id))
+    const atualizadas = await fetchAccounts()
+    const nova = atualizadas.find((a) => !idsAntes.has(a.id))
+    if (nova) {
+      form.setValue("account_to", nova.id, { shouldValidate: true })
     }
   }
 
   const handleWithdrawAll = () => {
     if (goal?.current_amount) {
-      form.setValue('amount', goal.current_amount)
-      form.trigger('amount')
+      form.setValue("amount", goal.current_amount)
+      void form.trigger("amount")
     }
   }
 
@@ -144,107 +173,151 @@ export function GoalWithdrawForm({ goal, cofrinho, open, onOpenChange, onSuccess
   const destino = form.watch("account_to")
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-[460px]">
-        <DialogHeader className="space-y-1 border-b border-border p-6">
-          <DialogTitle>Resgatar dinheiro</DialogTitle>
-          <DialogDescription>
-            Retire um valor do destino <span className="font-medium text-foreground">{goal?.name}</span>.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="custom-scrollbar max-h-[75vh] overflow-y-auto px-6 py-6">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <FormField
-                control={form.control}
-                name="account_to"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Conta que recebe</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger className="h-auto min-h-9 py-2">
-                          <SelectValue placeholder="Escolha para onde vai o dinheiro" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={SALDO_LIVRE}>Saldo livre do cofrinho</SelectItem>
-                        {accounts.map((account) => (
-                          <SelectItem key={account.id} value={account.id}>
+    <>
+      <Form {...form}>
+        <ModalDeFormulario
+          aberto={open}
+          onFechar={() => onOpenChange(false)}
+          titulo="Resgatar dinheiro"
+          descricao={
+            goal ? `Retire um valor do destino ${goal.name}.` : "Registrar resgate do destino."
+          }
+          icone={ArrowDownLeft}
+          tamanho="sm"
+          onSubmit={form.handleSubmit(onSubmit)}
+          semValidacaoNativa
+          dispensavel={false}
+          acoes={
+            <>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" loading={isLoading}>
+                Registrar resgate
+              </Button>
+            </>
+          }
+        >
+          <FormField
+            control={form.control}
+            name="account_to"
+            render={({ field }) => (
+              <FormItem>
+                <div className="flex items-center justify-between gap-2">
+                  <FormLabel>Conta que recebe</FormLabel>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={() => setIsAccountFormOpen(true)}
+                    className="h-auto gap-1 p-0 text-xs text-gold-line"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Nova conta
+                  </Button>
+                </div>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <FormControl>
+                    <SelectTrigger className="h-auto min-h-10 py-2">
+                      <SelectValue placeholder="Escolha para onde vai o dinheiro" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value={SALDO_LIVRE}>Saldo livre do cofrinho</SelectItem>
+                    {accounts.map((account) => {
+                      const inst = resolverInstituicao(account.institution, account.name)
+                      return (
+                        <SelectItem key={account.id} value={account.id}>
+                          <div className="flex items-center gap-2.5">
+                            <LogoInstituicao
+                              instituicao={inst}
+                              corFallback={account.color}
+                              tipoConta={account.type}
+                              tamanho="xs"
+                            />
                             <div className="flex flex-col">
                               <span className="font-medium">{account.name}</span>
-                              <span className="text-xs text-muted-foreground">Saldo: {formatCurrency(account.balance)}</span>
+                              <span className="text-xs text-muted-foreground">
+                                Saldo: {formatarMoeda(account.balance)}
+                              </span>
                             </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                          </div>
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-              <FormField
-                control={form.control}
-                name="amount"
-                render={({ field }) => (
-                  <FormItem>
-                    <div className="flex items-end justify-between gap-3">
-                      <FormLabel>Valor do resgate</FormLabel>
-                      <Button type="button" variant="link" className="h-auto p-0" onClick={handleWithdrawAll}>
-                        Resgatar tudo
-                      </Button>
-                    </div>
-                    <FormControl>
-                      <MoneyInput
-                        name={field.name}
-                        ref={field.ref}
-                        variante="destaque"
-                        value={field.value}
-                        onValueChange={(valor) => field.onChange(valor ?? "")}
-                        onBlur={field.onBlur}
-                      />
-                    </FormControl>
-                    {/* META-17 e META-18: o resgate vai até o valor da meta e, para outra conta, até o saldo do cofrinho */}
-                    <div className="flex flex-wrap gap-2">
-                      <Badge variant="secondary">{`No destino: ${formatarMoeda(goal?.current_amount || "0.00")}`}</Badge>
-                      {cofrinho && <Badge variant="secondary">{`No cofrinho: ${formatarMoeda(cofrinho.balance)}`}</Badge>}
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div className="space-y-3 rounded-md border border-border bg-elevated p-4">
-                <p className="label text-muted-foreground">Resumo do movimento</p>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs text-muted-foreground">Origem</p>
-                    <p className="truncate text-sm font-medium">{goal?.name}</p>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <div className="min-w-0 flex-1 text-right">
-                    <p className="text-xs text-muted-foreground">Conta que recebe</p>
-                    <p className="truncate text-sm font-medium">
-                      {destino === SALDO_LIVRE ? "Saldo livre" : accounts.find((a) => a.id === destino)?.name || "Escolha a conta"}
-                    </p>
-                  </div>
+          <FormField
+            control={form.control}
+            name="amount"
+            render={({ field }) => (
+              <FormItem>
+                <div className="flex items-end justify-between gap-3">
+                  <FormLabel>Valor do resgate</FormLabel>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0 text-xs"
+                    onClick={handleWithdrawAll}
+                  >
+                    Resgatar tudo
+                  </Button>
                 </div>
-              </div>
+                <FormControl>
+                  <MoneyInput
+                    name={field.name}
+                    ref={field.ref}
+                    variante="destaque"
+                    value={field.value}
+                    onValueChange={(valor) => field.onChange(valor ?? "")}
+                    onBlur={field.onBlur}
+                  />
+                </FormControl>
+                {/* META-17 e META-18: o resgate vai até o valor da meta e, para outra conta, até o saldo do cofrinho */}
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="secondary">{`No destino: ${formatarMoeda(goal?.current_amount ?? "0.00")}`}</Badge>
+                  {cofrinho && (
+                    <Badge variant="secondary">{`No cofrinho: ${formatarMoeda(cofrinho.balance)}`}</Badge>
+                  )}
+                </div>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                  Cancelar
-                </Button>
-                <Button type="submit" loading={isLoading}>
-                  Registrar resgate
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </div>
-      </DialogContent>
-    </Dialog>
+          <div className="space-y-3 rounded-xl border border-border-subtle bg-elevated/70 p-4">
+            <p className="label text-muted-foreground">Resumo do movimento</p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">Origem</p>
+                <p className="truncate text-sm font-medium">{goal?.name}</p>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0 flex-1 text-right">
+                <p className="text-xs text-muted-foreground">Conta que recebe</p>
+                <p className="truncate text-sm font-medium">
+                  {destino === SALDO_LIVRE
+                    ? "Saldo livre"
+                    : accounts.find((a) => a.id === destino)?.name ?? "Escolha a conta"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </ModalDeFormulario>
+      </Form>
+
+      {isAccountFormOpen && (
+        <AccountFormDialog
+          open={isAccountFormOpen}
+          onOpenChange={setIsAccountFormOpen}
+          onSuccess={() => void handleAccountCreated()}
+        />
+      )}
+    </>
   )
 }

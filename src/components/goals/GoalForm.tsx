@@ -9,6 +9,7 @@ import {
   ChevronsUpDown,
   ImagePlus,
   Search,
+  Target,
 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -21,14 +22,6 @@ import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
   Form,
   FormControl,
   FormField,
@@ -37,6 +30,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { ModalDeFormulario, SecaoDoFormulario } from "@/components/ui/modal-de-formulario"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -298,32 +292,152 @@ export function GoalForm({ open, onOpenChange, onSuccess, initialData }: GoalFor
   const cofrinhoVinculado = piggyBanks.find((b) => String(b.id) === String(initialData?.account))
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-[520px]">
-        <DialogHeader className="space-y-1 border-b border-border p-6">
-          <DialogTitle>{initialData ? "Editar destino" : "Novo destino"}</DialogTitle>
-          <DialogDescription>
-            Defina o valor, o prazo e o cofrinho, a conta onde o dinheiro fica.
-          </DialogDescription>
-        </DialogHeader>
+    <Form {...form}>
+      <ModalDeFormulario
+        aberto={open}
+        onFechar={() => onOpenChange(false)}
+        titulo={initialData ? "Editar destino" : "Novo destino"}
+        descricao="Defina o valor, o prazo e o cofrinho, a conta onde o dinheiro fica."
+        icone={Target}
+        tamanho="md"
+        onSubmit={form.handleSubmit(onSubmit)}
+        semValidacaoNativa
+        dispensavel={false}
+        acoes={
+          <>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={isLoading}>
+              {initialData ? "Salvar destino" : "Criar destino"}
+            </Button>
+          </>
+        }
+      >
+        {/* Seção 1: o objetivo */}
+        <SecaoDoFormulario titulo="Informações básicas" className="space-y-4">
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Nome do destino</FormLabel>
+                <FormControl>
+                  <Input placeholder="Ex.: Viagem de férias 2026" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-        <div className="custom-scrollbar max-h-[68vh] overflow-y-auto px-6 py-6">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-              {/* Seção 1: o objetivo */}
-              <section className="space-y-4">
-                <h3 className="label text-muted-foreground">Informações básicas</h3>
+          {/* Valor alvo em destaque ocupa linha própria para alinhamento limpo */}
+          <FormField
+            control={form.control}
+            name="target_amount"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Valor alvo</FormLabel>
+                <FormControl>
+                  <MoneyInput
+                    name={field.name}
+                    ref={field.ref}
+                    variante="destaque"
+                    value={field.value}
+                    onValueChange={(valor) => field.onChange(valor ?? "")}
+                    onBlur={field.onBlur}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
+          <FormField
+            control={form.control}
+            name="target_date"
+            render={({ field }) => (
+              <FormItem className="flex flex-col">
+                <FormLabel>Prazo</FormLabel>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <FormControl>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={cn(
+                          "w-full justify-between border-border-input px-3 font-normal",
+                          !field.value && "text-muted-foreground"
+                        )}
+                      >
+                        {field.value ? (
+                          <span className="value-m">
+                            {format(field.value, "MM/yyyy", { locale: ptBR })}
+                          </span>
+                        ) : (
+                          <span>Opcional</span>
+                        )}
+                        <CalendarIcon className="text-muted-foreground" aria-hidden="true" />
+                      </Button>
+                    </FormControl>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="end">
+                    <Calendar
+                      mode="single"
+                      selected={field.value ?? undefined}
+                      onSelect={field.onChange}
+                      disabled={(date) => date < new Date()}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </FormItem>
+            )}
+          />
+        </SecaoDoFormulario>
+
+        {/* Seção 2: o cofrinho */}
+        <SecaoDoFormulario titulo="Cofrinho" className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">
+              {initialData
+                ? "Conta vinculada a este destino."
+                : "Crie um cofrinho novo ou vincule a um existente."}
+            </span>
+            <LogoInstituicao
+              instituicao={previaInstituicao}
+              corFallback={selectedColor}
+              tipoConta={AccountType.PIGGY_BANK}
+              tamanho="xs"
+            />
+          </div>
+
+          {!initialData ? (
+            <Tabs
+              value={cofrinhoType}
+              onValueChange={(val) => {
+                const next = val as "new" | "existing"
+                setCofrinhoType(next)
+                if (next === "existing" && piggyBanks.length === 0 && !isLoadingPiggyBanks) {
+                  void fetchPiggyBanks()
+                }
+              }}
+              className="w-full"
+            >
+              <TabsList className="mb-4 grid w-full grid-cols-2">
+                <TabsTrigger value="new">Novo cofrinho</TabsTrigger>
+                <TabsTrigger value="existing">Usar existente</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="new" className="space-y-4">
                 <FormField
                   control={form.control}
-                  name="name"
+                  name="cofrinho_name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nome do destino</FormLabel>
+                      <FormLabel>Nome do cofrinho</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ex.: Viagem de férias 2026" {...field} />
+                        <Input placeholder="Ex.: Cofrinho viagem" {...field} />
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
@@ -331,436 +445,313 @@ export function GoalForm({ open, onOpenChange, onSuccess, initialData }: GoalFor
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
-                    name="target_amount"
+                    name="institution"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Valor alvo</FormLabel>
-                        <FormControl>
-                          <MoneyInput
-                            name={field.name}
-                            ref={field.ref}
-                            variante="destaque"
-                            value={field.value}
-                            onValueChange={(valor) => field.onChange(valor ?? "")}
-                            onBlur={field.onBlur}
-                          />
-                        </FormControl>
-                        <FormMessage />
+                        <FormLabel>Instituição</FormLabel>
+                        <Popover open={instituicaoAberta} onOpenChange={setInstituicaoAberta} modal>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                role="combobox"
+                                aria-expanded={instituicaoAberta}
+                                className="w-full justify-between px-3 font-normal"
+                              >
+                                <span className="flex min-w-0 items-center gap-2">
+                                  {instituicaoEscolhida ? (
+                                    <>
+                                      <LogoInstituicao
+                                        instituicao={instituicaoEscolhida}
+                                        tamanho="xs"
+                                      />
+                                      <span className="truncate">{instituicaoEscolhida.nome}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Building
+                                        className="h-4 w-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                      />
+                                      <span className="truncate text-muted-foreground">
+                                        Outro / Sem instituição
+                                      </span>
+                                    </>
+                                  )}
+                                </span>
+                                <ChevronsUpDown
+                                  className="ml-2 h-4 w-4 shrink-0 opacity-50"
+                                  aria-hidden="true"
+                                />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent align="start" className="w-[300px] p-0 sm:w-[320px]">
+                            <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+                              <Search
+                                className="h-4 w-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              <Input
+                                value={buscaInstituicao}
+                                onChange={(e) => setBuscaInstituicao(e.target.value)}
+                                placeholder="Buscar banco, código ou benefício..."
+                                aria-label="Buscar instituição"
+                                className="h-7 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                              />
+                            </div>
+                            <div className="max-h-[240px] space-y-0.5 overflow-y-auto p-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  field.onChange("other")
+                                  setInstituicaoAberta(false)
+                                }}
+                                className={cn(
+                                  "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-elevated",
+                                  (!field.value || field.value === "other") &&
+                                    "bg-elevated font-medium"
+                                )}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <Building
+                                    className="h-4 w-4 text-muted-foreground"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Outro / Sem instituição</span>
+                                </span>
+                                {(!field.value || field.value === "other") && (
+                                  <Check
+                                    className="h-4 w-4 text-gold-line"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </button>
+
+                              {instituicoesFiltradas.length === 0 ? (
+                                <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                                  Nenhuma instituição encontrada.
+                                </p>
+                              ) : (
+                                instituicoesFiltradas.map((inst) => {
+                                  const selecionada = instituicaoEscolhida?.id === inst.id
+                                  return (
+                                    <button
+                                      key={inst.id}
+                                      type="button"
+                                      onClick={() => {
+                                        field.onChange(inst.id)
+                                        form.setValue("color", inst.cor)
+                                        setInstituicaoAberta(false)
+                                      }}
+                                      className={cn(
+                                        "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-elevated",
+                                        selecionada && "bg-elevated font-medium"
+                                      )}
+                                    >
+                                      <span className="flex min-w-0 items-center gap-2.5">
+                                        <LogoInstituicao instituicao={inst} tamanho="xs" />
+                                        <span className="truncate">{inst.nome}</span>
+                                      </span>
+                                      <span className="flex shrink-0 items-center gap-1.5">
+                                        {inst.compe && (
+                                          <span className="font-mono text-[11px] text-muted-foreground">
+                                            {inst.compe}
+                                          </span>
+                                        )}
+                                        {selecionada && (
+                                          <Check
+                                            className="h-4 w-4 text-gold-line"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </span>
+                                    </button>
+                                  )
+                                })
+                              )}
+                            </div>
+                          </PopoverContent>
+                        </Popover>
                       </FormItem>
                     )}
                   />
 
                   <FormField
                     control={form.control}
-                    name="target_date"
+                    name="color"
                     render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Prazo</FormLabel>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                className={cn(
-                                  "w-full justify-between border-border-input px-3 font-normal",
-                                  !field.value && "text-muted-foreground"
-                                )}
-                              >
-                                {field.value ? (
-                                  <span className="value-m">
-                                    {format(field.value, "MM/yyyy", { locale: ptBR })}
-                                  </span>
-                                ) : (
-                                  <span>Opcional</span>
-                                )}
-                                <CalendarIcon className="text-muted-foreground" aria-hidden="true" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="end">
-                            <Calendar
-                              mode="single"
-                              selected={field.value ?? undefined}
-                              onSelect={field.onChange}
-                              disabled={(date) => date < new Date()}
-                              initialFocus
+                      <FormItem>
+                        <FormLabel>Cor</FormLabel>
+                        <FormControl>
+                          <div className="flex gap-2">
+                            {/* A cor do cofrinho é dado do usuário */}
+                            <div
+                              className="relative h-10 w-10 shrink-0 rounded-md border border-border-input"
+                              style={{ backgroundColor: field.value }}
+                            >
+                              <Input
+                                type="color"
+                                {...field}
+                                aria-label="Escolher a cor"
+                                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                              />
+                            </div>
+                            <Input
+                              {...field}
+                              className="flex-1 font-mono uppercase"
+                              maxLength={7}
+                              placeholder="#000000"
                             />
-                          </PopoverContent>
-                        </Popover>
+                          </div>
+                        </FormControl>
                       </FormItem>
                     )}
                   />
                 </div>
-              </section>
+              </TabsContent>
 
-              {/* Seção 2: o cofrinho */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="label text-muted-foreground">Cofrinho</h3>
-                  <LogoInstituicao
-                    instituicao={previaInstituicao}
-                    corFallback={selectedColor}
-                    tipoConta={AccountType.PIGGY_BANK}
-                    tamanho="xs"
-                  />
-                </div>
-
-                {!initialData ? (
-                  <Tabs
-                    value={cofrinhoType}
-                    onValueChange={(val) => {
-                      const next = val as "new" | "existing"
-                      setCofrinhoType(next)
-                      if (next === "existing" && piggyBanks.length === 0 && !isLoadingPiggyBanks) {
-                        void fetchPiggyBanks()
-                      }
-                    }}
-                    className="w-full"
-                  >
-                    <TabsList className="mb-4 grid w-full grid-cols-2">
-                      <TabsTrigger value="new">Novo cofrinho</TabsTrigger>
-                      <TabsTrigger value="existing">Usar existente</TabsTrigger>
-                    </TabsList>
-
-                    <TabsContent value="new" className="space-y-4">
-                      <FormField
-                        control={form.control}
-                        name="cofrinho_name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Nome do cofrinho</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Ex.: Cofrinho viagem" {...field} />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <FormField
-                          control={form.control}
-                          name="institution"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Instituição</FormLabel>
-                              <Popover open={instituicaoAberta} onOpenChange={setInstituicaoAberta} modal>
-                                <PopoverTrigger asChild>
-                                  <FormControl>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      role="combobox"
-                                      aria-expanded={instituicaoAberta}
-                                      className="w-full justify-between px-3 font-normal"
-                                    >
-                                      <span className="flex min-w-0 items-center gap-2">
-                                        {instituicaoEscolhida ? (
-                                          <>
-                                            <LogoInstituicao
-                                              instituicao={instituicaoEscolhida}
-                                              tamanho="xs"
-                                            />
-                                            <span className="truncate">{instituicaoEscolhida.nome}</span>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <Building
-                                              className="h-4 w-4 shrink-0 text-muted-foreground"
-                                              aria-hidden="true"
-                                            />
-                                            <span className="truncate text-muted-foreground">
-                                              Outro / Sem instituição
-                                            </span>
-                                          </>
-                                        )}
-                                      </span>
-                                      <ChevronsUpDown
-                                        className="ml-2 h-4 w-4 shrink-0 opacity-50"
-                                        aria-hidden="true"
-                                      />
-                                    </Button>
-                                  </FormControl>
-                                </PopoverTrigger>
-                                <PopoverContent align="start" className="w-[300px] p-0 sm:w-[320px]">
-                                  <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-                                    <Search
-                                      className="h-4 w-4 shrink-0 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                    <Input
-                                      value={buscaInstituicao}
-                                      onChange={(e) => setBuscaInstituicao(e.target.value)}
-                                      placeholder="Buscar banco, código ou benefício..."
-                                      aria-label="Buscar instituição"
-                                      className="h-7 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
-                                    />
-                                  </div>
-                                  <div className="max-h-[240px] space-y-0.5 overflow-y-auto p-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        field.onChange("other")
-                                        setInstituicaoAberta(false)
-                                      }}
-                                      className={cn(
-                                        "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-elevated",
-                                        (!field.value || field.value === "other") &&
-                                          "bg-elevated font-medium"
-                                      )}
-                                    >
-                                      <span className="flex items-center gap-2">
-                                        <Building
-                                          className="h-4 w-4 text-muted-foreground"
-                                          aria-hidden="true"
-                                        />
-                                        <span>Outro / Sem instituição</span>
-                                      </span>
-                                      {(!field.value || field.value === "other") && (
-                                        <Check
-                                          className="h-4 w-4 text-gold-line"
-                                          aria-hidden="true"
-                                        />
-                                      )}
-                                    </button>
-
-                                    {instituicoesFiltradas.length === 0 ? (
-                                      <p className="px-3 py-4 text-center text-xs text-muted-foreground">
-                                        Nenhuma instituição encontrada.
-                                      </p>
-                                    ) : (
-                                      instituicoesFiltradas.map((inst) => {
-                                        const selecionada = instituicaoEscolhida?.id === inst.id
-                                        return (
-                                          <button
-                                            key={inst.id}
-                                            type="button"
-                                            onClick={() => {
-                                              field.onChange(inst.id)
-                                              form.setValue("color", inst.cor)
-                                              setInstituicaoAberta(false)
-                                            }}
-                                            className={cn(
-                                              "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-elevated",
-                                              selecionada && "bg-elevated font-medium"
-                                            )}
-                                          >
-                                            <span className="flex min-w-0 items-center gap-2.5">
-                                              <LogoInstituicao instituicao={inst} tamanho="xs" />
-                                              <span className="truncate">{inst.nome}</span>
-                                            </span>
-                                            <span className="flex shrink-0 items-center gap-1.5">
-                                              {inst.compe && (
-                                                <span className="font-mono text-[11px] text-muted-foreground">
-                                                  {inst.compe}
-                                                </span>
-                                              )}
-                                              {selecionada && (
-                                                <Check
-                                                  className="h-4 w-4 text-gold-line"
-                                                  aria-hidden="true"
-                                                />
-                                              )}
-                                            </span>
-                                          </button>
-                                        )
-                                      })
-                                    )}
-                                  </div>
-                                </PopoverContent>
-                              </Popover>
-                            </FormItem>
-                          )}
-                        />
-
-                        <FormField
-                          control={form.control}
-                          name="color"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Cor</FormLabel>
-                              <FormControl>
-                                <div className="flex gap-2">
-                                  {/* A cor do cofrinho é dado do usuário */}
-                                  <div
-                                    className="relative h-9 w-9 shrink-0 rounded-md border border-border-input"
-                                    style={{ backgroundColor: field.value }}
-                                  >
-                                    <Input
-                                      type="color"
-                                      {...field}
-                                      aria-label="Escolher a cor"
-                                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                                    />
-                                  </div>
-                                  <Input
-                                    {...field}
-                                    className="flex-1 font-mono uppercase"
-                                    maxLength={7}
-                                    placeholder="#000000"
-                                  />
-                                </div>
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                    </TabsContent>
-
-                    <TabsContent value="existing">
-                      <FormField
-                        control={form.control}
-                        name="account"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Cofrinhos disponíveis</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value ?? ""}>
-                              <FormControl>
-                                <SelectTrigger className="h-auto min-h-9 py-2">
-                                  <SelectValue placeholder="Selecione um cofrinho" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {isLoadingPiggyBanks && piggyBanks.length === 0 ? (
-                                  <div className="p-4 text-center text-sm text-muted-foreground">
-                                    Carregando cofrinhos...
-                                  </div>
-                                ) : piggyBanks.length > 0 ? (
-                                  piggyBanks.map((bank) => {
-                                    const inst = resolverInstituicao(bank.institution, bank.name)
-                                    return (
-                                      <SelectItem key={bank.id} value={String(bank.id)} className="py-2">
-                                        <div className="flex items-center gap-2.5">
-                                          <LogoInstituicao
-                                            instituicao={inst}
-                                            corFallback={bank.color}
-                                            tipoConta={AccountType.PIGGY_BANK}
-                                            tamanho="xs"
-                                          />
-                                          <div className="flex flex-col">
-                                            <span className="text-sm font-medium">{bank.name}</span>
-                                            <span className="text-xs text-muted-foreground">
-                                              Saldo real: {formatarMoeda(bank.balance)}
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </SelectItem>
-                                    )
-                                  })
-                                ) : (
-                                  <div className="p-4 text-center text-sm text-muted-foreground">
-                                    Nenhum cofrinho ativo. Crie um novo cofrinho.
-                                  </div>
-                                )}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </TabsContent>
-                  </Tabs>
-                ) : (
-                  <div className="flex items-center gap-3 rounded-xl border border-border bg-elevated p-4">
-                    <LogoInstituicao
-                      instituicao={
-                        cofrinhoVinculado
-                          ? resolverInstituicao(cofrinhoVinculado.institution, cofrinhoVinculado.name)
-                          : null
-                      }
-                      corFallback={cofrinhoVinculado?.color}
-                      tipoConta={AccountType.PIGGY_BANK}
-                      tamanho="sm"
-                    />
-                    <div>
-                      <p className="label text-muted-foreground">Cofrinho vinculado</p>
-                      <p className="text-sm font-medium">
-                        {cofrinhoVinculado?.name ?? "Cofrinho do destino"}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {/* Seção 3: personalização */}
-              <section className="space-y-4">
-                <h3 className="label text-muted-foreground">Personalização</h3>
-
-                <div className="space-y-2">
-                  <p className="text-sm font-medium" id="capa-da-meta">
-                    Capa do destino
-                  </p>
-                  <button
-                    type="button"
-                    aria-labelledby="capa-da-meta"
-                    aria-describedby="capa-da-meta-ajuda"
-                    className={cn(
-                      "relative flex h-36 w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed bg-elevated/50 transition-colors duration-fast ease-az-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      imagePreview ? "border-border" : "border-border-strong hover:bg-elevated"
-                    )}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {imagePreview ? (
-                      <img
-                        src={imagePreview}
-                        alt="Prévia da capa"
-                        className="relative z-10 h-full w-full object-contain p-2"
-                      />
-                    ) : (
-                      <span className="flex flex-col items-center gap-2 text-muted-foreground">
-                        <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                        <span className="text-sm">Escolher imagem</span>
-                      </span>
-                    )}
-                  </button>
-                  <p
-                    id="capa-da-meta-ajuda"
-                    className="flex items-center gap-1.5 text-xs text-muted-foreground"
-                  >
-                    {imagePreview && <Camera className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {imagePreview
-                      ? "Clique na imagem para trocar."
-                      : "Opcional. Aparece no topo do cartão do destino."}
-                  </p>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                  />
-                </div>
-
+              <TabsContent value="existing">
                 <FormField
                   control={form.control}
-                  name="description"
+                  name="account"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Notas</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder="O que este destino significa para você"
-                          className="h-24 resize-none"
-                          {...field}
-                        />
-                      </FormControl>
+                      <FormLabel>Cofrinhos disponíveis</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                        <FormControl>
+                          <SelectTrigger className="h-auto min-h-10 py-2">
+                            <SelectValue placeholder="Selecione um cofrinho" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {isLoadingPiggyBanks && piggyBanks.length === 0 ? (
+                            <div className="p-4 text-center text-sm text-muted-foreground">
+                              Carregando cofrinhos...
+                            </div>
+                          ) : piggyBanks.length > 0 ? (
+                            piggyBanks.map((bank) => {
+                              const inst = resolverInstituicao(bank.institution, bank.name)
+                              return (
+                                <SelectItem key={bank.id} value={String(bank.id)} className="py-2">
+                                  <div className="flex items-center gap-2.5">
+                                    <LogoInstituicao
+                                      instituicao={inst}
+                                      corFallback={bank.color}
+                                      tipoConta={AccountType.PIGGY_BANK}
+                                      tamanho="xs"
+                                    />
+                                    <div className="flex flex-col">
+                                      <span className="text-sm font-medium">{bank.name}</span>
+                                      <span className="text-xs text-muted-foreground">
+                                        Saldo real: {formatarMoeda(bank.balance)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </SelectItem>
+                              )
+                            })
+                          ) : (
+                            <div className="p-4 text-center text-sm text-muted-foreground">
+                              Nenhum cofrinho ativo. Crie um novo cofrinho.
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
                     </FormItem>
                   )}
                 />
-              </section>
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-elevated p-4">
+              <LogoInstituicao
+                instituicao={
+                  cofrinhoVinculado
+                    ? resolverInstituicao(cofrinhoVinculado.institution, cofrinhoVinculado.name)
+                    : null
+                }
+                corFallback={cofrinhoVinculado?.color}
+                tipoConta={AccountType.PIGGY_BANK}
+                tamanho="sm"
+              />
+              <div>
+                <p className="label text-muted-foreground">Cofrinho vinculado</p>
+                <p className="text-sm font-medium">
+                  {cofrinhoVinculado?.name ?? "Cofrinho do destino"}
+                </p>
+              </div>
+            </div>
+          )}
+        </SecaoDoFormulario>
 
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                  Cancelar
-                </Button>
-                <Button type="submit" loading={isLoading}>
-                  {initialData ? "Salvar destino" : "Criar destino"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </div>
-      </DialogContent>
-    </Dialog>
+        {/* Seção 3: personalização */}
+        <SecaoDoFormulario titulo="Personalização" className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-sm font-medium" id="capa-da-meta">
+              Capa do destino
+            </p>
+            <button
+              type="button"
+              aria-labelledby="capa-da-meta"
+              aria-describedby="capa-da-meta-ajuda"
+              className={cn(
+                "relative flex h-36 w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed bg-elevated/50 transition-colors duration-fast ease-az-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                imagePreview ? "border-border" : "border-border-strong hover:bg-elevated"
+              )}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {imagePreview ? (
+                <img
+                  src={imagePreview}
+                  alt="Prévia da capa"
+                  className="relative z-10 h-full w-full object-contain p-2"
+                />
+              ) : (
+                <span className="flex flex-col items-center gap-2 text-muted-foreground">
+                  <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                  <span className="text-sm">Escolher imagem</span>
+                </span>
+              )}
+            </button>
+            <p
+              id="capa-da-meta-ajuda"
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            >
+              {imagePreview && <Camera className="h-3.5 w-3.5" aria-hidden="true" />}
+              {imagePreview
+                ? "Clique na imagem para trocar."
+                : "Opcional. Aparece no topo do cartão do destino."}
+            </p>
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept="image/*"
+              onChange={handleImageChange}
+            />
+          </div>
+
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Notas</FormLabel>
+                <FormControl>
+                  <Textarea
+                    placeholder="O que este destino significa para você"
+                    className="h-24 resize-none"
+                    {...field}
+                  />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        </SecaoDoFormulario>
+      </ModalDeFormulario>
+    </Form>
   )
 }
