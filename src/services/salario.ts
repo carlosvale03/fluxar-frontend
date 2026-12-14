@@ -4,17 +4,25 @@ import type {
   CategoriaNaParte,
   DivisaoDoSalario,
   EntradasDoMes,
+  EscopoDoInsight,
+  InsightsDaPartilha,
   ItemCategoriaEmLote,
   MesDoPlano,
   ModeloDeDivisao,
   PadroesDeGasto,
+  PedidoAplicarSobMedida,
+  PedidoPreviaSobMedida,
   PlanoDoMes,
   PlanoDoSalario,
   PlanoEnviado,
+  PreviaSobMedida,
   RecebimentoDoSalario,
   ReferenciasDoSalario,
   RespostaAceitarSugestoes,
+  RespostaAplicarInsight,
+  RespostaAplicarSobMedida,
   RespostaCategoriaEmLote,
+  RespostaDispensarInsight,
   RevisaoDaDivisao,
   SaidasDaDivisao,
 } from "@/types/salario"
@@ -204,12 +212,19 @@ export const salarioService = {
   },
 
   // PLANO-14 a PLANO-25: qualquer mês; sem mês, o atual
-  getPlanoDoMes: async (mes?: MesDoPlano, opcoes?: { incluirDesfaziveis?: boolean }) => {
+  getPlanoDoMes: async (
+    mes?: MesDoPlano,
+    opcoes?: { incluirDesfaziveis?: boolean; incluirInsights?: boolean },
+  ) => {
+    const includes: string[] = []
+    if (opcoes?.incluirDesfaziveis) includes.push("undoable_divisions")
+    if (opcoes?.incluirInsights) includes.push("insights")
+
     const params =
-      mes || opcoes?.incluirDesfaziveis
+      mes || includes.length > 0
         ? {
             ...(mes ?? {}),
-            ...(opcoes?.incluirDesfaziveis ? { include: "undoable_divisions" } : {}),
+            ...(includes.length > 0 ? { include: includes.join(",") } : {}),
           }
         : undefined
     const response = await api.get<PlanoDoMes>("/salary/month-plan/", params ? { params } : undefined)
@@ -256,6 +271,40 @@ export const salarioService = {
   // PLANO-37
   excluirGastoPlanejado: async (id: string) => {
     const response = await api.delete<PlanoDoMes>(`/salary/month-plan/planned/${id}/`)
+    return response.data
+  },
+
+  // Partilha Inteligente: prévia e aplicação do plano sob medida
+  preverPlanoSobMedida: async (dados: PedidoPreviaSobMedida = {}) => {
+    const response = await api.post<PreviaSobMedida>("/salary/smart-plan/preview/", dados)
+    return response.data
+  },
+
+  aplicarPlanoSobMedida: async (dados: PedidoAplicarSobMedida = {}) => {
+    const response = await api.post<RespostaAplicarSobMedida>("/salary/smart-plan/apply/", dados)
+    return response.data
+  },
+
+  // Partilha Inteligente: aprendizado contínuo mês a mês
+  getInsights: async () => {
+    const response = await api.get<InsightsDaPartilha>("/salary/insights/")
+    return response.data
+  },
+
+  aplicarInsight: async (dados: {
+    insight_id: string
+    scope?: EscopoDoInsight
+    year?: number
+    month?: number
+  }) => {
+    const response = await api.post<RespostaAplicarInsight>("/salary/insights/apply/", dados)
+    return response.data
+  },
+
+  dispensarInsight: async (insightId: string) => {
+    const response = await api.post<RespostaDispensarInsight>("/salary/insights/dismiss/", {
+      insight_id: insightId,
+    })
     return response.data
   },
 }
