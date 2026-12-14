@@ -6,7 +6,7 @@ import { ArrowLeft, Check } from "lucide-react"
 import { Zimi } from "@/components/brand/zimi"
 import { EditorDoPlano, type ParteInicial } from "@/components/salario/EditorDoPlano"
 import { EscolhaDoModelo } from "@/components/salario/EscolhaDoModelo"
-import { PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
+import { type EstadoSobMedida, PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { MoneyInput } from "@/components/ui/money-input"
@@ -64,7 +64,7 @@ export function WizardDePrimeiroUso({
   const [partes, setPartes] = useState<ParteInicial[]>([])
   const [versaoEditor, setVersaoEditor] = useState(0)
   // Inicia recolhido enquanto o PlanoSobMedida carrega para evitar salto visual
-  const [estadoSobMedida, setEstadoSobMedida] = useState<"carregando" | "disponivel" | "indisponivel">("carregando")
+  const [estadoSobMedida, setEstadoSobMedida] = useState<"carregando" | EstadoSobMedida>("carregando")
   const sobMedidaVisivel = estadoSobMedida !== "indisponivel"
 
   const salarioEfetivo = salarioTocado ? salarioDigitado : salarioDigitado || sugestaoInicial
@@ -169,28 +169,33 @@ export function WizardDePrimeiroUso({
             </div>
           </div>
 
-          <PlanoSobMedida
-            contas={contas}
-            salarioExterno={salarioEfetivo}
-            onAplicado={(resposta) => onSalvo(resposta.plan, resposta.month_plan)}
-            onAjustarNoEditor={ajustarSobMedida}
-            onDisponibilidadeChange={(disponivel) =>
-              setEstadoSobMedida(disponivel ? "disponivel" : "indisponivel")
-            }
-          />
-
-          {estadoSobMedida !== "carregando" &&
-            (modelos === null ? (
-              <Skeleton className="h-44 w-full rounded-xl" />
-            ) : (
-              <EscolhaDoModelo
-                modelos={modelos}
-                referencias={referencias}
-                onEscolher={escolherModelo}
-                salarioBaseCentavos={salarioCentavos}
-                colapsavel={estadoSobMedida === "disponivel"}
+          <div className="flex flex-col gap-5">
+            <div className={estadoSobMedida === "aguardando_historico" ? "order-2" : "order-1"}>
+              <PlanoSobMedida
+                contas={contas}
+                salarioExterno={salarioEfetivo}
+                onAplicado={(resposta) => onSalvo(resposta.plan, resposta.month_plan)}
+                onAjustarNoEditor={ajustarSobMedida}
+                onEstadoChange={setEstadoSobMedida}
               />
-            ))}
+            </div>
+
+            {estadoSobMedida !== "carregando" && (
+              <div className={estadoSobMedida === "aguardando_historico" ? "order-1" : "order-2"}>
+                {modelos === null ? (
+                  <Skeleton className="h-44 w-full rounded-xl" />
+                ) : (
+                  <EscolhaDoModelo
+                    modelos={modelos}
+                    referencias={referencias}
+                    onEscolher={escolherModelo}
+                    salarioBaseCentavos={salarioCentavos}
+                    colapsavel={estadoSobMedida === "elegivel"}
+                  />
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

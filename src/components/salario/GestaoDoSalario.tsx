@@ -22,7 +22,7 @@ import { FluxoDoSalario } from "@/components/salario/FluxoDoSalario"
 import { GastoPlanejadoForm } from "@/components/salario/GastoPlanejadoForm"
 import { ETAPAS_DO_FLUXO, IndicadorDeEtapas, etapasDoFluxo } from "@/components/salario/IndicadorDeEtapas"
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
-import { PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
+import { type EstadoSobMedida, PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { PotesDoMes, categoriasDoMes } from "@/components/salario/PotesDoMes"
 import { QuadroDoMes } from "@/components/salario/QuadroDoMes"
 import { ReceitasDoSalario } from "@/components/salario/ReceitasDoSalario"
@@ -123,7 +123,7 @@ export function GestaoDoSalario() {
   const [versaoDoEditor, setVersaoDoEditor] = useState(0)
   const [destinoEmFoco, setDestinoEmFoco] = useState<number | null>(null)
   const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null)
-  const [estadoSobMedidaTroca, setEstadoSobMedidaTroca] = useState<"carregando" | "disponivel" | "indisponivel">("carregando")
+  const [estadoSobMedidaTroca, setEstadoSobMedidaTroca] = useState<"carregando" | EstadoSobMedida>("carregando")
 
   // O plano do mês (etapas 2 a 4)
   const [planoDoMes, setPlanoDoMes] = useState<PlanoDoMes | null>(null)
@@ -590,33 +590,35 @@ export function GestaoDoSalario() {
                     onEscolherDestino={editarPlano}
                   />
                 ) : telaDoPlano === "escolha" ? (
-                  <div className="space-y-4">
-                    <PlanoSobMedida
-                      contas={contas}
-                      mes={mes}
-                      temPlanoSalvo={plano.has_plan}
-                      temDivisoesAtivas={comMes?.has_active_divisions}
-                      onAplicado={(resposta) => planoSalvo(resposta.plan, resposta.month_plan)}
-                      onAjustarNoEditor={ajustarSobMedidaNoEditor}
-                      onDisponibilidadeChange={(disponivel) =>
-                        setEstadoSobMedidaTroca(disponivel ? "disponivel" : "indisponivel")
-                      }
-                      onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
-                    />
-                    {estadoSobMedidaTroca !== "carregando" && (
-                      <EscolhaDoModelo
-                        modelos={modelos}
-                        referencias={referencias}
-                        onEscolher={escolherModelo}
-                        onCancelar={
-                          plano.has_plan && estadoSobMedidaTroca !== "disponivel"
-                            ? () => abrirPlano(plano)
-                            : undefined
-                        }
+                  <div className="flex flex-col gap-4">
+                    <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-2" : "order-1"}>
+                      <PlanoSobMedida
+                        contas={contas}
+                        mes={mes}
                         temPlanoSalvo={plano.has_plan}
                         temDivisoesAtivas={comMes?.has_active_divisions}
-                        colapsavel={estadoSobMedidaTroca === "disponivel"}
+                        onAplicado={(resposta) => planoSalvo(resposta.plan, resposta.month_plan)}
+                        onAjustarNoEditor={ajustarSobMedidaNoEditor}
+                        onEstadoChange={setEstadoSobMedidaTroca}
+                        onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
                       />
+                    </div>
+                    {estadoSobMedidaTroca !== "carregando" && (
+                      <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-1" : "order-2"}>
+                        <EscolhaDoModelo
+                          modelos={modelos}
+                          referencias={referencias}
+                          onEscolher={escolherModelo}
+                          onCancelar={
+                            plano.has_plan && estadoSobMedidaTroca !== "elegivel"
+                              ? () => abrirPlano(plano)
+                              : undefined
+                          }
+                          temPlanoSalvo={plano.has_plan}
+                          temDivisoesAtivas={comMes?.has_active_divisions}
+                          colapsavel={estadoSobMedidaTroca === "elegivel"}
+                        />
+                      </div>
                     )}
                   </div>
                 ) : (

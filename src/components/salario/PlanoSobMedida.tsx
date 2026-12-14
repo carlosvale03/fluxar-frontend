@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { format } from "date-fns"
 import {
   AlertTriangle,
   ArrowRight,
   Check,
   ChevronDown,
+  Filter,
   Goal,
   Landmark,
   SlidersHorizontal,
@@ -16,7 +18,6 @@ import { toast } from "sonner"
 import { Zimi } from "@/components/brand/zimi"
 import { BarraDaDivisao, PontoDaCor, corDaParte } from "@/components/salario/BarraDaDivisao"
 import type { ParteInicial } from "@/components/salario/EditorDoPlano"
-import { QuestionarioSobMedida, respostasCompletas } from "@/components/salario/QuestionarioSobMedida"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +31,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { lerData } from "@/lib/datas"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { montarBarra, percentualParaCampo } from "@/lib/salario"
@@ -41,9 +43,11 @@ import type {
   PoteSobMedida,
   PreviaSobMedida,
   RespostaAplicarSobMedida,
-  RespostasColdStart,
+  ResumoOutliers,
   RitmoDoPlano,
 } from "@/types/salario"
+
+export type EstadoSobMedida = "elegivel" | "aguardando_historico" | "indisponivel"
 
 const RITMOS: { valor: RitmoDoPlano; rotulo: string }[] = [
   { valor: "confortavel", rotulo: "Confortável" },
@@ -56,7 +60,6 @@ function previaValida(valor: unknown): valor is PreviaSobMedida {
   const candidata = valor as Partial<PreviaSobMedida>
   return (
     typeof candidata.source === "string" &&
-    typeof candidata.needs_cold_start === "boolean" &&
     Array.isArray(candidata.parts) &&
     Boolean(candidata.diagnosis)
   )
@@ -88,6 +91,42 @@ function formatarPercentualResumo(valor?: number): string | null {
   return `Guarda ${Math.round(valor)}%`
 }
 
+function rotuloPrecisao(confidence: PreviaSobMedida["confidence"], meses: number): string {
+  if (confidence === "very_high" || meses >= 5) {
+    return `Alta precisão · ${meses} meses analisados`
+  }
+  if (confidence === "high" || meses >= 3) {
+    return `Boa precisão · ${meses} meses analisados`
+  }
+  return `Precisão inicial · ${meses} meses (melhora a cada mês)`
+}
+
+function resumoOutliersTexto(outliers?: ResumoOutliers): string | null {
+  if (!outliers) return null
+  const nDesp = outliers.excluded_expenses_count ?? 0
+  const nRec = outliers.excluded_incomes_count ?? 0
+  if (nDesp === 0 && nRec === 0) return null
+
+  const trechos: string[] = []
+  if (nDesp > 0) {
+    const label = nDesp === 1 ? "1 gasto fora da curva" : `${nDesp} gastos fora da curva`
+    trechos.push(`${label} (${formatarMoeda(outliers.excluded_expenses_total)})`)
+  }
+  if (nRec > 0) {
+    const label = nRec === 1 ? "1 ganho extra" : `${nRec} ganhos extras`
+    trechos.push(`${label} (${formatarMoeda(outliers.excluded_incomes_total)})`)
+  }
+  return `Desconsideramos ${trechos.join(" e ")} para não distorcer o plano`
+}
+
+function formatarDataCurta(data: string): string {
+  try {
+    return format(lerData(data), "dd/MM/yyyy")
+  } catch {
+    return data
+  }
+}
+
 interface PlanoSobMedidaProps {
   contas: Account[]
   salarioExterno?: string
@@ -96,7 +135,7 @@ interface PlanoSobMedidaProps {
   temDivisoesAtivas?: boolean
   onAplicado: (resposta: RespostaAplicarSobMedida) => void
   onAjustarNoEditor: (partes: ParteInicial[]) => void
-  onDisponibilidadeChange?: (disponivel: boolean) => void
+  onEstadoChange?: (estado: EstadoSobMedida) => void
   onCancelar?: () => void
   onAbrirCategorias?: () => void
 }
@@ -109,7 +148,7 @@ export function PlanoSobMedida({
   temDivisoesAtivas = false,
   onAplicado,
   onAjustarNoEditor,
-  onDisponibilidadeChange,
+  onEstadoChange,
   onCancelar,
   onAbrirCategorias,
 }: PlanoSobMedidaProps) {
@@ -117,23 +156,23 @@ export function PlanoSobMedida({
   const [salarioInterno, setSalarioInterno] = useState("")
   const [salarioInternoTocado, setSalarioInternoTocado] = useState(false)
   const [ritmo, setRitmo] = useState<RitmoDoPlano>("equilibrado")
-  const [respostas, setRespostas] = useState<Partial<RespostasColdStart>>({})
-  const [questionarioRecolhido, setQuestionarioRecolhido] = useState(false)
   const [previa, setPrevia] = useState<PreviaSobMedida | null>(null)
   const [carregandoInicial, setCarregandoInicial] = useState(true)
   const [atualizando, setAtualizando] = useState(false)
   const [indisponivel, setIndisponivel] = useState(false)
   const [aplicando, setAplicando] = useState(false)
   const [confirmarTroca, setConfirmarTroca] = useState(false)
+  const [outliersAbertos, setOutliersAbertos] = useState(false)
   const [categoriasAbertas, setCategoriasAbertas] = useState<Record<string, boolean>>({})
 
   const idSalario = useId()
   const idRitmo = useId()
+  const idOutliers = useId()
   const pedidoRef = useRef(0)
   const montadoRef = useRef(false)
   const ultimoSalarioEnviadoRef = useRef<string | undefined>(undefined)
-  const callbackDisponibilidadeRef = useRef(onDisponibilidadeChange)
-  callbackDisponibilidadeRef.current = onDisponibilidadeChange
+  const callbackEstadoRef = useRef(onEstadoChange)
+  callbackEstadoRef.current = onEstadoChange
 
   const salarioAtivo = usaSalarioExterno ? salarioExterno : salarioInterno
   const salarioValido = salarioAtivo && paraCentavos(salarioAtivo) > 0 ? salarioAtivo : undefined
@@ -142,7 +181,6 @@ export function PlanoSobMedida({
     parametros: {
       pace: RitmoDoPlano
       monthly_income?: string
-      cold_start?: RespostasColdStart
     },
     inicial = false,
   ) => {
@@ -155,34 +193,31 @@ export function PlanoSobMedida({
       const resposta = await salarioService.preverPlanoSobMedida({
         pace: parametros.pace,
         ...(parametros.monthly_income ? { monthly_income: parametros.monthly_income } : {}),
-        ...(parametros.cold_start ? { cold_start: parametros.cold_start } : {}),
       })
       if (seq !== pedidoRef.current) return
 
       if (!previaValida(resposta)) {
         setIndisponivel(true)
         setPrevia(null)
-        callbackDisponibilidadeRef.current?.(false)
+        callbackEstadoRef.current?.("indisponivel")
         return
       }
 
+      const elegivel = resposta.eligible ?? (resposta.source === "history" && resposta.parts.length > 0)
       setIndisponivel(false)
       setPrevia(resposta)
-      callbackDisponibilidadeRef.current?.(true)
+      callbackEstadoRef.current?.(elegivel ? "elegivel" : "aguardando_historico")
 
-      if (!usaSalarioExterno && !salarioInternoTocado && resposta.diagnosis.monthly_income) {
+      if (elegivel && !usaSalarioExterno && !salarioInternoTocado && resposta.diagnosis.monthly_income) {
         ultimoSalarioEnviadoRef.current = resposta.diagnosis.monthly_income
         setSalarioInterno(resposta.diagnosis.monthly_income)
-      }
-      if (parametros.cold_start && resposta.parts.length > 0) {
-        setQuestionarioRecolhido(true)
       }
     } catch {
       if (seq !== pedidoRef.current) return
       if (inicial) {
         setIndisponivel(true)
         setPrevia(null)
-        callbackDisponibilidadeRef.current?.(false)
+        callbackEstadoRef.current?.("indisponivel")
       } else {
         toast.error("Não foi possível atualizar a simulação agora. Tente de novo.")
       }
@@ -201,19 +236,18 @@ export function PlanoSobMedida({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Recalcula ao alterar salário (debounce 350ms), sem repetir quando preenchido pela carga inicial
+  // Recalcula ao alterar salário (debounce 350ms), apenas quando já elegível
   useEffect(() => {
     if (!montadoRef.current || carregandoInicial || indisponivel || !previa) return
+    const elegivel = previa.eligible ?? (previa.source === "history" && previa.parts.length > 0)
+    if (!elegivel) return
     if (salarioValido === ultimoSalarioEnviadoRef.current) return
     if (!usaSalarioExterno && !salarioInternoTocado) return
-    const aguardandoColdStart = previa.needs_cold_start && !respostasCompletas(respostas)
-    if (aguardandoColdStart) return
 
     const timer = setTimeout(() => {
       void buscarPrevia({
         pace: ritmo,
         monthly_income: salarioValido,
-        ...(respostasCompletas(respostas) ? { cold_start: respostas } : {}),
       })
     }, 350)
 
@@ -229,19 +263,7 @@ export function PlanoSobMedida({
     void buscarPrevia({
       pace: novoRitmo,
       monthly_income: salarioValido,
-      ...(respostasCompletas(respostas) ? { cold_start: respostas } : {}),
     })
-  }
-
-  const alterarRespostas = (novas: Partial<RespostasColdStart>) => {
-    setRespostas(novas)
-    if (respostasCompletas(novas)) {
-      void buscarPrevia({
-        pace: ritmo,
-        monthly_income: salarioValido,
-        cold_start: novas,
-      })
-    }
   }
 
   const executarAplicacao = async () => {
@@ -251,7 +273,6 @@ export function PlanoSobMedida({
       const resposta = await salarioService.aplicarPlanoSobMedida({
         pace: ritmo,
         ...(salarioValido ? { monthly_income: salarioValido } : {}),
-        ...(respostasCompletas(respostas) ? { cold_start: respostas } : {}),
         ...(mes ? { year: mes.year, month: mes.month } : {}),
       })
       const temPoteSemDestino = resposta.plan.parts.some((p) => p.destination_type === null)
@@ -294,31 +315,83 @@ export function PlanoSobMedida({
           </div>
         </div>
         <Skeleton className="h-24 w-full rounded-xl" />
-        <Skeleton className="h-36 w-full rounded-xl" />
       </section>
     )
   }
 
   if (!previa) return null
 
-  const precisaResponder = previa.needs_cold_start && !respostasCompletas(respostas)
-  const mostrarPlanoGerado = previa.parts.length > 0 && !precisaResponder
+  const elegivel = previa.eligible ?? (previa.source === "history" && previa.parts.length > 0)
+
+  // Estado A (< 2 meses): card compacto de progresso sem inventar potes
+  if (!elegivel) {
+    const meses = previa.diagnosis.months_analyzed ?? 0
+    const minMeses = previa.min_months_required ?? 2
+    const pct = Math.min(100, Math.round((meses / minMeses) * 100))
+
+    return (
+      <section
+        aria-label="Plano sob medida · Aprendendo sua rotina"
+        className="space-y-3.5 rounded-2xl border border-border-subtle bg-card p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="shrink-0">
+              <Zimi estado="analisando" tamanho={44} />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-[16px] font-semibold leading-snug text-fg">
+                Plano sob medida · Aprendendo sua rotina
+              </h2>
+              <p className="text-[13px] leading-relaxed text-fg-secondary">
+                {previa.diagnosis.bullets[0] ??
+                  "O plano sob medida precisa de pelo menos 2 meses reais de histórico para conhecer seus padrões."}
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface px-3 py-1 font-mono text-[12px] font-medium text-fg-secondary tabular-nums">
+            {meses} de {minMeses} meses
+          </span>
+        </div>
+
+        <div
+          role="progressbar"
+          aria-label="Progresso de histórico para liberar o plano sob medida"
+          aria-valuenow={meses}
+          aria-valuemin={0}
+          aria-valuemax={minMeses}
+          className="h-1.5 overflow-hidden rounded-full bg-surface"
+        >
+          <div className="h-full rounded-full bg-gold transition-all duration-base" style={{ width: `${pct}%` }} />
+        </div>
+
+        <p className="text-[13px] leading-relaxed text-fg-secondary">
+          Não inventamos números quando você ainda está começando. Escolha um modelo clássico ou monte o seu acima; assim que completar 2 meses de movimentações (e com ainda mais precisão até 6 meses), o plano sob medida é liberado aqui.
+        </p>
+      </section>
+    )
+  }
+
+  // Estado B (>= 2 meses): plano real + transparência de pontos fora da curva
   const barra = montarBarra(
     previa.parts.map((p) => ({ nome: p.name, regra: p.rule_type, valor: p.value })),
     null,
   )
+  const outliers = previa.diagnosis.outliers
+  const textoOutliers = resumoOutliersTexto(outliers)
 
   return (
     <section
       aria-label="Plano sob medida para você"
       className="space-y-5 rounded-2xl border border-gold-line/40 bg-card p-5 sm:p-6"
     >
-      {/* Cabeçalho com Zimi e campo opcional de salário */}
+      {/* Cabeçalho com Zimi, precisão crescente e campo opcional de salário */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div className="flex items-start gap-3.5">
           <div className="shrink-0">
             <Zimi
-              estado={atualizando || precisaResponder ? "analisando" : "no-rumo"}
+              estado={atualizando ? "analisando" : "no-rumo"}
               tamanho={48}
               interativo
               ignorarPreferencia
@@ -331,13 +404,11 @@ export function PlanoSobMedida({
               </h2>
               <span className="inline-flex items-center gap-1 text-[12px] font-medium text-gold-line">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                {previa.source === "history" ? "Com base no seu histórico" : "Personalizado para o seu momento"}
+                {rotuloPrecisao(previa.confidence, previa.diagnosis.months_analyzed)}
               </span>
             </div>
             <p className="text-[14px] leading-relaxed text-fg-secondary">
-              {precisaResponder
-                ? "Responda 3 perguntas rápidas para o Zimi montar seus potes sem achismo."
-                : previa.profile_label}
+              {previa.profile_label}
             </p>
             {onAbrirCategorias && (
               <button
@@ -377,8 +448,8 @@ export function PlanoSobMedida({
         </div>
       </div>
 
-      {/* Diagnóstico real em 3 bullets (modo histórico) */}
-      {previa.source === "history" && previa.diagnosis.bullets.length > 0 && (
+      {/* Diagnóstico real em 3 bullets */}
+      {previa.diagnosis.bullets.length > 0 && (
         <ul
           aria-label="Diagnóstico do seu histórico"
           className="space-y-2 border-t border-border-subtle pt-4"
@@ -397,22 +468,88 @@ export function PlanoSobMedida({
         </ul>
       )}
 
-      {/* Questionário de Cold-Start (usuário sem histórico suficiente) */}
-      {previa.needs_cold_start && (
-        <div className="border-t border-border-subtle pt-4">
-          <QuestionarioSobMedida
-            respostas={respostas}
-            onChange={alterarRespostas}
-            diagnostico={previa.diagnosis}
-            recolhido={questionarioRecolhido}
-            onAlternarRecolhido={() => setQuestionarioRecolhido((atual) => !atual)}
-            desabilitado={atualizando || aplicando}
-          />
+      {/* Transparência dos pontos fora da curva ignorados */}
+      {textoOutliers && outliers && (
+        <div className="border-t border-border-subtle pt-3.5">
+          <button
+            type="button"
+            aria-expanded={outliersAbertos}
+            aria-controls={idOutliers}
+            onClick={() => setOutliersAbertos((atual) => !atual)}
+            className="flex w-full cursor-pointer items-center justify-between gap-2 text-left text-[13px] text-fg-secondary transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Filter className="h-3.5 w-3.5 shrink-0 text-info" aria-hidden="true" />
+              <span>{textoOutliers}</span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-fg">
+              <span>{outliersAbertos ? "Ocultar detalhes" : "Ver detalhes"}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className={cn("h-3.5 w-3.5 transition-transform duration-fast", outliersAbertos && "rotate-180")}
+              />
+            </span>
+          </button>
+
+          {outliersAbertos && (
+            <div
+              id={idOutliers}
+              className="mt-3 space-y-3 rounded-xl border border-border-subtle bg-surface p-3.5 text-[13px]"
+            >
+              {outliers.excluded_expenses_count > 0 && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-fg">Gastos fora da curva desconsiderados</p>
+                  <ul aria-label="Gastos fora da curva desconsiderados" className="divide-y divide-border-subtle">
+                    {outliers.excluded_expenses_sample.map((item, idx) => (
+                      <li key={`${item.date}-${idx}`} className="flex items-center justify-between gap-3 py-1.5">
+                        <span className="min-w-0 truncate text-fg-secondary">
+                          <span className="font-medium text-fg">{item.description}</span>
+                          <span> · {item.category} · {formatarDataCurta(item.date)}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-fg tabular-nums">
+                          {formatarMoeda(item.amount)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {outliers.expense_cutoff && (
+                    <p className="text-[12px] text-fg-muted">
+                      Linha de corte: compras isoladas a partir de {formatarMoeda(outliers.expense_cutoff)} sem recorrência ou parcelamento ficam de fora.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {outliers.excluded_incomes_count > 0 && (
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-fg">Ganhos extras separados da base mensal</p>
+                  <ul aria-label="Ganhos extras separados" className="divide-y divide-border-subtle">
+                    {outliers.excluded_incomes_sample.map((item, idx) => (
+                      <li key={`${item.date}-${idx}`} className="flex items-center justify-between gap-3 py-1.5">
+                        <span className="min-w-0 truncate text-fg-secondary">
+                          <span className="font-medium text-fg">{item.description}</span>
+                          <span> · {item.category} · {formatarDataCurta(item.date)}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-inflow tabular-nums">
+                          +{formatarMoeda(item.amount)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {outliers.income_cutoff && (
+                    <p className="text-[12px] text-fg-muted">
+                      Linha de corte de ganhos: entradas pontuais acima de {formatarMoeda(outliers.income_cutoff)}/mês têm o excedente separado da sua renda recorrente.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* Prévia do plano gerado */}
-      {mostrarPlanoGerado && (
+      {previa.parts.length > 0 && (
         <div
           aria-busy={atualizando || undefined}
           aria-live="polite"

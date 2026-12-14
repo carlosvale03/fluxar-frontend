@@ -576,18 +576,28 @@ export interface MesDoPlano {
   month: number
 }
 
-// Partilha Inteligente: plano sob medida (histórico + cold-start) e insights
+// Partilha Inteligente: plano sob medida (baseado em histórico real) e insights
 export type OrigemDoPlano = "" | "SMART" | "TEMPLATE" | "CUSTOM"
 export type RitmoDoPlano = "confortavel" | "equilibrado" | "acelerado"
-export type PrioridadeColdStart = "debt" | "emergency" | "goals" | "invest"
 export type EstabilidadeDeRenda = "stable" | "mixed" | "variable"
-export type PesoDasFixas = "low" | "medium" | "high"
 export type StatusDeAderencia = "aligned" | "tight" | "slack"
 
-export interface RespostasColdStart {
-  priority: PrioridadeColdStart
-  income_stability: EstabilidadeDeRenda
-  fixed_weight: PesoDasFixas
+export interface OutlierResumo {
+  description: string
+  amount: string
+  date: string
+  category: string
+}
+
+export interface ResumoOutliers {
+  excluded_expenses_count: number
+  excluded_expenses_total: string
+  excluded_expenses_sample: OutlierResumo[]
+  excluded_incomes_count: number
+  excluded_incomes_total: string
+  excluded_incomes_sample: OutlierResumo[]
+  expense_cutoff: string | null
+  income_cutoff: string | null
 }
 
 export interface DiagnosticoSobMedida {
@@ -604,6 +614,7 @@ export interface DiagnosticoSobMedida {
   emergency_reserve_target_months: number
   active_goals_count: number
   active_goals_monthly_needed: string | null
+  outliers?: ResumoOutliers
   bullets: string[]
 }
 
@@ -639,21 +650,23 @@ export interface ResumoDoRitmo {
 }
 
 export interface PreviaSobMedida {
-  source: "history" | "cold_start"
-  confidence: "high" | "medium" | "low"
-  needs_cold_start: boolean
+  eligible?: boolean
+  min_months_required?: number
+  months_remaining?: number
+  source: "history" | "insufficient_history"
+  confidence: "very_high" | "high" | "medium" | "insufficient"
+  needs_cold_start?: boolean
   pace: RitmoDoPlano
   pace_warning: string | null
   profile_label: string
   diagnosis: DiagnosticoSobMedida
   parts: PoteSobMedida[]
-  paces_summary: Record<RitmoDoPlano, ResumoDoRitmo>
+  paces_summary: Partial<Record<RitmoDoPlano, ResumoDoRitmo>>
 }
 
 export interface PedidoPreviaSobMedida {
   pace?: RitmoDoPlano
   monthly_income?: string | null
-  cold_start?: RespostasColdStart
 }
 
 export interface PedidoAplicarSobMedida extends PedidoPreviaSobMedida {
