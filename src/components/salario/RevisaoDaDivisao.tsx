@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -66,9 +66,8 @@ interface Pedido {
 
 const VAZIO: Pedido = { ajustes: {}, escolhas: {} }
 
-// "Despesa", "Transferência para Reserva", "Aporte em Viagem", "Fatura do
-// Nubank". A API não diz se a transferência foi um aporte: é aporte quando o
-// destino tem o nome de uma meta do plano
+// Usa `destination_kind` do backend quando disponível, com fallback para
+// comparação com as metas do plano (compatibilidade).
 function tipoDaSaida(saida: SaidaDoSalario, itens: ItemDaDivisaoCalculada[]): string {
   const destino = saida.destination_name
   switch (saida.type) {
@@ -76,6 +75,8 @@ function tipoDaSaida(saida: SaidaDoSalario, itens: ItemDaDivisaoCalculada[]): st
       return saida.category_name ? `Saída (${saida.category_name})` : "Saída"
     case "TRANSFER_OUT":
       if (!destino) return "Transferência"
+      if (saida.destination_kind === "GOAL") return `Aporte em ${destino}`
+      if (saida.destination_kind === "ACCOUNT") return `Transferência para ${destino}`
       return itens.some((item) => item.destination_type === "GOAL" && item.destination_name === destino)
         ? `Aporte em ${destino}`
         : `Transferência para ${destino}`
@@ -178,13 +179,14 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     setRevisao(nova)
   }
 
-  // A primeira prévia vem sem desconto e com a parte sugerida de cada saída
-  // (SALARIO-65); havendo saídas, a revisão pede de novo com as sugestões
+  // Pede a prévia já com `auto_suggest_outflows: true` em 1 único POST.
+  // Se o servidor/mock ainda devolver sugestões sem `part_id` aplicado, faz
+  // o fallback para a segunda chamada aplicando as sugestões.
   async function carregar(id: string) {
     const numero = ++sequencia.current
     let primeira: Revisao
     try {
-      primeira = await salarioService.revisar(id)
+      primeira = await salarioService.revisar(id, undefined, undefined, true)
     } catch (erro) {
       if (numero !== sequencia.current) return
       tratarErro(erro, { mensagemPadrao: "Não foi possível montar a revisão da divisão. Tente de novo." })
@@ -195,6 +197,14 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     const saidas = primeira.outflows ?? []
     if (!saidas.length) {
       aplicar(primeira, VAZIO)
+      return
+    }
+    const jaAplicadas = saidas.every((s) => !s.suggested_part_id || s.part_id !== null || (s.split?.length ?? 0) > 0)
+    if (jaAplicadas) {
+      const escolhasAtuais: SaidasDaDivisao = Object.fromEntries(
+        saidas.map((s) => [s.id, s.split?.length ? s.split.map((p) => ({ part: p.part_id, amount: p.amount })) : s.part_id]),
+      )
+      aplicar(primeira, { ajustes: {}, escolhas: escolhasAtuais })
       return
     }
     const sugeridas = sugestoesDe(saidas)
@@ -699,174 +709,157 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     )
   }
 
+  const acoesDoModal = resultado ? (
+    <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      {!resultado.undone_at && (
+        <Button type="button" variant="outline" onClick={() => onDesfazer(resultado)}>
+          <Undo2 aria-hidden="true" /> Desfazer divisão
+        </Button>
+      )}
+      <Button type="button" onClick={() => onOpenChange(false)}>
+        Concluir
+      </Button>
+    </div>
+  ) : revisao ? (
+    <Button
+      type="button"
+      className="h-11 w-full"
+      disabled={
+        !confirmado || (transacoes.length === 0 && !soSaidas) || semDestino || recalculando || reparticaoAcima
+      }
+      loading={gerando}
+      onClick={gerar}
+    >
+      {soSaidas
+        ? "Gerar a divisão sem transferências"
+        : `Gerar ${quantidadeDeTransacoes(transacoes.length)} de ${formatarMoeda(revisao.total)}`}
+    </Button>
+  ) : null
+
   return (
-    // Enquanto gera, a janela não fecha, como no desfazer
-    <Dialog open={open} onOpenChange={(aberta) => !gerando && onOpenChange(aberta)}>
-      <DialogContent
-        size="md"
-        layout="formulario"
-        className="bg-card p-0 text-card-foreground"
-        onInteractOutside={!resultado ? (evento) => evento.preventDefault() : undefined}
-      >
-        <DialogHeader className="space-y-0 rounded-t-none border-b border-border bg-gradient-to-b from-elevated/70 to-card pb-5 pl-6 pr-14 pt-6 sm:rounded-t-2xl">
-          <div className="flex items-start gap-3.5">
-            <span
-              aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold-line ring-1 ring-inset ring-gold/20"
-            >
-              {resultado ? (
-                <CheckCircle2 className="size-5 text-inflow" />
-              ) : (
-                <Scissors className="size-5" />
-              )}
-            </span>
-            <div className="min-w-0 flex-1 space-y-1 pt-0.5 text-left">
-              <DialogTitle className="display-m leading-tight text-foreground">
-                {resultado ? "Divisão gerada" : "Revisar a divisão"}
-              </DialogTitle>
-              <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                {resultado
-                  ? `${resultado.receipt.description ?? "Salário"} de ${formatarMoeda(resultado.receipt.amount)}`
-                  : revisao
-                    ? `${revisao.receipt.description} de ${formatarMoeda(revisao.receipt.amount)}, recebido em ${dataCurta(revisao.receipt.date)}`
-                    : "Calculando pelo seu plano"}
-              </DialogDescription>
+    <ModalDeFormulario
+      aberto={open}
+      onFechar={() => {
+        if (!gerando) onOpenChange(false)
+      }}
+      titulo={resultado ? "Divisão gerada" : "Revisar a divisão"}
+      descricao={
+        resultado
+          ? `${resultado.receipt.description ?? "Salário"} de ${formatarMoeda(resultado.receipt.amount)}`
+          : revisao
+            ? `${revisao.receipt.description} de ${formatarMoeda(revisao.receipt.amount)}, recebido em ${dataCurta(revisao.receipt.date)}`
+            : "Calculando pelo seu plano"
+      }
+      icone={resultado ? CheckCircle2 : Scissors}
+      tamanho="md"
+      dispensavel={Boolean(resultado)}
+      acoes={acoesDoModal}
+    >
+      {resultado ? (
+        <ResultadoDaDivisao divisao={resultado} />
+      ) : !revisao ? (
+        <div className="space-y-2">
+          <Skeleton className="h-16 w-full rounded-lg" />
+          <Skeleton className="h-16 w-full rounded-lg" />
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <section aria-labelledby="saidas-desde-o-salario" className="space-y-2">
+            <div className="space-y-0.5">
+              <h3 id="saidas-desde-o-salario" className="label text-muted-foreground">
+                Saídas desde o salário
+              </h3>
+              <p className="text-[13px] text-muted-foreground">
+                O que já saiu da conta do salário desde que ele caiu. Escolha de qual pote saiu cada valor.
+              </p>
+            </div>
+            {saidas.length ? (
+              <>
+                <ul className="divide-y divide-border rounded-md border border-border" aria-label="Saídas desde o salário">
+                  {saidasVisiveis.map(linhaDaSaida)}
+                </ul>
+                {saidas.length > SAIDAS_VISIVEIS && (
+                  <Button
+                    variant="ghost"
+                    className="h-10 px-3"
+                    aria-expanded={todasAsSaidas}
+                    onClick={() => setTodasAsSaidas((todas) => !todas)}
+                  >
+                    {todasAsSaidas ? "Mostrar menos" : `Mostrar todas (${saidas.length})`}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nenhuma saída desde o salário.</p>
+            )}
+          </section>
+
+          <div className="space-y-2">
+            <h3 className="label text-muted-foreground">Lançamentos que serão criados</h3>
+            {transacoes.length ? (
+              <ul className="space-y-2" aria-label="Lançamentos que serão criados">
+                {potesQueGeram.map(linhaDoItem)}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{soSaidas ? SAIDAS_COBRIRAM : "Nenhum pote do plano gera lançamento."}</p>
+            )}
+          </div>
+
+          {ficam.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="label text-muted-foreground">Ficam na conta da entrada</h3>
+              <ul className="space-y-2" aria-label="Potes que ficam na conta da entrada">
+                {ficam.map(linhaDoItem)}
+              </ul>
+            </div>
+          )}
+
+          <div aria-live="polite" className="space-y-1 rounded-md border border-border bg-elevated p-4 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Recebido</span>
+              <span className="value-m" data-testid="recebido-da-divisao">{formatarMoeda(revisao.receipt.amount)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Já gasto</span>
+              <span className="value-m" data-testid="gasto-da-divisao">{formatarMoeda(deCentavos(jaGasto))}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Total dos lançamentos</span>
+              <span className="value-m" data-testid="total-da-divisao">{formatarMoeda(revisao.total)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Fica livre na conta da entrada</span>
+              {/* O livre fica negativo quando as saídas passam do que sobra; mostrado como vem */}
+              <span className={cn("value-m", paraCentavos(revisao.free) < 0 && "text-destructive")} data-testid="livre-da-divisao">
+                {formatarMoeda(revisao.free)}
+              </span>
             </div>
           </div>
-        </DialogHeader>
 
-        <div className="space-y-6 p-6">
+          {semDestino && (
+            <p className="flex items-center gap-1.5 text-[13px] font-medium text-destructive">
+              <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              Escolha para onde vai cada pote do plano antes de gerar.
+            </p>
+          )}
 
-            {resultado ? (
-              <ResultadoDaDivisao divisao={resultado} onDesfazer={() => onDesfazer(resultado)} onFechar={() => onOpenChange(false)} />
-            ) : !revisao ? (
-              <div className="space-y-2">
-                <Skeleton className="h-16 w-full rounded-lg" />
-                <Skeleton className="h-16 w-full rounded-lg" />
-              </div>
-            ) : (
-              <>
-                <section aria-labelledby="saidas-desde-o-salario" className="space-y-2">
-                  <div className="space-y-0.5">
-                    <h3 id="saidas-desde-o-salario" className="label text-muted-foreground">
-                      Saídas desde o salário
-                    </h3>
-                    <p className="text-[13px] text-muted-foreground">
-                      O que já saiu da conta do salário desde que ele caiu. Escolha de qual pote saiu cada valor.
-                    </p>
-                  </div>
-                  {saidas.length ? (
-                    <>
-                      <ul className="rounded-md border border-border divide-y divide-border" aria-label="Saídas desde o salário">
-                        {saidasVisiveis.map(linhaDaSaida)}
-                      </ul>
-                      {saidas.length > SAIDAS_VISIVEIS && (
-                        <Button
-                          variant="ghost"
-                          className="h-10 px-3"
-                          aria-expanded={todasAsSaidas}
-                          onClick={() => setTodasAsSaidas((todas) => !todas)}
-                        >
-                          {todasAsSaidas ? "Mostrar menos" : `Mostrar todas (${saidas.length})`}
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">Nenhuma saída desde o salário.</p>
-                  )}
-                </section>
-
-                <div className="space-y-2">
-                  <h3 className="label text-muted-foreground">
-                    Lançamentos que serão criados
-                  </h3>
-                  {transacoes.length ? (
-                    <ul className="space-y-2" aria-label="Lançamentos que serão criados">
-                      {potesQueGeram.map(linhaDoItem)}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{soSaidas ? SAIDAS_COBRIRAM : "Nenhum pote do plano gera lançamento."}</p>
-                  )}
-                </div>
-
-                {ficam.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="label text-muted-foreground">Ficam na conta da entrada</h3>
-                    <ul className="space-y-2" aria-label="Potes que ficam na conta da entrada">
-                      {ficam.map(linhaDoItem)}
-                    </ul>
-                  </div>
-                )}
-
-                <div aria-live="polite" className="space-y-1 rounded-md border border-border bg-elevated p-4 text-sm">
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Recebido</span>
-                    <span className="value-m" data-testid="recebido-da-divisao">{formatarMoeda(revisao.receipt.amount)}</span>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Já gasto</span>
-                    <span className="value-m" data-testid="gasto-da-divisao">{formatarMoeda(deCentavos(jaGasto))}</span>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Total dos lançamentos</span>
-                    <span className="value-m" data-testid="total-da-divisao">{formatarMoeda(revisao.total)}</span>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">Fica livre na conta da entrada</span>
-                    {/* O livre fica negativo quando as saídas passam do que sobra; mostrado como vem */}
-                    <span className={cn("value-m", paraCentavos(revisao.free) < 0 && "text-destructive")} data-testid="livre-da-divisao">
-                      {formatarMoeda(revisao.free)}
-                    </span>
-                  </div>
-                </div>
-
-                {semDestino && (
-                  <p className="flex items-center gap-1.5 text-[13px] font-medium text-destructive">
-                    <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                    Escolha para onde vai cada pote do plano antes de gerar.
-                  </p>
-                )}
-
-                <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border-strong p-4 transition-colors duration-fast hover:bg-elevated">
-                  <Checkbox
-                    checked={confirmado}
-                    onCheckedChange={(marcado) => setConfirmado(marcado === true)}
-                    aria-label={confirmacao}
-                    className="mt-0.5"
-                  />
-                  <span className="text-sm font-medium">{confirmacao}</span>
-                </label>
-
-                <Button
-                  className="h-11 w-full"
-                  disabled={
-                    !confirmado || (transacoes.length === 0 && !soSaidas) || semDestino || recalculando || reparticaoAcima
-                  }
-                  loading={gerando}
-                  onClick={gerar}
-                >
-                  {soSaidas
-                    ? "Gerar a divisão sem transferências"
-                    : `Gerar ${quantidadeDeTransacoes(transacoes.length)} de ${formatarMoeda(revisao.total)}`}
-                </Button>
-              </>
-            )}
+          <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border-strong p-4 transition-colors duration-fast hover:bg-elevated">
+            <Checkbox
+              checked={confirmado}
+              onCheckedChange={(marcado) => setConfirmado(marcado === true)}
+              aria-label={confirmacao}
+              className="mt-0.5"
+            />
+            <span className="text-sm font-medium">{confirmacao}</span>
+          </label>
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+    </ModalDeFormulario>
   )
 }
 
 // SALARIO-44: as transações criadas e a opção de desfazer
-function ResultadoDaDivisao({
-  divisao,
-  onDesfazer,
-  onFechar,
-}: {
-  divisao: DivisaoDoSalario
-  onDesfazer: () => void
-  onFechar: () => void
-}) {
+function ResultadoDaDivisao({ divisao }: { divisao: DivisaoDoSalario }) {
   const desconto = resumoDoDesconto(divisao.outflows)
   return (
     <div className="space-y-4">
@@ -904,16 +897,6 @@ function ResultadoDaDivisao({
           {formatarMoeda(divisao.free)}
         </span>
       </p>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {!divisao.undone_at && (
-          <Button variant="outline" onClick={onDesfazer}>
-            <Undo2 aria-hidden="true" /> Desfazer divisão
-          </Button>
-        )}
-        <Button onClick={onFechar}>
-          Concluir
-        </Button>
-      </div>
       {!divisao.undone_at && (
         <p className="text-[13px] text-muted-foreground">
           Você pode desfazer até {dataCurta(divisao.can_undo_until)}.

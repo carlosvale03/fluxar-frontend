@@ -33,10 +33,18 @@ interface AplicarNasRotasProps {
   onAplicado: () => void
   // Na barra fixa, o botão é a próxima ação da página, em ouro
   destaque?: boolean
+  rotulo?: string
 }
 
 // PLANO-26 e PMES-48: "Aplicar nas Rotas" com a prévia antes de gravar
-export function AplicarNasRotas({ plano, mes, onPlano, onAplicado, destaque = false }: AplicarNasRotasProps) {
+export function AplicarNasRotas({
+  plano,
+  mes,
+  onPlano,
+  onAplicado,
+  destaque = false,
+  rotulo = "Aplicar nas Rotas",
+}: AplicarNasRotasProps) {
   const [aberta, setAberta] = useState(false)
   const [aplicando, setAplicando] = useState(false)
   const previa = plano.apply_preview ?? { create: 0, update: 0 }
@@ -60,7 +68,7 @@ export function AplicarNasRotas({ plano, mes, onPlano, onAplicado, destaque = fa
     <Popover open={aberta} onOpenChange={setAberta}>
       <PopoverTrigger asChild>
         <Button variant={destaque ? "default" : "outline"} className="h-10 px-5">
-          Aplicar nas Rotas
+          {rotulo}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" side={destaque ? "top" : "bottom"} className="w-72 space-y-3">
@@ -160,20 +168,30 @@ export function AplicacaoDoMes({
   onDesfazer,
 }: AplicacaoDoMesProps) {
   const previa = plano.apply_preview ?? { create: 0, update: 0 }
+  const pendentesRotas = previa.create + previa.update
+  const precisaAtualizar = plano.applied && plano.editable && pendentesRotas > 0
   const entradas = plano.incomes ?? []
   const pendentes = entradas.filter(aDividir)
   // AD-066: a entrada que já está numa conta do pote dela aparece como "Já
   // está em {pote}", sem "Dividir"
   const divisiveis = entradas.filter((e) => e.division || e.can_divide || e.state === "ja_no_pote")
 
-  const estadoDasRotas: EstadoDaAcao = plano.applied ? "feita" : plano.editable ? "a-fazer" : "esperando"
-  const textoDasRotas = plano.applied
-    ? plano.applied_at
-      ? `Aplicado nas Rotas em ${format(new Date(plano.applied_at), "dd/MM/yyyy")}. As mudanças vão direto para as Rotas.`
-      : "Aplicado nas Rotas. As mudanças vão direto para as Rotas."
-    : plano.editable
-      ? textoDaPrevia(previa)
-      : "Mês passado: só leitura."
+  const estadoDasRotas: EstadoDaAcao = !plano.editable
+    ? plano.applied
+      ? "feita"
+      : "esperando"
+    : plano.applied && pendentesRotas === 0
+      ? "feita"
+      : "a-fazer"
+  const textoDasRotas = precisaAtualizar
+    ? `Há mudanças pendentes: ${textoDaPrevia(previa)}.`
+    : plano.applied
+      ? plano.applied_at
+        ? `Aplicado nas Rotas em ${format(new Date(plano.applied_at), "dd/MM/yyyy")}. As mudanças vão direto para as Rotas.`
+        : "Aplicado nas Rotas. As mudanças vão direto para as Rotas."
+      : plano.editable
+        ? textoDaPrevia(previa)
+        : "Mês passado: só leitura."
 
   const estadoDoDinheiro: EstadoDaAcao = !divisiveis.length ? "esperando" : pendentes.length ? "a-fazer" : "feita"
   const textoDoDinheiro = !entradas.length
@@ -195,7 +213,16 @@ export function AplicacaoDoMes({
         textoDoEstado={textoDasRotas}
         icone={<Route className="h-5 w-5" />}
         acao={
-          plano.applied ? (
+          precisaAtualizar ? (
+            <AplicarNasRotas
+              plano={plano}
+              mes={mes}
+              onPlano={onPlano}
+              onAplicado={onAplicado}
+              destaque
+              rotulo={`Atualizar Rotas (${pendentesRotas})`}
+            />
+          ) : plano.applied ? (
             <p
               role="status"
               className={cn(
@@ -207,7 +234,7 @@ export function AplicacaoDoMes({
               Aplicado
             </p>
           ) : plano.editable ? (
-            <AplicarNasRotas plano={plano} mes={mes} onPlano={onPlano} onAplicado={onAplicado} />
+            <AplicarNasRotas plano={plano} mes={mes} onPlano={onPlano} onAplicado={onAplicado} destaque />
           ) : (
             <p className="inline-flex items-center gap-2 text-[14px] text-fg-secondary">
               <Lock aria-hidden className="h-4 w-4" /> Só leitura
