@@ -5,7 +5,7 @@ import Link from "next/link"
 import { CalendarCheck, PiggyBank, Scissors, Wallet } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ModalDeDetalhes } from "@/components/ui/modal-de-detalhes"
 import { usePlan } from "@/hooks/use-plan"
 import { formatarMoeda } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
@@ -34,27 +34,14 @@ const BENEFICIOS = [
 // recebimento fica na lista de salários a dividir)
 export function AvisoDoSalario({ recebimento, onOpenChange }: AvisoDoSalarioProps) {
   return (
-    <Dialog open={recebimento !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px]">
-        <DialogHeader className="space-y-2 pr-8 text-left">
-          <Scissors className="h-5 w-5 text-gold-line" aria-hidden="true" />
-          <DialogTitle>Seu salário chegou.</DialogTitle>
-          <DialogDescription>
-            Você recebeu <span className="value-m text-inflow">{recebimento ? formatarMoeda(recebimento.amount) : ""}</span>.
-            Divida agora, antes de começar a gastar.
-          </DialogDescription>
-        </DialogHeader>
-
-        <ul className="space-y-2" aria-label="Benefícios de dividir o salário">
-          {BENEFICIOS.map(({ icone: Icone, texto }) => (
-            <li key={texto} className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
-              <Icone aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {texto}
-            </li>
-          ))}
-        </ul>
-
-        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+    <ModalDeDetalhes
+      aberto={recebimento !== null}
+      onFechar={() => onOpenChange(false)}
+      titulo="Seu salário chegou."
+      icone={Scissors}
+      tamanho="sm"
+      acoes={
+        <>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Agora não
           </Button>
@@ -65,9 +52,26 @@ export function AvisoDoSalario({ recebimento, onOpenChange }: AvisoDoSalarioProp
               </Link>
             </Button>
           )}
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-sm leading-relaxed text-fg-secondary">
+          Você recebeu{" "}
+          <span className="value-m text-inflow">{recebimento ? formatarMoeda(recebimento.amount) : ""}</span>. Divida
+          agora, antes de começar a gastar.
+        </p>
+
+        <ul className="space-y-2" aria-label="Benefícios de dividir o salário">
+          {BENEFICIOS.map(({ icone: Icone, texto }) => (
+            <li key={texto} className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface p-3 text-sm">
+              <Icone aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+              {texto}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </ModalDeDetalhes>
   )
 }
 

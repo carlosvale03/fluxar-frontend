@@ -1,19 +1,12 @@
 "use client"
 
 import { useId, useMemo, useState } from "react"
-import { Search } from "lucide-react"
+import { Landmark, Search } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { normalizarNome } from "@/lib/explicacoes-dos-modelos"
 import type { ContaNoComprometido } from "@/types/salario"
@@ -84,16 +77,31 @@ export function ContasNaSoma({ aberta, onOpenChange, contas, salvando, onSalvar 
   }
 
   return (
-    <Dialog open={aberta} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85dvh] flex-col gap-4 sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Contas na soma</DialogTitle>
-          <DialogDescription>
-            O dinheiro das contas marcadas soma no não comprometido. O salário do mês que caiu numa conta não conta de
-            novo.
-          </DialogDescription>
-        </DialogHeader>
-
+    <ModalDeFormulario
+      aberto={aberta}
+      onFechar={() => onOpenChange(false)}
+      titulo="Contas na soma"
+      descricao="O dinheiro das contas marcadas soma no não comprometido. O salário do mês que caiu numa conta não conta de novo."
+      icone={Landmark}
+      tamanho="md"
+      acoes={
+        <div className="flex w-full flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[14px] text-fg-secondary">
+            Soma, fora o salário:{" "}
+            <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(deCentavos(soma))}</span>
+          </p>
+          <span className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button type="button" disabled={salvando} onClick={() => onSalvar([...marcadas])}>
+              Salvar contas
+            </Button>
+          </span>
+        </div>
+      }
+    >
+      <div className="space-y-4">
         {contas.length >= CONTAS_PARA_BUSCAR && (
           <div className="relative">
             <Search
@@ -119,16 +127,16 @@ export function ContasNaSoma({ aberta, onOpenChange, contas, salvando, onSalvar 
             {marcadas.size} de {contas.length} contas marcadas
           </span>
           <span className="flex gap-1">
-            <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => marcarVisiveis(true)}>
+            <Button type="button" variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => marcarVisiveis(true)}>
               {buscando ? "Marcar estas" : "Marcar todas"}
             </Button>
-            <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => marcarVisiveis(false)}>
+            <Button type="button" variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => marcarVisiveis(false)}>
               {buscando ? "Desmarcar estas" : "Desmarcar todas"}
             </Button>
           </span>
         </div>
 
-        <ul aria-label="Contas" className="-mx-2 min-h-0 flex-1 overflow-y-auto">
+        <ul aria-label="Contas" className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
           {visiveis.map((conta) => {
             const id = `conta-na-soma-${conta.id}`
             const salario = paraCentavos(conta.salary)
@@ -136,7 +144,7 @@ export function ContasNaSoma({ aberta, onOpenChange, contas, salvando, onSalvar 
               <li key={conta.id}>
                 <label
                   htmlFor={id}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-elevated"
+                  className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 transition-colors hover:bg-elevated"
                 >
                   <Checkbox
                     id={id}
@@ -158,25 +166,10 @@ export function ContasNaSoma({ aberta, onOpenChange, contas, salvando, onSalvar 
             )
           })}
           {!visiveis.length && (
-            <li className="px-2 py-3 text-[14px] text-fg-secondary">Nenhuma conta com esse nome.</li>
+            <li className="px-3 py-3 text-[14px] text-fg-secondary">Nenhuma conta com esse nome.</li>
           )}
         </ul>
-
-        <DialogFooter className="items-center gap-3 border-t border-border-subtle pt-4 sm:justify-between">
-          <p className="text-[14px] text-fg-secondary">
-            Soma, fora o salário:{" "}
-            <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(deCentavos(soma))}</span>
-          </p>
-          <span className="flex gap-2">
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button disabled={salvando} onClick={() => onSalvar([...marcadas])}>
-              Salvar contas
-            </Button>
-          </span>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </ModalDeFormulario>
   )
 }

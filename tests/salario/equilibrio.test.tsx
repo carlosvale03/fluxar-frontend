@@ -257,7 +257,8 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
     expect(campo("Dispensáveis")).toHaveValue("0")
     await userEvent.tab()
     await userEvent.click(within(screen.getByRole("group", { name: "Regra de Guardar" })).getByRole("button", { name: "R$" }))
-    await userEvent.type(screen.getByLabelText("Valor de Guardar"), "0")
+    await userEvent.click(screen.getByLabelText("Valor de Guardar"))
+    await userEvent.paste("0,00")
     await userEvent.tab()
 
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
@@ -271,7 +272,7 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
     await digitar("Dispensáveis", "20")
     expect(screen.getByRole("listitem", { name: "Dispensáveis" })).not.toHaveTextContent("O percentual precisa ser maior que zero.")
     await userEvent.clear(screen.getByLabelText("Valor de Guardar"))
-    await userEvent.type(screen.getByLabelText("Valor de Guardar"), "300")
+    await userEvent.type(screen.getByLabelText("Valor de Guardar"), "30000")
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
     await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1))
     expect((put.mock.calls[0][1] as { parts: { value: string }[] }).parts.map((p) => p.value)).toEqual(["80.00", "20.00", "300.00"])
@@ -283,7 +284,7 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
     await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
     await userEvent.type(screen.getByLabelText("Nome do pote 4"), "Aluguel")
     await userEvent.click(within(screen.getByRole("listitem", { name: "Aluguel" })).getByRole("button", { name: "R$" }))
-    await userEvent.type(screen.getByLabelText("Valor de Aluguel"), "800")
+    await userEvent.type(screen.getByLabelText("Valor de Aluguel"), "80000")
     await userEvent.tab()
     expect(screen.queryByRole("button", { name: /Travar Aluguel/ })).not.toBeInTheDocument()
 

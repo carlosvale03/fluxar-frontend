@@ -137,7 +137,7 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     expect(await screen.findByText("Escolha as entradas que pagam novembro.")).toBeInTheDocument()
     expect(within(etapa("Entradas")).getByText("Escolha as entradas")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Ainda não recebi: informar valor esperado" }))
-    await userEvent.type(screen.getByLabelText("Quanto você espera receber em novembro"), "3500")
+    await userEvent.type(screen.getByLabelText("Quanto você espera receber em novembro"), "350000")
     await userEvent.click(screen.getByRole("button", { name: "Salvar valor esperado" }))
 
     await vi.waitFor(() =>

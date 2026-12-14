@@ -1,9 +1,8 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { format } from "date-fns"
 import { FileText, CheckCircle2, AlertCircle, Clock } from "lucide-react"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -24,6 +23,7 @@ import { Invoice } from "@/types/cards"
 import { InvoiceDetailsDialog } from "./invoice-details-dialog"
 import { lerData, nomeDoMes } from "@/lib/datas"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
+import { tratarErro } from "@/lib/erros"
 
 interface InvoiceListProps {
   cardId: string
@@ -45,29 +45,33 @@ export function InvoiceList({ cardId, onPayInvoice, onUnpayInvoice }: InvoiceLis
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null)
 
-  useEffect(() => {
-    fetchInvoices()
-  }, [cardId])
-
-  const fetchInvoices = async () => {
+  const fetchInvoices = useCallback(async () => {
     setIsLoading(true)
     try {
-      const response = await api.get(`/credit-cards/${cardId}/invoices/`)
-      // Backend returns a list of invoices
-      setInvoices(response.data)
+      const response = await api.get<Invoice[] | { results?: Invoice[] }>(
+        `/credit-cards/${cardId}/invoices/`
+      )
+      const raw = response.data
+      setInvoices(Array.isArray(raw) ? raw : (raw?.results ?? []))
     } catch (error) {
-      console.error("Failed to fetch invoices", error)
-      toast.error("Não foi possível carregar as faturas. Recarregue a página.")
+      tratarErro(error, {
+        mensagemPadrao: "Não foi possível carregar as faturas.",
+        tentarDeNovo: fetchInvoices,
+      })
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [cardId])
+
+  useEffect(() => {
+    void fetchInvoices()
+  }, [fetchInvoices])
 
   const getStatusConfig = (status: string) =>
     STATUS[status] ?? { label: status, variant: "secondary" as const, icon: FileText }
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden rounded-2xl border border-border/70 bg-card/80">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">

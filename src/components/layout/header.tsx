@@ -4,18 +4,18 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  CaretDown,
-  CircleNotch,
-  CrownSimple,
-  GearSix,
-  Layout,
+  ChevronDown,
+  Crown,
+  LayoutDashboard,
+  LayoutGrid,
   ListPlus,
-  MagnifyingGlass,
+  Loader2,
+  LogOut,
   Plus,
-  SignOut,
-  SquaresFour,
+  Search,
+  Settings,
   UserCircle,
-} from "@phosphor-icons/react"
+} from "lucide-react"
 
 import { ThemeToggle } from "@/components/theme-toggle"
 import { CentralPendencias } from "@/components/layout/central-pendencias"
@@ -79,24 +79,29 @@ const ItemDoMegaMenu = React.forwardRef<HTMLAnchorElement, ItemDoMegaMenuProps>(
         href={item.href}
         aria-current={ativo ? "page" : undefined}
         className={cn(
-          "flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors duration-fast",
-          ativo ? "bg-elevated text-foreground" : "text-fg-secondary hover:bg-elevated hover:text-foreground",
+          "group flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-fast",
+          ativo
+            ? "bg-elevated text-foreground"
+            : "text-fg-secondary hover:bg-elevated/70 hover:text-foreground",
           className
         )}
         {...props}
       >
         <span
           className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors duration-fast",
-            ativo || item.destaque
-              ? "border-gold/30 bg-gold/10 text-gold-line"
-              : "border-border-subtle bg-elevated text-fg-secondary"
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-fast",
+            ativo
+              ? "bg-gold/10 text-gold-line"
+              : "bg-elevated/70 text-fg-secondary group-hover:text-foreground"
           )}
         >
-          <Icone size={17} weight="duotone" aria-hidden="true" />
+          <Icone className="h-4 w-4" aria-hidden="true" />
         </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="text-sm font-medium leading-tight text-foreground">{item.nome}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex items-center gap-1.5 text-sm font-medium leading-tight text-foreground">
+            <span className="truncate">{item.nome}</span>
+            {ativo && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold-line" />}
+          </span>
           <span className="truncate text-xs text-muted-foreground">{item.apoio}</span>
         </span>
       </Link>
@@ -126,7 +131,7 @@ const TileMobile = React.forwardRef<HTMLAnchorElement, TileMobileProps>(({ item,
       )}
       {...props}
     >
-      <Icone size={18} weight="duotone" className={cn("shrink-0", ativo || item.destaque ? "text-gold-line" : "text-gold-line/85")} aria-hidden="true" />
+      <Icone className={cn("h-4 w-4 shrink-0", ativo ? "text-gold-line" : "text-fg-secondary")} aria-hidden="true" />
       <span className="truncate text-xs font-medium text-foreground">{item.nome}</span>
     </Link>
   )
@@ -163,7 +168,7 @@ export function Header() {
           {user && (
             <nav
               aria-label="Navegação principal"
-              className="hidden items-center gap-0.5 rounded-xl border border-border-subtle bg-surface p-1 md:flex"
+              className="hidden items-center gap-1 rounded-2xl border border-border/70 bg-surface/80 p-1 shadow-xs md:flex"
             >
               {NAVEGACAO_PRINCIPAL.map((item) => {
                 const Icone = item.icone
@@ -175,25 +180,17 @@ export function Header() {
                     title={item.apoio}
                     aria-current={ativo ? "page" : undefined}
                     className={cn(
-                      "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
+                      "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
                       ativo
-                        ? "bg-elevated text-foreground shadow-[inset_0_0_0_1px_var(--az-border-strong)]"
-                        : "text-fg-secondary hover:bg-elevated/70 hover:text-foreground"
+                        ? "bg-elevated text-foreground"
+                        : "text-fg-secondary hover:bg-elevated/60 hover:text-foreground"
                     )}
                   >
                     <Icone
-                      size={16}
-                      weight={ativo ? "duotone" : "regular"}
-                      className={cn("shrink-0", ativo ? "text-gold-line" : "text-fg-muted")}
+                      className={cn("h-4 w-4 shrink-0", ativo ? "text-gold-line" : "text-fg-muted")}
                       aria-hidden="true"
                     />
                     <span>{item.nome}</span>
-                    {ativo && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-3 -bottom-[5px] h-0.5 rounded-full bg-gold"
-                      />
-                    )}
                   </Link>
                 )
               })}
@@ -203,33 +200,32 @@ export function Header() {
                   <button
                     type="button"
                     className={cn(
-                      "relative inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
+                      "relative inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-sm font-medium transition-colors duration-fast lg:px-3",
                       ativoMais
-                        ? "bg-elevated text-foreground shadow-[inset_0_0_0_1px_var(--az-border-strong)]"
-                        : "text-fg-secondary hover:bg-elevated/70 hover:text-foreground"
+                        ? "bg-elevated text-foreground"
+                        : "text-fg-secondary hover:bg-elevated/60 hover:text-foreground"
                     )}
                   >
-                    <SquaresFour
-                      size={16}
-                      weight={ativoMais ? "duotone" : "regular"}
-                      className={cn("shrink-0", ativoMais ? "text-gold-line" : "text-fg-muted")}
+                    <LayoutGrid
+                      className={cn("h-4 w-4 shrink-0", ativoMais ? "text-gold-line" : "text-fg-muted")}
                       aria-hidden="true"
                     />
                     <span>Mais</span>
-                    <CaretDown size={12} weight="bold" className="text-fg-muted" aria-hidden="true" />
                     {ativoMais && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-3 -bottom-[5px] h-0.5 rounded-full bg-gold"
-                      />
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gold-line" />
                     )}
+                    <ChevronDown className="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" sideOffset={10} className="w-[540px] rounded-xl border-border-strong bg-surface p-3">
-                  <div className="grid grid-cols-2 gap-3">
+                <DropdownMenuContent
+                  align="center"
+                  sideOffset={10}
+                  className="w-[560px] rounded-2xl border border-border-strong/80 bg-surface/95 p-4 shadow-xl backdrop-blur-md"
+                >
+                  <div className="grid grid-cols-2 gap-4 sm:divide-x sm:divide-border-subtle/70">
                     <div>
-                      <p className="label px-2.5 pb-1.5 text-fg-muted">Operação &amp; Fluxo</p>
-                      <div className="space-y-0.5">
+                      <p className="label px-2.5 pb-2 text-[11px] font-medium tracking-wider text-fg-muted">Operação</p>
+                      <div className="space-y-1">
                         {grupoOperacao.map((item) => (
                           <DropdownMenuItem key={item.href} asChild className="p-0 focus:bg-transparent">
                             <ItemDoMegaMenu item={item} ativo={ativoMais === item.href} />
@@ -237,9 +233,9 @@ export function Header() {
                         ))}
                       </div>
                     </div>
-                    <div>
-                      <p className="label px-2.5 pb-1.5 text-fg-muted">Planejamento &amp; Dados</p>
-                      <div className="space-y-0.5">
+                    <div className="sm:pl-4">
+                      <p className="label px-2.5 pb-2 text-[11px] font-medium tracking-wider text-fg-muted">Planejamento</p>
+                      <div className="space-y-1">
                         {grupoPlanejamento.map((item) => (
                           <DropdownMenuItem key={item.href} asChild className="p-0 focus:bg-transparent">
                             <ItemDoMegaMenu item={item} ativo={ativoMais === item.href} />
@@ -247,6 +243,21 @@ export function Header() {
                         ))}
                       </div>
                     </div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between border-t border-border-subtle/70 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={abrirPaleta}
+                      className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-fg-secondary transition-colors hover:bg-elevated/70 hover:text-foreground"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Buscar qualquer tela ou ação</span>
+                      </span>
+                      <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+                        Ctrl K
+                      </kbd>
+                    </button>
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -259,10 +270,10 @@ export function Header() {
                 <Button
                   size="sm"
                   onClick={() => abrirRegistro()}
-                  className="rounded-r-none"
+                  className="h-9 rounded-r-none"
                   title="Novo lançamento (atalho N)"
                 >
-                  <Plus size={15} weight="bold" aria-hidden="true" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>Registrar</span>
                 </Button>
                 <DropdownMenu>
@@ -270,21 +281,21 @@ export function Header() {
                     <Button
                       size="sm"
                       aria-label="Mais opções de registro"
-                      className="rounded-l-none border-l border-gold-ink/20 px-2"
+                      className="h-9 rounded-l-none border-l border-gold-ink/20 px-2"
                     >
-                      <CaretDown size={13} weight="bold" aria-hidden="true" />
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-52">
                     <DropdownMenuItem onClick={() => abrirRegistro()} className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
-                        <Plus size={15} weight="bold" aria-hidden="true" /> Registrar avulso
+                        <Plus className="h-4 w-4" aria-hidden="true" /> Registrar avulso
                       </span>
                       <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">N</kbd>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => abrirLote()} className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
-                        <ListPlus size={15} weight="duotone" aria-hidden="true" /> Lançar em lote
+                        <ListPlus className="h-4 w-4" aria-hidden="true" /> Lançar em lote
                       </span>
                       <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">L</kbd>
                     </DropdownMenuItem>
@@ -300,20 +311,21 @@ export function Header() {
                 onClick={abrirPaleta}
                 aria-label="Abrir busca rápida e comandos (Ctrl+K)"
                 title="Buscar telas, cartões ou ações (Ctrl+K)"
-                className="hidden h-8 gap-2 border-border-subtle px-2.5 text-xs text-fg-secondary lg:inline-flex"
+                className="hidden h-9 gap-2 border-border-subtle px-3 text-xs text-fg-secondary lg:inline-flex"
               >
-                <MagnifyingGlass size={14} aria-hidden="true" />
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Buscar</span>
                 <kbd className="rounded border border-border px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
                   Ctrl K
                 </kbd>
               </Button>
             )}
+            {user && <span aria-hidden="true" className="hidden h-5 w-px bg-border-subtle md:block" />}
             <CentralPendencias />
             <ThemeToggle />
 
             {isLoading ? (
-              <CircleNotch size={20} className="animate-spin text-muted-foreground" aria-label="Carregando" />
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Carregando" />
             ) : user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -333,28 +345,28 @@ export function Header() {
                   {ehAdmin && (
                     <DropdownMenuItem asChild>
                       <Link href="/admin/dashboard" className="flex items-center gap-2">
-                        <Layout size={16} weight="duotone" aria-hidden="true" /> Painel Admin
+                        <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> Painel Admin
                       </Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
                     <Link href="/perfil" className="flex items-center gap-2">
-                      <UserCircle size={16} weight="duotone" aria-hidden="true" /> Meu Perfil
+                      <UserCircle className="h-4 w-4" aria-hidden="true" /> Meu Perfil
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/planos" className="flex items-center gap-2">
-                      <CrownSimple size={16} weight="duotone" className="text-gold-line" aria-hidden="true" /> Planos
+                      <Crown className="h-4 w-4 text-gold-line" aria-hidden="true" /> Planos
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/configuracoes" className="flex items-center gap-2">
-                      <GearSix size={16} weight="duotone" aria-hidden="true" /> Configurações
+                      <Settings className="h-4 w-4" aria-hidden="true" /> Configurações
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={logout} className="flex items-center gap-2 text-outflow focus:text-outflow">
-                    <SignOut size={16} weight="duotone" aria-hidden="true" /> Sair da Conta
+                    <LogOut className="h-4 w-4" aria-hidden="true" /> Sair da Conta
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -375,7 +387,7 @@ export function Header() {
             aria-label="Registrar lançamento"
             className="h-11 rounded-full px-4 shadow-lg"
           >
-            <Plus size={17} weight="bold" aria-hidden="true" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Registrar</span>
           </Button>
         </div>
@@ -406,7 +418,7 @@ export function Header() {
                     ativo ? "bg-gold/15 text-gold-line" : "text-fg-muted"
                   )}
                 >
-                  <Icone size={20} weight={ativo ? "duotone" : "regular"} aria-hidden="true" />
+                  <Icone className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className={cn("whitespace-nowrap text-[11px] leading-none", ativo ? "font-semibold text-foreground" : "font-medium")}>
                   {item.nomeCurto ?? item.nome}
@@ -431,9 +443,8 @@ export function Header() {
                     ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "bg-gold/15 text-gold-line" : "text-fg-muted"
                   )}
                 >
-                  <SquaresFour
-                    size={20}
-                    weight={ativoMais || ativoPrincipal === NAVEGACAO_PRINCIPAL[4]?.href ? "duotone" : "regular"}
+                  <LayoutGrid
+                    className="h-5 w-5"
                     aria-hidden="true"
                   />
                 </span>
@@ -488,13 +499,13 @@ export function Header() {
                   </SheetClose>
                   <SheetClose asChild>
                     <TileMobile
-                      item={{ nome: "Planos", apoio: "O que cada plano libera", href: "/planos", icone: CrownSimple, destaque: true }}
+                      item={{ nome: "Planos", apoio: "O que cada plano libera", href: "/planos", icone: Crown }}
                       ativo={pathname === "/planos"}
                     />
                   </SheetClose>
                   <SheetClose asChild>
                     <TileMobile
-                      item={{ nome: "Configurações", apoio: "Tema e segurança", href: "/configuracoes", icone: GearSix }}
+                      item={{ nome: "Configurações", apoio: "Tema e segurança", href: "/configuracoes", icone: Settings }}
                       ativo={pathname === "/configuracoes"}
                       className="col-span-2"
                     />
@@ -503,7 +514,7 @@ export function Header() {
 
                 <div className="border-t border-border-subtle pt-3">
                   <Button variant="destructive" className="w-full" onClick={logout}>
-                    <SignOut size={16} weight="duotone" aria-hidden="true" /> Sair da Conta
+                    <LogOut className="h-4 w-4" aria-hidden="true" /> Sair da Conta
                   </Button>
                 </div>
               </div>

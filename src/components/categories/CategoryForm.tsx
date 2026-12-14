@@ -1,13 +1,15 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { Info, ChevronRight } from "lucide-react"
+import { Info, ChevronRight, Plus } from "lucide-react"
 import { LucideIcon } from "@/components/ui/icon-picker"
 import { usePlan } from "@/hooks/use-plan"
 import { AvisoDeLimite } from "@/components/planos/aviso-de-limite"
+import { GerenciarClasses } from "@/components/categories/GerenciarClasses"
+import { SecaoDoFormulario } from "@/components/ui/modal-de-formulario"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -29,6 +31,7 @@ import {
 import { Category, CategoryInput, ExpenseClass } from "@/types/categories"
 import { COR_SEM_CLASSE, ROTULO_SEM_CLASSE } from "@/lib/classes"
 import { createCategory, updateCategory } from "@/services/categories"
+import { getExpenseClasses } from "@/services/expense-classes"
 import { toast } from "sonner"
 import { tratarErro } from "@/lib/erros"
 import { IconPicker } from "@/components/ui/icon-picker"
@@ -75,20 +78,72 @@ interface CategoryFormProps {
   classes?: ExpenseClass[]
   currentSubcategoryCount?: number
   defaultType?: "INCOME" | "EXPENSE"
-  onSuccess: () => void
+  emModal?: boolean
+  formId?: string
+  onLoadingChange?: (loading: boolean) => void
+  onClassesChanged?: () => void
+  onSuccess: (categoriaCriada?: Category) => void
   onCancel?: () => void
 }
 
-function TituloDaSecao({ children }: { children: ReactNode }) {
-  return <h3 className="label text-muted-foreground">{children}</h3>
-}
-
-export function CategoryForm({ category, parentCategory, categoriaMae, classes = [], currentSubcategoryCount = 0, defaultType, onSuccess, onCancel }: CategoryFormProps) {
+export function CategoryForm({
+  category,
+  parentCategory,
+  categoriaMae,
+  classes,
+  currentSubcategoryCount = 0,
+  defaultType,
+  emModal = false,
+  formId,
+  onLoadingChange,
+  onClassesChanged,
+  onSuccess,
+  onCancel,
+}: CategoryFormProps) {
   // PERM-18 e PERM-20: o limite de subcategorias vem do /auth/me; o uso é o da categoria-pai
   const { limite, limiteAtingido, atualizarUso } = usePlan()
   const limiteDeSubcategorias = limite("limite_subcategorias")?.limit ?? null
   const subcategoriasNoLimite = !!parentCategory && limiteAtingido("limite_subcategorias", currentSubcategoryCount)
   const [isLoading, setIsLoading] = useState(false)
+  const [classesLocais, setClassesLocais] = useState<ExpenseClass[]>(classes ?? [])
+
+  useEffect(() => {
+    if (classes !== undefined) {
+      setClassesLocais(classes)
+    }
+  }, [classes])
+
+  useEffect(() => {
+    if (classes !== undefined) return
+    let ativo = true
+    getExpenseClasses()
+      .then((lista) => {
+        if (ativo) setClassesLocais(lista ?? [])
+      })
+      .catch((error) => {
+        if (ativo) {
+          tratarErro(error, { mensagemPadrao: "Não foi possível carregar as classes." })
+        }
+      })
+    return () => {
+      ativo = false
+    }
+  }, [classes])
+
+  const atualizarCarregando = (valor: boolean) => {
+    setIsLoading(valor)
+    onLoadingChange?.(valor)
+  }
+
+  const recarregarClasses = async () => {
+    try {
+      const lista = await getExpenseClasses()
+      setClassesLocais(lista ?? [])
+    } catch (error) {
+      tratarErro(error, { mensagemPadrao: "Não foi possível atualizar as classes." })
+    }
+    onClassesChanged?.()
+  }
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -117,7 +172,7 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
     : ROTULO_SEM_CLASSE
 
   async function onSubmit({ expense_class, ...values }: z.infer<typeof formSchema>) {
-    setIsLoading(true)
+    atualizarCarregando(true)
     try {
       let payload: CategoryInput = {
         ...values,
@@ -140,15 +195,16 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
       }
 
       if (category) {
-        await updateCategory(category.id, payload)
+        const atualizada = await updateCategory(category.id, payload)
         toast.success("Categoria atualizada.")
+        onSuccess(atualizada)
       } else {
-        await createCategory(payload)
+        const criada = await createCategory(payload)
         toast.success("Categoria criada.")
         // PERM-20: a categoria nova conta no limite do /auth/me
         void atualizarUso()
+        onSuccess(criada)
       }
-      onSuccess()
     } catch (error) {
       // CONTRATO-30: o erro de cada campo vai para o campo; o resto, ao Sonner
       tratarErro(error, {
@@ -157,13 +213,13 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
         mensagemPadrao: "Não foi possível salvar a categoria. Tente de novo.",
       })
     } finally {
-      setIsLoading(false)
+      atualizarCarregando(false)
     }
   }
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form id={formId} onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
 
         {/* Contexto da subcategoria e limite do plano */}
         {parentCategory && (
@@ -198,8 +254,7 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
         )}
 
         {/* Seção 1: Dados gerais */}
-        <section className="space-y-4">
-            <TituloDaSecao>Dados gerais</TituloDaSecao>
+        <SecaoDoFormulario titulo="Dados gerais">
 
             <div className={cn("grid grid-cols-1 gap-4", !parentCategory && "md:grid-cols-2")}>
                 <FormField
@@ -248,7 +303,29 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
                 name="expense_class"
                 render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Classe da saída</FormLabel>
+                    <div className="flex items-center justify-between gap-2">
+                      <FormLabel>Classe da saída</FormLabel>
+                      <GerenciarClasses
+                        onAlterar={() => void recarregarClasses()}
+                        onCriada={(novaClasse) => {
+                          setClassesLocais((prev) =>
+                            prev.some((c) => c.id === novaClasse.id) ? prev : [...prev, novaClasse]
+                          )
+                          form.setValue("expense_class", novaClasse.id, { shouldDirty: true })
+                        }}
+                        trigger={
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 gap-1 px-2 text-xs text-gold-line hover:text-foreground"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                            Gerenciar classes
+                          </Button>
+                        }
+                      />
+                    </div>
                     <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                         <SelectTrigger>
@@ -266,7 +343,7 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
                                     {rotuloSemClassePropria}
                                 </div>
                             </SelectItem>
-                            {classes.map((classe) => (
+                            {classesLocais.map((classe) => (
                                 <SelectItem key={classe.id} value={classe.id}>
                                     <div className="flex items-center gap-2">
                                         <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: classe.color }} />
@@ -281,12 +358,11 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
                 )}
                 />
             )}
-        </section>
+        </SecaoDoFormulario>
 
         {/* Seção 2: Identidade visual */}
         {!parentCategory && (
-          <section className="space-y-4">
-            <TituloDaSecao>Identidade visual</TituloDaSecao>
+          <SecaoDoFormulario titulo="Identidade visual">
 
             <FormField
               control={form.control}
@@ -354,18 +430,20 @@ export function CategoryForm({ category, parentCategory, categoriaMae, classes =
                 </FormItem>
               )}
             />
-          </section>
+          </SecaoDoFormulario>
         )}
 
-        {/* Ações: secundária à esquerda, primária à direita */}
-        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
-            Cancelar
-          </Button>
-          <Button type="submit" loading={isLoading} disabled={subcategoriasNoLimite}>
-            {category ? "Salvar alterações" : "Criar categoria"}
-          </Button>
-        </div>
+        {/* Ações: secundária à esquerda, primária à direita (quando usado fora de ModalDeFormulario) */}
+        {!emModal && (
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+            <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={isLoading} disabled={subcategoriasNoLimite}>
+              {category ? "Salvar alterações" : "Criar categoria"}
+            </Button>
+          </div>
+        )}
       </form>
     </Form>
   )

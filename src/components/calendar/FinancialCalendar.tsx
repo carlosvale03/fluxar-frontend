@@ -1,331 +1,398 @@
 "use client"
 
-import { useState, useMemo, useEffect, useCallback } from "react"
-import Link from "next/link"
-import {
-    format,
-    startOfMonth,
-    endOfMonth,
-    startOfWeek,
-    endOfWeek,
-    eachDayOfInterval,
-    isSameMonth,
-    isToday,
-    isSameDay
-} from "date-fns"
-import { ptBR } from "date-fns/locale"
-import { Check, Plus } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import axios from "axios"
+import { endOfMonth, isSameDay, isSameMonth, startOfMonth } from "date-fns"
 import { toast } from "sonner"
-import { CalendarDayReport } from "@/types/reports"
-import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Valor } from "@/components/ui/valor"
+
+import { BarraDoCalendario } from "@/components/calendar/barra-do-calendario"
+import { CalendarioResumo } from "@/components/calendar/calendario-resumo"
+import type {
+  FiltroCalendario,
+  ResumoPendenciaDia,
+  VisaoCalendario,
+} from "@/components/calendar/calendario-utils"
+import { GradeDoCalendario } from "@/components/calendar/grade-do-calendario"
+import { ListaDoMes } from "@/components/calendar/lista-do-mes"
+import { PainelDoDia } from "@/components/calendar/painel-do-dia"
 import { useRegistroGlobal } from "@/contexts/registro-global-context"
-import { paraApi } from "@/lib/datas"
-import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
+import { lerData, paraApi } from "@/lib/datas"
+import { paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { api } from "@/services/apiClient"
+import type { CalendarDayReport } from "@/types/reports"
 import type { Transaction } from "@/types/transactions"
 
 interface FinancialCalendarProps {
-    month: number
-    year: number
-    daysData: CalendarDayReport[]
-    isLoading?: boolean
-    onAtualizar?: () => void
+  month: number
+  year: number
+  daysData: CalendarDayReport[]
+  totalIncome?: string
+  totalExpense?: string
+  isLoading?: boolean
+  selectedDate?: Date
+  onSelectDate?: (date: Date) => void
+  onPrevMonth?: () => void
+  onNextMonth?: () => void
+  onSelectMonth?: (month: number, year: number) => void
+  onHoje?: () => void
+  onAtualizar?: () => void
 }
 
-// AZ-29: grade do mês no estilo do Azimute. Cada dia é um botão; os valores
-// usam o <Valor> (sinal e cor de entrada e saída), e o resumo para leitor de
-// tela fica no rótulo do botão.
-export function FinancialCalendar({ month, year, daysData, onAtualizar }: FinancialCalendarProps) {
-    const viewDate = new Date(year, month - 1, 1)
-    const { abrirRegistro } = useRegistroGlobal()
-    const [selectedDate, setSelectedDate] = useState<Date | null>(null)
-    const [isDialogOpen, setIsDialogOpen] = useState(false)
-    const [transacoesDia, setTransacoesDia] = useState<Transaction[]>([])
-    const [carregandoDia, setCarregandoDia] = useState(false)
-    const [efetivandoId, setEfetivandoId] = useState<string | null>(null)
+export function FinancialCalendar({
+  month,
+  year,
+  daysData,
+  totalIncome,
+  totalExpense,
+  isLoading = false,
+  selectedDate: selectedDateProp,
+  onSelectDate,
+  onPrevMonth,
+  onNextMonth,
+  onSelectMonth,
+  onHoje,
+  onAtualizar,
+}: FinancialCalendarProps) {
+  const { abrirRegistro } = useRegistroGlobal()
 
-    const carregarTransacoesDia = useCallback(async (data: Date) => {
-        const diaApi = paraApi(data)
-        try {
-            setCarregandoDia(true)
-            const res = await api.get<{ results?: Transaction[] }>("/transactions/", {
-                params: { startDate: diaApi, endDate: diaApi, page_size: 50 },
-            })
-            const lista = Array.isArray(res.data) ? res.data : (res.data?.results ?? [])
-            setTransacoesDia(lista)
-        } catch (error) {
-            tratarErro(error, {
-                mensagemPadrao: "Não foi possível carregar os lançamentos deste dia.",
-                tentarDeNovo: () => carregarTransacoesDia(data),
-            })
-        } finally {
-            setCarregandoDia(false)
-        }
-    }, [])
+  const [selectedDateInterna, setSelectedDateInterna] = useState<Date>(() => {
+    const hoje = new Date()
+    return hoje.getMonth() + 1 === month && hoje.getFullYear() === year
+      ? hoje
+      : new Date(year, month - 1, 1)
+  })
+  const selectedDate = selectedDateProp ?? selectedDateInterna
 
-    useEffect(() => {
-        if (isDialogOpen && selectedDate) {
-            void carregarTransacoesDia(selectedDate)
-        } else if (!isDialogOpen) {
-            setTransacoesDia([])
-        }
-    }, [isDialogOpen, selectedDate, carregarTransacoesDia])
+  const [visao, setVisao] = useState<VisaoCalendario>("mes")
+  const [filtro, setFiltro] = useState<FiltroCalendario>("all")
 
-    const efetivarTransacao = async (txId: string) => {
-        if (!selectedDate) return
-        setEfetivandoId(txId)
-        try {
-            await api.patch(`/transactions/${txId}/`, { status: "COMPLETED" })
-            toast.success("Lançamento efetivado.")
-            await carregarTransacoesDia(selectedDate)
-            window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
-            onAtualizar?.()
-        } catch (error) {
-            tratarErro(error, { mensagemPadrao: "Não foi possível efetivar o lançamento." })
-        } finally {
-            setEfetivandoId(null)
+  const [transacoesDia, setTransacoesDia] = useState<Transaction[]>([])
+  const [carregandoDia, setCarregandoDia] = useState(false)
+  const [erroDia, setErroDia] = useState<string | null>(null)
+  const [efetivandoId, setEfetivandoId] = useState<string | null>(null)
+
+  const [pendenciasPorDia, setPendenciasPorDia] = useState<Map<string, ResumoPendenciaDia>>(
+    () => new Map()
+  )
+  const [versaoPendencias, setVersaoPendencias] = useState(0)
+
+  const tituloPainelRef = useRef<HTMLHeadingElement | null>(null)
+  const diaApiSelecionado = paraApi(selectedDate)
+
+  const selecionarDia = useCallback(
+    (novaData: Date) => {
+      if (onSelectDate) {
+        onSelectDate(novaData)
+      } else {
+        setSelectedDateInterna(novaData)
+      }
+    },
+    [onSelectDate]
+  )
+
+  const irAoPainel = useCallback(() => {
+    const titulo = tituloPainelRef.current
+    if (!titulo) return
+    titulo.focus({ preventScroll: true })
+    titulo.scrollIntoView({ behavior: "smooth", block: "nearest" })
+  }, [])
+
+  // Sincroniza data selecionada caso o componente seja usado sem estado controlado
+  useEffect(() => {
+    if (selectedDateProp) return
+    setSelectedDateInterna((atual) => {
+      if (atual.getMonth() + 1 === month && atual.getFullYear() === year) return atual
+      const hoje = new Date()
+      return hoje.getMonth() + 1 === month && hoje.getFullYear() === year
+        ? hoje
+        : new Date(year, month - 1, 1)
+    })
+  }, [month, year, selectedDateProp])
+
+  // Carrega transações do dia selecionado
+  const carregarTransacoesDia = useCallback(
+    async (data: Date, signal?: AbortSignal) => {
+      const diaApi = paraApi(data)
+      try {
+        setCarregandoDia(true)
+        setErroDia(null)
+        const res = await api.get<{ results?: Transaction[] } | Transaction[]>("/transactions/", {
+          params: { startDate: diaApi, endDate: diaApi, page_size: 50 },
+          signal,
+        })
+        if (signal?.aborted) return
+        const lista = Array.isArray(res.data) ? res.data : (res.data?.results ?? [])
+        setTransacoesDia(lista)
+      } catch (error) {
+        if (signal?.aborted || axios.isCancel(error)) return
+        setErroDia("Não foi possível carregar os lançamentos deste dia.")
+        tratarErro(error, {
+          mensagemPadrao: "Não foi possível carregar os lançamentos deste dia.",
+          tentarDeNovo: () => carregarTransacoesDia(data),
+        })
+      } finally {
+        if (!signal?.aborted) {
+          setCarregandoDia(false)
         }
+      }
+    },
+    []
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void carregarTransacoesDia(selectedDate, controller.signal)
+    return () => controller.abort()
+  }, [diaApiSelecionado, carregarTransacoesDia, selectedDate, versaoPendencias])
+
+  // Escaneia pendências do mês via /transactions/?startDate=...&endDate=...
+  useEffect(() => {
+    const controller = new AbortController()
+    const inicioMes = paraApi(startOfMonth(new Date(year, month - 1, 1)))
+    const fimMes = paraApi(endOfMonth(new Date(year, month - 1, 1)))
+
+    const carregarPendenciasMes = async () => {
+      try {
+        const res = await api.get<{ results?: Transaction[]; total_pages?: number } | Transaction[]>(
+          "/transactions/",
+          {
+            params: { startDate: inicioMes, endDate: fimMes, page_size: 100, page: 1 },
+            signal: controller.signal,
+          }
+        )
+        if (controller.signal.aborted) return
+
+        const listaInicial = Array.isArray(res.data) ? res.data : (res.data?.results ?? [])
+        const todas: Transaction[] = [...listaInicial]
+
+        const totalPaginas =
+          !Array.isArray(res.data) && typeof res.data?.total_pages === "number"
+            ? Math.min(res.data.total_pages, 5)
+            : 1
+
+        if (totalPaginas > 1) {
+          const extras = await Promise.all(
+            Array.from({ length: totalPaginas - 1 }, (_, i) =>
+              api.get<{ results?: Transaction[] }>("/transactions/", {
+                params: { startDate: inicioMes, endDate: fimMes, page_size: 100, page: i + 2 },
+                signal: controller.signal,
+              })
+            )
+          )
+          if (controller.signal.aborted) return
+          for (const extra of extras) {
+            todas.push(...(extra.data?.results ?? []))
+          }
+        }
+
+        const mapa = new Map<string, ResumoPendenciaDia>()
+        for (const tx of todas) {
+          if (tx.status !== "PENDING") continue
+          const chave = tx.date.slice(0, 10)
+          const atual = mapa.get(chave) ?? { count: 0, totalCentavos: 0 }
+          mapa.set(chave, {
+            count: atual.count + 1,
+            totalCentavos: atual.totalCentavos + Math.abs(paraCentavos(tx.amount)),
+          })
+        }
+        setPendenciasPorDia(mapa)
+      } catch {
+        if (controller.signal.aborted) return
+        setPendenciasPorDia(new Map())
+      }
     }
 
-    const calendarDays = useMemo(() => {
-        const start = startOfWeek(startOfMonth(viewDate), { weekStartsOn: 0 })
-        const end = endOfWeek(endOfMonth(viewDate), { weekStartsOn: 0 })
+    void carregarPendenciasMes()
+    return () => controller.abort()
+  }, [month, year, versaoPendencias])
 
-        return eachDayOfInterval({ start, end })
-    }, [viewDate])
+  useEffect(() => {
+    const aoAtualizarTransacao = () => {
+      setVersaoPendencias((v) => v + 1)
+    }
+    window.addEventListener("azimute:transacao-criada", aoAtualizarTransacao)
+    return () => window.removeEventListener("azimute:transacao-criada", aoAtualizarTransacao)
+  }, [])
 
-    const getDayData = (date: Date) => {
-        const dateStr = format(date, "yyyy-MM-dd")
-        return daysData.find(d => d.date === dateStr)
+  const efetivarTransacao = async (txId: string) => {
+    setEfetivandoId(txId)
+    try {
+      await api.patch(`/transactions/${txId}/`, { status: "COMPLETED" })
+      toast.success("Lançamento efetivado.")
+      setVersaoPendencias((v) => v + 1)
+      await carregarTransacoesDia(selectedDate)
+      window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+      onAtualizar?.()
+    } catch (error) {
+      tratarErro(error, { mensagemPadrao: "Não foi possível efetivar o lançamento." })
+    } finally {
+      setEfetivandoId(null)
+    }
+  }
+
+  const daysMap = useMemo(() => new Map(daysData.map((d) => [d.date, d])), [daysData])
+
+  const resumoMes = useMemo(() => {
+    let somaEntradas = 0
+    let somaSaidas = 0
+    let diasComEntrada = 0
+    let diasComSaida = 0
+    let diasComMovimento = 0
+    let maiorVolumeCentavos = 0
+    let diaPico: { date: string; volumeCentavos: number; netCentavos: number } | null = null
+
+    for (const day of daysData) {
+      const entradas = paraCentavos(day.total_incomes)
+      const saidas = paraCentavos(day.total_expenses)
+      const net = paraCentavos(day.net_amount)
+      const volume = entradas + saidas
+
+      somaEntradas += entradas
+      somaSaidas += saidas
+      if (entradas > 0) diasComEntrada += 1
+      if (saidas > 0) diasComSaida += 1
+      if (entradas > 0 || saidas > 0) diasComMovimento += 1
+      if (volume > maiorVolumeCentavos) maiorVolumeCentavos = volume
+      if (volume > 0 && (!diaPico || volume > diaPico.volumeCentavos)) {
+        diaPico = { date: day.date, volumeCentavos: volume, netCentavos: net }
+      }
     }
 
-    const weekDays = ["D", "S", "T", "Q", "Q", "S", "S"]
-    const fullWeekDays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+    const entradasCentavos = totalIncome !== undefined ? paraCentavos(totalIncome) : somaEntradas
+    const saidasCentavos = totalExpense !== undefined ? paraCentavos(totalExpense) : somaSaidas
+    const balancoCentavos = entradasCentavos - saidasCentavos
 
-    const selectedDayData = selectedDate ? getDayData(selectedDate) : null
-
-    const rotuloDoDia = (date: Date, dayData?: CalendarDayReport) => {
-        const dia = format(date, "d 'de' MMMM", { locale: ptBR })
-        if (!dayData) return `${dia}: sem lançamentos`
-        const partes: string[] = []
-        if (paraCentavos(dayData.total_incomes) > 0) partes.push(`entradas ${formatarMoeda(dayData.total_incomes)}`)
-        if (paraCentavos(dayData.total_expenses) > 0) partes.push(`saídas ${formatarMoeda(dayData.total_expenses)}`)
-        return partes.length ? `${dia}: ${partes.join(", ")}` : `${dia}: sem lançamentos`
+    let pendenciasMesQtd = 0
+    let pendenciasMesCentavos = 0
+    for (const info of pendenciasPorDia.values()) {
+      pendenciasMesQtd += info.count
+      pendenciasMesCentavos += info.totalCentavos
     }
 
-    return (
-        <div className="space-y-6">
-        <div className="overflow-hidden rounded-lg border border-border bg-card">
-            {/* Dias da semana */}
-            <div className="grid grid-cols-7 border-b border-border" aria-hidden="true">
-                {fullWeekDays.map((day, i) => (
-                    <div key={day} className="py-3 text-center">
-                        <span className="label hidden text-muted-foreground sm:inline">
-                            {day}
-                        </span>
-                        <span className="label text-muted-foreground sm:hidden">
-                            {weekDays[i]}
-                        </span>
-                    </div>
-                ))}
-            </div>
+    return {
+      entradasCentavos,
+      saidasCentavos,
+      balancoCentavos,
+      diasComEntrada,
+      diasComSaida,
+      diasComMovimento,
+      maiorVolumeCentavos,
+      diaPico,
+      pendenciasMesQtd,
+      pendenciasMesCentavos,
+    }
+  }, [daysData, totalIncome, totalExpense, pendenciasPorDia])
 
-            <div className="grid auto-rows-fr grid-cols-7">
-                {calendarDays.map((date, i) => {
-                    const dayData = getDayData(date)
-                    const isCurrentMonth = isSameMonth(date, viewDate)
-                    const isTodayBtn = isToday(date)
-                    const isSelected = selectedDate && isSameDay(date, selectedDate)
-                    const temEntrada = !!dayData && paraCentavos(dayData.total_incomes) > 0
-                    const temSaida = !!dayData && paraCentavos(dayData.total_expenses) > 0
-                    const classes = cn(
-                        "relative flex min-h-[72px] flex-col justify-between gap-1 border-b border-r border-border p-1.5 text-left sm:min-h-[120px] sm:p-3",
-                        i % 7 === 6 && "border-r-0"
-                    )
+  const hoje = new Date()
+  const ehMesAtualComHojeSelecionado =
+    isSameMonth(hoje, new Date(year, month - 1, 1)) && isSameDay(hoje, selectedDate)
 
-                    // Dias de fora do mês só completam a grade
-                    if (!isCurrentMonth) {
-                        return (
-                            <div key={date.toString()} aria-hidden="true" className={cn(classes, "text-muted-foreground opacity-40")}>
-                                <span className="font-mono text-sm">{format(date, "d")}</span>
-                            </div>
-                        )
-                    }
+  const selectedDayData = daysMap.get(diaApiSelecionado)
 
-                    return (
-                        <button
-                            type="button"
-                            key={date.toString()}
-                            aria-label={rotuloDoDia(date, dayData)}
-                            aria-current={isTodayBtn ? "date" : undefined}
-                            onClick={() => {
-                                setSelectedDate(date)
-                                setIsDialogOpen(true)
-                            }}
-                            className={cn(
-                                classes,
-                                "cursor-pointer transition-colors duration-fast ease-az-out hover:bg-elevated focus-visible:z-sticky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                                isSelected && "bg-elevated"
-                            )}
-                        >
-                            <span className={cn(
-                                "flex h-7 w-7 items-center justify-center rounded-full font-mono text-sm sm:h-8 sm:w-8",
-                                isTodayBtn
-                                    ? "border border-gold-line text-gold-line"
-                                    : isSelected
-                                        ? "text-foreground"
-                                        : "text-fg-secondary"
-                            )}>
-                                {format(date, "d")}
-                            </span>
+  const handleNavegarMes = (delta: number) => {
+    if (delta < 0 && onPrevMonth) {
+      onPrevMonth()
+      return
+    }
+    if (delta > 0 && onNextMonth) {
+      onNextMonth()
+      return
+    }
+    const alvo = new Date(year, month - 1 + delta, 1)
+    onSelectMonth?.(alvo.getMonth() + 1, alvo.getFullYear())
+  }
 
-                            {/* Celular: marcas de entrada e saída (o rótulo do botão diz os valores) */}
-                            <span aria-hidden="true" className="flex justify-center gap-1 sm:hidden">
-                                {temEntrada && <span className="h-1.5 w-1.5 rounded-full bg-inflow" />}
-                                {temSaida && <span className="h-1.5 w-1.5 rounded-full bg-outflow" />}
-                            </span>
+  return (
+    <div className="space-y-6">
+      <CalendarioResumo
+        month={month}
+        entradasCentavos={resumoMes.entradasCentavos}
+        saidasCentavos={resumoMes.saidasCentavos}
+        balancoCentavos={resumoMes.balancoCentavos}
+        diasComEntrada={resumoMes.diasComEntrada}
+        diasComSaida={resumoMes.diasComSaida}
+        diasComMovimento={resumoMes.diasComMovimento}
+        pendenciasMesQtd={resumoMes.pendenciasMesQtd}
+        pendenciasMesCentavos={resumoMes.pendenciasMesCentavos}
+        diaPico={resumoMes.diaPico}
+        filtroAtivo={filtro}
+        carregando={isLoading}
+        onAlternarFiltro={setFiltro}
+        onSelecionarDia={(dateStr) => {
+          selecionarDia(lerData(dateStr))
+          irAoPainel()
+        }}
+        onLancar={() => abrirRegistro({ dataInicial: selectedDate })}
+      />
 
-                            {/* Desktop: os valores do dia */}
-                            <span aria-hidden="true" className="mt-auto hidden flex-col items-end gap-0.5 sm:flex">
-                                {temEntrada && <Valor valor={dayData?.total_incomes} direcao="entrada" semMoeda className="max-w-full truncate" />}
-                                {temSaida && <Valor valor={dayData?.total_expenses} direcao="saida" semMoeda className="max-w-full truncate" />}
-                            </span>
-                        </button>
-                    )
-                })}
-            </div>
-        </div>
+      <BarraDoCalendario
+        month={month}
+        year={year}
+        visao={visao}
+        filtro={filtro}
+        diasComMovimento={resumoMes.diasComMovimento}
+        carregando={isLoading}
+        ehMesAtualComHojeSelecionado={ehMesAtualComHojeSelecionado}
+        onPrevMonth={() => handleNavegarMes(-1)}
+        onNextMonth={() => handleNavegarMes(1)}
+        onSelectMonth={(m, y) => onSelectMonth?.(m, y)}
+        onHoje={() => {
+          if (onHoje) {
+            onHoje()
+          } else {
+            const agora = new Date()
+            selecionarDia(agora)
+            onSelectMonth?.(agora.getMonth() + 1, agora.getFullYear())
+          }
+        }}
+        onTrocarVisao={setVisao}
+        onTrocarFiltro={setFiltro}
+      />
 
-            {/* Diálogo do dia */}
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="max-w-2xl">
-                    {selectedDate && (
-                        <>
-                            <DialogHeader>
-                                <DialogTitle>
-                                    {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
-                                </DialogTitle>
-                                <DialogDescription>Resumo do dia</DialogDescription>
-                            </DialogHeader>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+        {visao === "mes" ? (
+          <GradeDoCalendario
+            month={month}
+            year={year}
+            selectedDate={selectedDate}
+            daysMap={daysMap}
+            pendenciasPorDia={pendenciasPorDia}
+            maiorVolumeCentavos={resumoMes.maiorVolumeCentavos}
+            filtro={filtro}
+            carregando={isLoading}
+            onSelecionarDia={selecionarDia}
+            onIrAoPainel={irAoPainel}
+            onLancarNoDia={(data) => abrirRegistro({ dataInicial: data })}
+          />
+        ) : (
+          <ListaDoMes
+            daysData={daysData}
+            pendenciasPorDia={pendenciasPorDia}
+            selectedDate={selectedDate}
+            maiorVolumeCentavos={resumoMes.maiorVolumeCentavos}
+            filtro={filtro}
+            carregando={isLoading}
+            onSelecionarDia={selecionarDia}
+            onLimparFiltro={() => setFiltro("all")}
+            onLancarNoDia={(data) => abrirRegistro({ dataInicial: data })}
+          />
+        )}
 
-                            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                <div className="rounded-md border border-border p-4">
-                                    <dt className="label mb-2 text-muted-foreground">Entradas</dt>
-                                    <dd><Valor valor={selectedDayData?.total_incomes} direcao="entrada" tamanho="l" /></dd>
-                                </div>
-                                <div className="rounded-md border border-border p-4">
-                                    <dt className="label mb-2 text-muted-foreground">Saídas</dt>
-                                    <dd><Valor valor={selectedDayData?.total_expenses} direcao="saida" tamanho="l" /></dd>
-                                </div>
-                                <div className="rounded-md border border-border p-4">
-                                    <dt className="label mb-2 text-muted-foreground">Saldo do dia</dt>
-                                    <dd><Valor valor={selectedDayData?.net_amount} tamanho="l" /></dd>
-                                </div>
-                            </dl>
-
-                            {carregandoDia ? (
-                                <div className="space-y-2 py-2" aria-busy="true" aria-label="Carregando lançamentos do dia">
-                                    <Skeleton className="h-12 w-full rounded-md" />
-                                    <Skeleton className="h-12 w-full rounded-md" />
-                                </div>
-                            ) : transacoesDia.length > 0 ? (
-                                <div className="max-h-[260px] space-y-2 overflow-y-auto pr-1">
-                                    {transacoesDia.map((tx) => {
-                                        const ehEntrada = tx.type === "INCOME" || tx.type === "TRANSFER_IN"
-                                        const pendente = tx.status === "PENDING"
-                                        const origem = tx.credit_card_detail?.name ?? tx.account_detail?.name
-                                        return (
-                                            <div
-                                                key={tx.id}
-                                                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2.5"
-                                            >
-                                                <div className="min-w-0 flex-1 space-y-0.5">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="truncate text-sm font-medium text-foreground">
-                                                            {tx.description}
-                                                        </span>
-                                                        <Badge variant={pendente ? "warning" : "secondary"} className="shrink-0 text-[11px]">
-                                                            {pendente ? "Pendente" : "Confirmado"}
-                                                        </Badge>
-                                                    </div>
-                                                    {(tx.category_detail?.name || origem) && (
-                                                        <p className="truncate text-xs text-muted-foreground">
-                                                            {[tx.category_detail?.name, origem].filter(Boolean).join(" · ")}
-                                                        </p>
-                                                    )}
-                                                </div>
-
-                                                <div className="flex items-center gap-2.5">
-                                                    <Valor
-                                                        valor={tx.amount}
-                                                        direcao={ehEntrada ? "entrada" : "saida"}
-                                                    />
-                                                    {pendente && (
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            disabled={efetivandoId === tx.id}
-                                                            onClick={() => void efetivarTransacao(tx.id)}
-                                                            className="h-8 gap-1 px-2.5 text-xs"
-                                                        >
-                                                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                                            {efetivandoId === tx.id ? "Salvando..." : "Efetivar"}
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        )
-                                    })}
-                                </div>
-                            ) : (
-                                (!selectedDayData || (paraCentavos(selectedDayData.total_incomes) === 0 && paraCentavos(selectedDayData.total_expenses) === 0)) && (
-                                    // AZ-34: estado vazio com uma linha e uma ação
-                                    <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-border-strong px-4 py-8 text-center">
-                                        <p className="text-sm text-muted-foreground">Nenhum lançamento neste dia.</p>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            onClick={() => {
-                                                const dataEscolhida = selectedDate
-                                                setIsDialogOpen(false)
-                                                abrirRegistro({ dataInicial: dataEscolhida })
-                                            }}
-                                        >
-                                            <Plus className="h-4 w-4" aria-hidden="true" /> Lançar neste dia
-                                        </Button>
-                                    </div>
-                                )
-                            )}
-
-                            <DialogFooter className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                                <Button asChild variant="ghost" size="sm">
-                                    <Link href={`/transacoes?startDate=${paraApi(selectedDate)}&endDate=${paraApi(selectedDate)}`}>
-                                        Abrir no Diário de Bordo
-                                    </Link>
-                                </Button>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => {
-                                        const dataEscolhida = selectedDate
-                                        setIsDialogOpen(false)
-                                        abrirRegistro({ dataInicial: dataEscolhida })
-                                    }}
-                                >
-                                    <Plus className="h-4 w-4" aria-hidden="true" /> Lançar neste dia
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </DialogContent>
-            </Dialog>
-        </div>
-    )
+        <PainelDoDia
+          selectedDate={selectedDate}
+          dayData={selectedDayData}
+          transacoes={transacoesDia}
+          carregando={carregandoDia}
+          erro={erroDia}
+          efetivandoId={efetivandoId}
+          tituloRef={tituloPainelRef}
+          className="lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
+          onTentarDeNovo={() => void carregarTransacoesDia(selectedDate)}
+          onEfetivar={(txId) => void efetivarTransacao(txId)}
+          onLancarNoDia={(data) => abrirRegistro({ dataInicial: data })}
+        />
+      </div>
+    </div>
+  )
 }

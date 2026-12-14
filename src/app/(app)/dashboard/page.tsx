@@ -74,8 +74,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { TransactionFormDialog } from "@/components/transactions/transaction-form-dialog"
 import { useAvisoDoSalario } from "@/components/salario/AvisoDoSalario"
-import { TransferFormDialog } from "@/components/transactions/transfer-form-dialog"
-import { CardExpenseFormDialog } from "@/components/transactions/card-expense-form-dialog"
 import { InvoicePaymentDialog } from "@/components/transactions/invoice-payment-dialog"
 import { CreditCardFormDialog } from "@/components/cards/credit-card-form-dialog"
 
@@ -196,8 +194,6 @@ export default function DashboardPage() {
 
     // Transaction Dialog States
     const [isFormOpen, setIsFormOpen] = useState(false)
-    const [isTransferOpen, setIsTransferOpen] = useState(false)
-    const [isCardExpenseOpen, setIsCardExpenseOpen] = useState(false)
     const [isInvoicePaymentOpen, setIsInvoicePaymentOpen] = useState(false)
     const [formType, setFormType] = useState<"INCOME" | "EXPENSE">("INCOME")
     const [isCardFormOpen, setIsCardFormOpen] = useState(false)
@@ -254,7 +250,6 @@ export default function DashboardPage() {
             setTagCharts(tagDistributionData)
             if (actionCenterData) setActionCenter(actionCenterData)
         } catch (error) {
-            console.error("Failed to fetch dashboard data", error)
             tratarErro(error, {
                 mensagemPadrao: "Não foi possível carregar a visão geral do mês. Verifique a conexão e tente de novo.",
                 tentarDeNovo: fetchData,
@@ -515,7 +510,7 @@ export default function DashboardPage() {
                 className={cn(
                     "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-fast",
                     visaoGrafico === "diario"
-                        ? "bg-surface text-foreground shadow-[inset_0_0_0_1px_var(--az-border-strong)]"
+                        ? "bg-surface text-foreground ring-1 ring-border-strong shadow-xs"
                         : "text-fg-secondary hover:text-foreground"
                 )}
             >
@@ -529,7 +524,7 @@ export default function DashboardPage() {
                 className={cn(
                     "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-fast",
                     visaoGrafico === "evolucao"
-                        ? "bg-surface text-foreground shadow-[inset_0_0_0_1px_var(--az-border-strong)]"
+                        ? "bg-surface text-foreground ring-1 ring-border-strong shadow-xs"
                         : "text-fg-secondary hover:text-foreground"
                 )}
             >
@@ -984,18 +979,6 @@ export default function DashboardPage() {
                     }}
                 />
                 {avisoDoSalario}
-
-                <TransferFormDialog
-                    open={isTransferOpen}
-                    onOpenChange={setIsTransferOpen}
-                    onSuccess={handleFormSuccess}
-                />
-
-                <CardExpenseFormDialog
-                    open={isCardExpenseOpen}
-                    onOpenChange={setIsCardExpenseOpen}
-                    onSuccess={handleFormSuccess}
-                />
 
                 <InvoicePaymentDialog
                     open={isInvoicePaymentOpen}

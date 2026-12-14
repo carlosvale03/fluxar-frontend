@@ -3,9 +3,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { format } from "date-fns"
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Lock, LockOpen, Plus, Save, Shuffle, Trash2 } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Landmark, Lock, LockOpen, Plus, Save, Shuffle, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { AccountFormDialog } from "@/components/accounts/account-form-dialog"
 import { BarraDaDivisao, PontoDaCor, corDaParte } from "@/components/salario/BarraDaDivisao"
 import { FICA_NA_CONTA_DA_ENTRADA } from "@/components/salario/ContasDoPote"
 import { SobreAParte } from "@/components/salario/SobreOModelo"
@@ -279,6 +280,7 @@ interface EditorDoPlanoProps {
   focarDestino?: number | null
   // O modelo de onde as partes vieram, para explicar as partes com o sentido dele
   codigoDoModelo?: string | null
+  onContaCriada?: () => Promise<void> | void
 }
 
 // SALARIO-04 a SALARIO-07, SALARIO-12, SALARIO-54, SALARIO-55 e SALARIO-63:
@@ -296,12 +298,14 @@ export function EditorDoPlano({
   onCancelar,
   focarDestino = null,
   codigoDoModelo = null,
+  onContaCriada,
 }: EditorDoPlanoProps) {
   const [partes, setPartes] = useState<Rascunho[]>(() => partesIniciais.map(rascunhoDe))
   const [assinaturaInicial] = useState(() => assinatura(partesIniciais.map(rascunhoDe)))
   const [erros, setErros] = useState<Record<string, ErrosDaParte>>({})
   const [salvando, setSalvando] = useState(false)
   const [confirmarTroca, setConfirmarTroca] = useState(false)
+  const [novaContaAberta, setNovaContaAberta] = useState(false)
   const listaDePartes = useRef<HTMLOListElement>(null)
   // SALARIO-59: partes percentuais travadas, fora dos ajustes
   const [travadas, setTravadas] = useState<Set<string>>(() => new Set())
@@ -669,7 +673,7 @@ export function EditorDoPlano({
                             aria-pressed={parte.rule_type === regra}
                             className={cn(
                               "min-w-10 rounded-sm px-2.5 text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              parte.rule_type === regra ? "bg-elevated text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]" : "text-muted-foreground hover:bg-elevated hover:text-foreground",
+                              parte.rule_type === regra ? "border border-border/60 bg-card text-foreground shadow-xs" : "text-muted-foreground hover:bg-elevated hover:text-foreground",
                             )}
                             onClick={() => parte.rule_type !== regra && trocarRegra(parte.chave, regra)}
                           >
@@ -722,6 +726,7 @@ export function EditorDoPlano({
                         </>
                       ) : (
                         <MoneyInput
+                          variante="compacto"
                           aria-label={`Valor de ${rotulo}`}
                           value={parte.valor}
                           placeholder="R$ 0,00"
@@ -839,9 +844,21 @@ export function EditorDoPlano({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" className="h-10 rounded-md px-4" onClick={adicionar}>
-          <Plus aria-hidden /> Adicionar pote
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" className="h-10 rounded-md px-4" onClick={adicionar}>
+            <Plus aria-hidden /> Adicionar pote
+          </Button>
+          {onContaCriada && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-10 rounded-md px-3 text-fg-secondary hover:text-foreground"
+              onClick={() => setNovaContaAberta(true)}
+            >
+              <Landmark aria-hidden /> Nova conta
+            </Button>
+          )}
+        </div>
         <div className="space-y-1 text-right">
           <p aria-live="polite" className={cn("text-sm tabular-nums", acimaDe100 ? "font-medium text-destructive" : "text-muted-foreground")}>
             {resumoDaSoma}
@@ -882,6 +899,14 @@ export function EditorDoPlano({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {onContaCriada && (
+        <AccountFormDialog
+          open={novaContaAberta}
+          onOpenChange={setNovaContaAberta}
+          onSuccess={() => void onContaCriada()}
+        />
+      )}
     </div>
   )
 }

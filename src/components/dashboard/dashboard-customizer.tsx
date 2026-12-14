@@ -1,22 +1,17 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { 
-    Dialog, 
-    DialogContent, 
-    DialogHeader, 
-    DialogTitle, 
-    DialogDescription,
-} from "@/components/ui/dialog"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { 
-    ArrowUp, 
-    ArrowDown, 
-    GripVertical, 
+import {
+    ArrowUp,
+    ArrowDown,
+    GripVertical,
     RotateCcw,
+    Settings2,
     Wallet,
     Target,
     CreditCard,
@@ -25,7 +20,7 @@ import {
     type LucideIcon,
 } from "lucide-react"
 
-export type DashboardModuleId = 
+export type DashboardModuleId =
     | "DAILY_CASH_FLOW"
     | "MONTHLY_BALANCE"
     | "BALANCE_EVOLUTION"
@@ -156,94 +151,96 @@ export function DashboardCustomizer({ open, onOpenChange, config, onConfigChange
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="mx-auto w-[95vw] gap-0 p-0 sm:w-full sm:max-w-[520px]">
-                <DialogHeader className="p-6 pb-4">
-                    <DialogTitle>Personalizar a Ponte de Comando</DialogTitle>
-                    <DialogDescription>
-                        Escolha os blocos visíveis e a ordem. Arraste ou use os botões de subir e descer.
-                    </DialogDescription>
-                </DialogHeader>
-
-                <p className="sr-only" aria-live="polite">{anuncio}</p>
-
-                <ul className="custom-scrollbar max-h-[60vh] space-y-2 overflow-y-auto px-4 pb-6 sm:max-h-[450px] sm:px-6">
-                    {localConfig.map((module, index) => {
-                        const Icon = module.icon
-                        const isBeingDragged = draggedIndex === index
-
-                        return (
-                            <li
-                                key={module.id}
-                                draggable
-                                onDragStart={(e) => onDragStart(e, index)}
-                                onDragOver={(e) => onDragOver(e, index)}
-                                onDragEnd={onDragEnd}
-                                className={cn(
-                                    "flex items-center justify-between gap-3 rounded-md border border-border bg-card p-3 transition-colors duration-fast",
-                                    isBeingDragged ? "border-border-strong bg-elevated opacity-60" : "hover:bg-elevated"
-                                )}
-                            >
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
-                                    <Icon className="h-4 w-4 shrink-0 text-fg-secondary" aria-hidden="true" />
-                                    <Label htmlFor={`visible-${module.id}`} className="truncate text-sm font-medium">
-                                        {module.label}
-                                    </Label>
-                                </div>
-                                <div className="flex shrink-0 items-center gap-1">
-                                    <Button
-                                        ref={(el) => { botoes.current.set(`${module.id}-subir`, el) }}
-                                        variant="ghost"
-                                        size="icon"
-                                        className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
-                                        aria-label={`Subir ${module.label}`}
-                                        title="Subir"
-                                        onClick={() => moveUp(index)}
-                                        disabled={index === 0}
-                                    >
-                                        <ArrowUp aria-hidden="true" />
-                                    </Button>
-                                    <Button
-                                        ref={(el) => { botoes.current.set(`${module.id}-descer`, el) }}
-                                        variant="ghost"
-                                        size="icon"
-                                        className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
-                                        aria-label={`Descer ${module.label}`}
-                                        title="Descer"
-                                        onClick={() => moveDown(index)}
-                                        disabled={index === localConfig.length - 1}
-                                    >
-                                        <ArrowDown aria-hidden="true" />
-                                    </Button>
-                                    <div className="ml-1 border-l border-border pl-3">
-                                        <Switch
-                                            id={`visible-${module.id}`}
-                                            checked={module.visible}
-                                            onCheckedChange={() => handleToggle(module.id)}
-                                        />
-                                    </div>
-                                </div>
-                            </li>
-                        )
-                    })}
-                </ul>
-
-                <div className="flex flex-col items-center justify-between gap-3 border-t border-border p-6 sm:flex-row">
-                    <Button variant="ghost" onClick={handleReset}>
+        <ModalDeFormulario
+            aberto={open}
+            onFechar={() => onOpenChange(false)}
+            titulo="Personalizar a Ponte de Comando"
+            descricao="Escolha os blocos visíveis e a ordem. Arraste ou use os botões de subir e descer."
+            icone={Settings2}
+            tamanho="md"
+            dispensavel
+            acoes={
+                <div className="flex w-full flex-col items-center justify-between gap-3 sm:flex-row">
+                    <Button type="button" variant="ghost" onClick={handleReset} className="w-full sm:w-auto">
                         <RotateCcw aria-hidden="true" /> Restaurar padrão
                     </Button>
                     <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row">
-                        <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
                             Cancelar
                         </Button>
-                        <Button onClick={handleSave} className="w-full sm:w-auto">
+                        <Button type="button" onClick={handleSave} className="w-full sm:w-auto">
                             Salvar blocos
                         </Button>
                     </div>
                 </div>
-            </DialogContent>
-        </Dialog>
+            }
+        >
+            <p className="sr-only" aria-live="polite">{anuncio}</p>
+
+            <ul className="space-y-2">
+                {localConfig.map((module, index) => {
+                    const Icon = module.icon
+                    const isBeingDragged = draggedIndex === index
+
+                    return (
+                        <li
+                            key={module.id}
+                            draggable
+                            onDragStart={(e) => onDragStart(e, index)}
+                            onDragOver={(e) => onDragOver(e, index)}
+                            onDragEnd={onDragEnd}
+                            className={cn(
+                                "flex items-center justify-between gap-3 rounded-md border border-border bg-surface p-3 transition-colors duration-fast",
+                                isBeingDragged ? "border-border-strong bg-elevated opacity-60" : "hover:bg-elevated"
+                            )}
+                        >
+                            <div className="flex min-w-0 items-center gap-3">
+                                <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
+                                <Icon className="h-4 w-4 shrink-0 text-fg-secondary" aria-hidden="true" />
+                                <Label htmlFor={`visible-${module.id}`} className="truncate text-sm font-medium">
+                                    {module.label}
+                                </Label>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                                <Button
+                                    ref={(el) => { botoes.current.set(`${module.id}-subir`, el) }}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
+                                    aria-label={`Subir ${module.label}`}
+                                    title="Subir"
+                                    onClick={() => moveUp(index)}
+                                    disabled={index === 0}
+                                >
+                                    <ArrowUp aria-hidden="true" />
+                                </Button>
+                                <Button
+                                    ref={(el) => { botoes.current.set(`${module.id}-descer`, el) }}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 sm:h-8 sm:w-8"
+                                    aria-label={`Descer ${module.label}`}
+                                    title="Descer"
+                                    onClick={() => moveDown(index)}
+                                    disabled={index === localConfig.length - 1}
+                                >
+                                    <ArrowDown aria-hidden="true" />
+                                </Button>
+                                <div className="ml-1 border-l border-border pl-3">
+                                    <Switch
+                                        id={`visible-${module.id}`}
+                                        checked={module.visible}
+                                        onCheckedChange={() => handleToggle(module.id)}
+                                    />
+                                </div>
+                            </div>
+                        </li>
+                    )
+                })}
+            </ul>
+        </ModalDeFormulario>
     )
 }
 
@@ -251,7 +248,7 @@ export const STORAGE_KEY_LAYOUT = "dashboard_layout_config_v2"
 
 export const getInitialConfig = (): DashboardModuleConfig[] => {
     if (typeof window === "undefined") return DEFAULT_CONFIG
-    
+
     const saved = localStorage.getItem(STORAGE_KEY_LAYOUT)
     if (!saved) return DEFAULT_CONFIG
 

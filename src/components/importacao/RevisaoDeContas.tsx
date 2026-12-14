@@ -120,7 +120,9 @@ export function RevisaoDeContas({ plano, contasAtivas, erros = {}, onAlterar }: 
                   onClick={() => acao.acao !== "vincular" && vincular(nome, acao)}
                   className={cn(
                     "flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 text-sm font-medium transition-colors duration-fast ease-az-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45",
-                    acao.acao === "vincular" ? "bg-elevated text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]" : "text-muted-foreground hover:text-foreground",
+                    acao.acao === "vincular"
+                      ? "border border-border-strong bg-surface text-foreground shadow-sm"
+                      : "border border-transparent text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Vincular
@@ -132,7 +134,9 @@ export function RevisaoDeContas({ plano, contasAtivas, erros = {}, onAlterar }: 
                   onClick={() => acao.acao !== "criar" && criar(nome, acao)}
                   className={cn(
                     "flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 text-sm font-medium transition-colors duration-fast ease-az-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45",
-                    acao.acao === "criar" ? "bg-elevated text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]" : "text-muted-foreground hover:text-foreground",
+                    acao.acao === "criar"
+                      ? "border border-border-strong bg-surface text-foreground shadow-sm"
+                      : "border border-transparent text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Criar
@@ -215,6 +219,7 @@ export function RevisaoDeContas({ plano, contasAtivas, erros = {}, onAlterar }: 
                 <div className="space-y-1">
                   <Label className="text-xs font-normal text-muted-foreground">Saldo atual</Label>
                   <MoneyInput
+                    variante="compacto"
                     aria-label={`Saldo atual da nova conta ${nome}`}
                     value={acao.saldo_atual}
                     permitirNegativo

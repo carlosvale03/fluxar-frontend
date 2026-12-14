@@ -433,8 +433,8 @@ describe("Repartição de uma saída entre potes", { timeout: 15000 }, () => {
 
     await userEvent.click(within(grupo).getByRole("button", { name: "Adicionar pote" }))
     expect(within(grupo).getByRole("combobox", { name: "Pote 2 de Mercado" })).toHaveTextContent("Dispensáveis")
-    await digitar(janela, "Valor no pote 1 de Mercado", "100")
-    await digitar(janela, "Valor no pote 2 de Mercado", "20")
+    await digitar(janela, "Valor no pote 1 de Mercado", "10000")
+    await digitar(janela, "Valor no pote 2 de Mercado", "2000")
 
     await vi.waitFor(() =>
       expect(ultimaPrevia()).toEqual({
@@ -468,11 +468,11 @@ describe("Repartição de uma saída entre potes", { timeout: 15000 }, () => {
     const janela = await repartirMercado()
     const grupo = reparticao(janela)
     await userEvent.click(within(grupo).getByRole("button", { name: "Adicionar pote" }))
-    await digitar(janela, "Valor no pote 1 de Mercado", "100")
+    await digitar(janela, "Valor no pote 1 de Mercado", "10000")
     await vi.waitFor(() => expect(within(janela).getByTestId("gasto-da-divisao")).toHaveTextContent("R$ 200,00"))
     const pedidos = chamadasDaPrevia().length
 
-    await digitar(janela, "Valor no pote 2 de Mercado", "50")
+    await digitar(janela, "Valor no pote 2 de Mercado", "5000")
 
     expect(within(reparticao(janela)).getByRole("alert")).toHaveTextContent("A soma das partes passa do valor da saída.")
     expect(reparticao(janela)).toHaveTextContent("Repartido R$ 150,00 de R$ 130,00")
@@ -489,8 +489,8 @@ describe("Repartição de uma saída entre potes", { timeout: 15000 }, () => {
     const grupo = reparticao(janela)
     expect(within(grupo).getByRole("button", { name: "Remover pote 1 de Mercado" })).toBeDisabled()
     await userEvent.click(within(grupo).getByRole("button", { name: "Adicionar pote" }))
-    await digitar(janela, "Valor no pote 1 de Mercado", "100")
-    await digitar(janela, "Valor no pote 2 de Mercado", "30")
+    await digitar(janela, "Valor no pote 1 de Mercado", "10000")
+    await digitar(janela, "Valor no pote 2 de Mercado", "3000")
     await vi.waitFor(() => expect(parteNaRevisao(janela, "Dispensáveis")).toHaveTextContent("Já gasto R$ 30,00"))
 
     await userEvent.click(within(reparticao(janela)).getByRole("button", { name: "Remover pote 2 de Mercado" }))

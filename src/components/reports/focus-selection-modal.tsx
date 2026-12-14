@@ -1,12 +1,12 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import Link from "next/link"
+import { ModalDeDetalhes } from "@/components/ui/modal-de-detalhes"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Search, PieChart as PieIcon, Plus, Tag as TagIcon } from "lucide-react"
+import { Eye, Search, PieChart as PieIcon, Plus, Tag as TagIcon } from "lucide-react"
 import { getCategories } from "@/services/categories"
 import { getTags } from "@/services/tags"
 import { Category, Tag } from "@/types/categories"
@@ -58,9 +58,8 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
             toast.success("Item adicionado ao monitor.")
             onOpenChange(false)
             onSuccess?.()
-        } catch (error: any) {
-            const msg = error.response?.data?.detail || "Não foi possível adicionar o item. Tente de novo."
-            toast.error(msg)
+        } catch (error) {
+            tratarErro(error, { mensagemPadrao: "Não foi possível adicionar o item. Tente de novo." })
         } finally {
             setIsSaving(false)
         }
@@ -89,30 +88,35 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
     )
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[450px]">
-                <DialogHeader className="p-6 pb-3">
-                    <DialogTitle>Adicionar ao monitor</DialogTitle>
-                    <DialogDescription>Escolha uma categoria ou um marcador para monitorar.</DialogDescription>
-                </DialogHeader>
-
-                <div className="px-6 pb-4">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                        <Input
-                            aria-label="Buscar categoria ou marcador"
-                            placeholder="Buscar categoria ou marcador"
-                            className="pl-10"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
-                    </div>
+        <ModalDeDetalhes
+            aberto={open}
+            onFechar={() => onOpenChange(false)}
+            titulo="Adicionar ao monitor"
+            descricao="Escolha uma categoria ou um marcador para monitorar."
+            icone={Eye}
+            tamanho="sm"
+            acoes={
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                    Fechar
+                </Button>
+            }
+        >
+            <div className="space-y-5">
+                <div className="relative">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <Input
+                        aria-label="Buscar categoria ou marcador"
+                        placeholder="Buscar categoria ou marcador"
+                        className="pl-10"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
                 </div>
 
-                <div className="max-h-[350px] space-y-6 overflow-y-auto px-2 pb-6">
+                <div className="space-y-6">
                     {isLoading ? (
                         // AZ-34: skeleton com a forma das linhas da lista
-                        <div className="space-y-2 px-6" aria-busy="true">
+                        <div className="space-y-2" aria-busy="true">
                             <span className="sr-only" role="status">Carregando categorias e marcadores.</span>
                             {[1, 2, 3, 4, 5].map((i) => (
                                 <div key={i} className="flex items-center gap-3 p-2.5">
@@ -124,8 +128,8 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
                     ) : (
                         <>
                             {filteredCategories.length > 0 && (
-                                <div className="space-y-2 px-4">
-                                    <h3 className="label flex items-center gap-2 px-2 text-muted-foreground">
+                                <div className="space-y-2">
+                                    <h3 className="label flex items-center gap-2 text-muted-foreground">
                                         <PieIcon className="h-3.5 w-3.5" aria-hidden="true" /> Categorias
                                     </h3>
                                     <div className="grid grid-cols-1 gap-1">
@@ -137,7 +141,7 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
                                                 onClick={() => handleSelect('category', cat.id)}
                                                 className={cn(
                                                     "group flex items-center justify-between rounded-md p-2.5 text-left transition-colors duration-fast hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45",
-                                                    cat.parent && "ml-4 rounded-l-none border-l-2 border-border"
+                                                    cat.parent && "ml-4"
                                                 )}
                                             >
                                                 <div className="flex items-center gap-3">
@@ -164,8 +168,8 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
                             )}
 
                             {filteredTags.length > 0 && (
-                                <div className="space-y-2 px-4">
-                                    <h3 className="label flex items-center gap-2 px-2 text-muted-foreground">
+                                <div className="space-y-2">
+                                    <h3 className="label flex items-center gap-2 text-muted-foreground">
                                         <TagIcon className="h-3.5 w-3.5" aria-hidden="true" /> Marcadores
                                     </h3>
                                     <div className="grid grid-cols-1 gap-1">
@@ -196,14 +200,14 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
 
                             {filteredCategories.length === 0 && filteredTags.length === 0 && (
                                 // AZ-34: título, uma linha e uma ação
-                                <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+                                <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
                                     {search ? (
                                         <>
                                             <div className="space-y-1">
                                                 <p className="text-sm font-medium">Nenhum item com esta busca.</p>
                                                 <p className="text-sm text-muted-foreground">Confira a grafia ou busque outro nome.</p>
                                             </div>
-                                            <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                                            <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
                                                 Limpar busca
                                             </Button>
                                         </>
@@ -211,11 +215,16 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
                                         <>
                                             <div className="space-y-1">
                                                 <p className="text-sm font-medium">Nenhuma categoria de saída ou marcador.</p>
-                                                <p className="text-sm text-muted-foreground">Crie uma categoria de saída para monitorar o gasto dela.</p>
+                                                <p className="text-sm text-muted-foreground">Crie uma categoria de saída ou marcador para monitorar o gasto.</p>
                                             </div>
-                                            <Button variant="outline" size="sm" asChild>
-                                                <Link href="/categorias">Ver categorias</Link>
-                                            </Button>
+                                            <div className="flex flex-wrap justify-center gap-2">
+                                                <Button variant="outline" size="sm" asChild>
+                                                    <Link href="/categorias">Ver categorias</Link>
+                                                </Button>
+                                                <Button variant="outline" size="sm" asChild>
+                                                    <Link href="/tags">Ver marcadores</Link>
+                                                </Button>
+                                            </div>
                                         </>
                                     )}
                                 </div>
@@ -223,7 +232,7 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
                         </>
                     )}
                 </div>
-            </DialogContent>
-        </Dialog>
+            </div>
+        </ModalDeDetalhes>
     )
 }

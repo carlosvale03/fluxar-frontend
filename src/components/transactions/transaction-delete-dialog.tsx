@@ -57,7 +57,6 @@ export function TransactionDeleteDialog({
       onSuccess()
       onOpenChange(false)
     } catch (error) {
-      console.error("Failed to delete transaction", error)
       // FATURA-19: a recusa da compra em fatura paga vem no detail
       toast.error(mensagemDeErro(error, "Não foi possível excluir o lançamento. Tente de novo."))
     } finally {
@@ -69,7 +68,7 @@ export function TransactionDeleteDialog({
 
   return (
     <Dialog open={open} onOpenChange={(valor) => !isLoading && onOpenChange(valor)}>
-      <DialogContent className="sm:max-w-[440px]">
+      <DialogContent size="sm" layout="formulario" className="bg-card text-card-foreground">
         <DialogHeader>
           <DialogTitle>
             {transaction?.description ? `Excluir "${transaction.description}"?` : "Excluir lançamento?"}

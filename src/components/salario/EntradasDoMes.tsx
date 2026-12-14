@@ -2,13 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { format } from "date-fns"
-import { Lock } from "lucide-react"
+import { CalendarCheck, Lock } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DestinoDaEntrada, destinoDe } from "@/components/salario/DestinoDaEntrada"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { Skeleton } from "@/components/ui/skeleton"
 import { lerData, nomeDoMes } from "@/lib/datas"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
@@ -123,37 +123,58 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano, po
   const nomeDoMesPlanejado = nomeDoMes(mes.month)
 
   return (
-    <Sheet open={aberto} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>Entradas de {nomeDoMesPlanejado}</SheetTitle>
-          <SheetDescription>
-            {editavel
-              ? `Marque as receitas que pagam ${nomeDoMesPlanejado}. Cada uma conta para um mês só.`
-              : "As receitas que formaram o total do mês."}
-          </SheetDescription>
-        </SheetHeader>
-
+    <ModalDeFormulario
+      aberto={aberto}
+      onFechar={() => onOpenChange(false)}
+      titulo={`Entradas de ${nomeDoMesPlanejado}`}
+      descricao={
+        editavel
+          ? `Marque as receitas que pagam ${nomeDoMesPlanejado}. Cada uma conta para um mês só.`
+          : "As receitas que formaram o total do mês."
+      }
+      icone={CalendarCheck}
+      tamanho="md"
+      dispensavel
+      acoes={
+        <div className="flex w-full flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p id={idDaSoma} aria-live="polite" className="flex items-baseline gap-2 text-sm">
+            <span className="text-muted-foreground">Soma</span>
+            <span className="value-l">{formatarMoeda(deCentavos(soma))}</span>
+          </p>
+          <span className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              {editavel ? "Cancelar" : "Fechar"}
+            </Button>
+            {editavel && (
+              <Button type="button" disabled={!entradas || enviando} onClick={confirmar}>
+                Confirmar entradas
+              </Button>
+            )}
+          </span>
+        </div>
+      }
+    >
+      <div className="space-y-4">
         {!editavel && (
-          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Lock aria-hidden className="h-3.5 w-3.5" />
             Mês passado: só leitura.
           </p>
         )}
 
         {!entradas ? (
-          <div className="mt-6 space-y-2">
+          <div className="space-y-2">
             <Skeleton className="h-14 w-full rounded-md" />
             <Skeleton className="h-14 w-full rounded-md" />
           </div>
         ) : !entradas.length ? (
-          <p className="mt-6 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {janela
               ? `Nenhuma receita entre ${format(lerData(janela.start), "dd/MM/yyyy")} e ${format(lerData(janela.end), "dd/MM/yyyy")}.`
               : "Nenhuma receita na janela do mês."}
           </p>
         ) : (
-          <ul aria-label="Entradas" className="mt-6 divide-y divide-border-subtle">
+          <ul aria-label="Entradas" className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
             {entradas.map((entrada) => {
               const outroMes = emOutroMes(entrada, mes)
               const idDoRotulo = `${idDaSoma}-${entrada.id}`
@@ -161,7 +182,7 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano, po
                 <li
                   key={entrada.id}
                   aria-label={entrada.description}
-                  className={cn("flex items-start gap-3 py-3", outroMes && "opacity-70")}
+                  className={cn("flex items-start gap-3 px-3.5 py-3", outroMes && "opacity-70")}
                 >
                   <Checkbox
                     className="mt-1"
@@ -204,19 +225,7 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano, po
             })}
           </ul>
         )}
-
-        <SheetFooter className="mt-auto flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-col sm:justify-start">
-          <p id={idDaSoma} aria-live="polite" className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">Soma</span>
-            <span className="value-l">{formatarMoeda(deCentavos(soma))}</span>
-          </p>
-          {editavel && (
-            <Button disabled={!entradas || enviando} onClick={confirmar}>
-              Confirmar entradas
-            </Button>
-          )}
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      </div>
+    </ModalDeFormulario>
   )
 }

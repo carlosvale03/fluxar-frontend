@@ -96,7 +96,7 @@ export function Etapa({ id, numero, titulo, explicacao, estado, situacao, acoes,
           {acoes && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{acoes}</div>}
         </div>
       </header>
-      <div className="rounded-lg border border-border bg-card p-4 sm:p-6">{children}</div>
+      <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6">{children}</div>
     </section>
   )
 }

@@ -1,59 +1,53 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
+  AlertTriangle,
+  Layers,
+  LayoutGrid,
+  PiggyBank,
   Plus,
+  Sparkles,
   Target,
   TrendingUp,
-  AlertTriangle,
-  MoreHorizontal,
-  Edit,
-  Trash,
-  PiggyBank,
-  Eye,
   Zap,
-  Sparkles,
 } from "lucide-react"
-import { useAuth } from "@/hooks/use-auth"
-import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
-import { AvisoDeLimite } from "@/components/planos/aviso-de-limite"
-import { usePlan } from "@/hooks/use-plan"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Skeleton } from "@/components/ui/skeleton"
-import { AnelDeProgresso } from "@/components/ui/medicao"
-import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
-import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
-import { format } from "date-fns"
-import { ptBR } from "date-fns/locale"
 
-import { Cofrinho, Goal } from "@/types/goals"
-import { goalsService } from "@/services/goals"
-import { accountsService } from "@/services/accounts"
-import { cn, getAbsoluteUrl } from "@/lib/utils"
-import { lerData } from "@/lib/datas"
-import { GoalForm } from "@/components/goals/GoalForm"
+import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
+import { Zimi, type ZimiEstado } from "@/components/brand/zimi"
+import { DestinoCard } from "@/components/goals/destino-card"
+import { GoalDetails } from "@/components/goals/GoalDetails"
 import { GoalDepositForm } from "@/components/goals/GoalDepositForm"
+import { GoalForm } from "@/components/goals/GoalForm"
 import { GoalHistory } from "@/components/goals/GoalHistory"
 import { GoalSimulator } from "@/components/goals/GoalSimulator"
-import { SpareChangeBank } from "@/components/goals/SpareChangeBank"
-import { GoalDetails } from "@/components/goals/GoalDetails"
 import { GoalWithdrawForm } from "@/components/goals/GoalWithdrawForm"
+import { SpareChangeBank } from "@/components/goals/SpareChangeBank"
+import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
+import { AvisoDeLimite } from "@/components/planos/aviso-de-limite"
+import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
 import { PageHelp } from "@/components/ui/page-help"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Valor } from "@/components/ui/valor"
+import { useAuth } from "@/hooks/use-auth"
+import { usePlan } from "@/hooks/use-plan"
 import { deCentavos, formatarMoeda, formatarPercentual, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
+import { resolverInstituicao } from "@/lib/instituicoes"
+import { cn } from "@/lib/utils"
+import { accountsService } from "@/services/accounts"
+import { goalsService } from "@/services/goals"
+import { AccountType } from "@/types/accounts"
+import { Cofrinho, Goal } from "@/types/goals"
 
 type Filtro = "ALL" | "ACTIVE" | "COMPLETED"
+type ModoVisao = "agrupado" | "grade"
 
 // PERM-19: com `metas` fechado, a tela mostra o aviso do plano e /goals/ não é chamado
 export default function GoalsPage() {
@@ -80,6 +74,7 @@ function TelaDeMetas() {
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false)
   const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null)
   const [activeFilter, setActiveFilter] = useState<Filtro>("ALL")
+  const [modoVisao, setModoVisao] = useState<ModoVisao>("agrupado")
   // AZ-27: as duas exclusões passam pela confirmação padrão, com o impacto
   const [metaAExcluir, setMetaAExcluir] = useState<Goal | null>(null)
   const [cofrinhoAExcluir, setCofrinhoAExcluir] = useState<{ id: string; nome: string } | null>(null)
@@ -90,11 +85,17 @@ function TelaDeMetas() {
     try {
       setIsLoading(true)
       // META-04: as metas e, de cada cofrinho, o saldo, a soma e o saldo livre
-      const [data, dosCofrinhos] = await Promise.all([goalsService.getGoals(), goalsService.getPiggyBanks()])
-      setGoals(data)
-      setCofrinhos(dosCofrinhos)
+      const buscarCofrinhos = goalsService.getPiggyBanks
+        ? goalsService.getPiggyBanks()
+        : Promise.resolve([] as Cofrinho[])
+      const [data, dosCofrinhos] = await Promise.all([goalsService.getGoals(), buscarCofrinhos])
+      setGoals(data ?? [])
+      setCofrinhos(dosCofrinhos ?? [])
     } catch (error) {
-      tratarErro(error, { mensagemPadrao: "Não foi possível carregar os destinos. Tente de novo.", tentarDeNovo: fetchGoals })
+      tratarErro(error, {
+        mensagemPadrao: "Não foi possível carregar os destinos. Tente de novo.",
+        tentarDeNovo: fetchGoals,
+      })
     } finally {
       setIsLoading(false)
     }
@@ -136,32 +137,154 @@ function TelaDeMetas() {
     }
   }
 
-  const contagem = {
-    ALL: goals.length,
-    ACTIVE: goals.filter((g) => g.status !== "COMPLETED").length,
-    COMPLETED: goals.filter((g) => g.status === "COMPLETED").length,
-  }
-
-  const filtros: { valor: Filtro; rotulo: string }[] = [
-    { valor: "ALL", rotulo: "Todos" },
-    { valor: "ACTIVE", rotulo: "Em aberto" },
-    { valor: "COMPLETED", rotulo: "Concluídos" },
-  ]
-
-  const indicadores = [
-    { rotulo: "Total guardado", valor: formatarMoeda(deCentavos(goals.reduce((acc, g) => acc + paraCentavos(g.current_amount), 0))) },
-    { rotulo: "Objetivo total", valor: formatarMoeda(deCentavos(goals.reduce((acc, g) => acc + paraCentavos(g.target_amount), 0))) },
-    { rotulo: "Destinos ativos", valor: String(contagem.ACTIVE) },
-    { rotulo: "Concluídos", valor: String(contagem.COMPLETED) },
-  ]
-
   const abrir = (goal: Goal, abrirDialogo: (aberto: boolean) => void) => {
     setSelectedGoal(goal)
     abrirDialogo(true)
   }
 
+  const nomesPorCofrinho = useMemo(() => {
+    const mapa = new Map<string, string>()
+    for (const c of cofrinhos) {
+      mapa.set(c.account_id, c.name)
+    }
+    return mapa
+  }, [cofrinhos])
+
+  const resumo = useMemo(() => {
+    let totalGuardado = 0
+    let metaTotal = 0
+    let guardadoEmAndamento = 0
+    let guardadoConcluidos = 0
+    let emAndamentoCount = 0
+    let concluidosCount = 0
+    const quaseConcluidos: Goal[] = []
+
+    for (const goal of goals) {
+      const atual = paraCentavos(goal.current_amount)
+      const alvo = paraCentavos(goal.target_amount)
+      totalGuardado += atual
+      metaTotal += alvo
+
+      if (goal.status === "COMPLETED") {
+        concluidosCount += 1
+        guardadoConcluidos += atual
+      } else {
+        emAndamentoCount += 1
+        guardadoEmAndamento += atual
+        const perc = goal.progress_percentage ?? 0
+        if (perc >= 80 && perc < 100) {
+          quaseConcluidos.push(goal)
+        }
+      }
+    }
+
+    quaseConcluidos.sort((a, b) => (b.progress_percentage ?? 0) - (a.progress_percentage ?? 0))
+
+    const progressoGeral = metaTotal > 0 ? Math.min(100, (totalGuardado / metaTotal) * 100) : 0
+
+    return {
+      totalGuardado,
+      metaTotal,
+      progressoGeral,
+      guardadoEmAndamento,
+      guardadoConcluidos,
+      quaseConcluidos,
+      contagem: {
+        ALL: goals.length,
+        ACTIVE: emAndamentoCount,
+        COMPLETED: concluidosCount,
+      },
+    }
+  }, [goals])
+
+  const leituraZimi = useMemo((): {
+    estado: ZimiEstado
+    titulo: string
+    fala: string
+    destinoAporte: Goal | null
+  } => {
+    if (resumo.quaseConcluidos.length > 0) {
+      const alvo = resumo.quaseConcluidos[0]
+      return {
+        estado: "analisando",
+        titulo: `Quase lá em ${alvo.name}`,
+        fala: `Faltam ${formatarMoeda(alvo.amount_remaining)} para alcançar este destino (${formatarPercentual(alvo.progress_percentage ?? 0)}).`,
+        destinoAporte: alvo,
+      }
+    }
+
+    if (resumo.contagem.COMPLETED > 0 && resumo.contagem.ACTIVE === 0) {
+      return {
+        estado: "destino",
+        titulo: resumo.contagem.COMPLETED === 1 ? "Destino alcançado" : "Todos os destinos alcançados",
+        fala: "Você concluiu todos os destinos cadastrados. Crie um novo objetivo quando quiser.",
+        destinoAporte: null,
+      }
+    }
+
+    if (resumo.contagem.COMPLETED > 0) {
+      return {
+        estado: "destino",
+        titulo:
+          resumo.contagem.COMPLETED === 1
+            ? "1 destino alcançado"
+            : `${resumo.contagem.COMPLETED} destinos alcançados`,
+        fala: `Progresso geral em ${formatarPercentual(resumo.progressoGeral)}. Mantenha os aportes nos destinos em andamento.`,
+        destinoAporte: null,
+      }
+    }
+
+    return {
+      estado: "no-rumo",
+      titulo: "Progresso em dia",
+      fala: `Você já guardou ${formatarMoeda(deCentavos(resumo.totalGuardado))} (${formatarPercentual(resumo.progressoGeral)} da meta total).`,
+      destinoAporte: null,
+    }
+  }, [resumo])
+
+  const filteredGoals = useMemo(
+    () =>
+      goals.filter((goal) => {
+        if (activeFilter === "ACTIVE") return goal.status !== "COMPLETED"
+        if (activeFilter === "COMPLETED") return goal.status === "COMPLETED"
+        return true
+      }),
+    [goals, activeFilter]
+  )
+
+  const filtrosResumo: {
+    valor: Filtro
+    rotulo: string
+    quantidade: number
+    valorCentavos: number
+  }[] = [
+    {
+      valor: "ALL",
+      rotulo: "Todos",
+      quantidade: resumo.contagem.ALL,
+      valorCentavos: resumo.totalGuardado,
+    },
+    {
+      valor: "ACTIVE",
+      rotulo: "Em andamento",
+      quantidade: resumo.contagem.ACTIVE,
+      valorCentavos: resumo.guardadoEmAndamento,
+    },
+    {
+      valor: "COMPLETED",
+      rotulo: "Concluídos",
+      quantidade: resumo.contagem.COMPLETED,
+      valorCentavos: resumo.guardadoConcluidos,
+    },
+  ]
+
+  const barraGeral =
+    resumo.progressoGeral > 0
+      ? Math.min(100, Math.max(4, Math.round(resumo.progressoGeral)))
+      : 0
+
   return (
-    <div className="container mx-auto max-w-7xl px-4 py-8">
+    <div className="container mx-auto max-w-7xl px-4 py-8 md:px-6">
       <CabecalhoDePagina
         titulo="Destinos"
         apoio="Metas de economia"
@@ -172,27 +295,32 @@ function TelaDeMetas() {
             sections={[
               {
                 title: "Objetivo Central",
-                content: "Cada destino é um plano de economia. Você define quanto precisa e até quando, e a tela mostra quanto guardar por mês.",
+                content:
+                  "Cada destino é um plano de economia. Você define quanto precisa e até quando, e a tela mostra quanto guardar por mês.",
                 icon: <Target className="h-4 w-4" />,
               },
               {
                 title: "Cofrinhos",
-                content: "Os destinos ficam vinculados a cofrinhos, as contas onde o dinheiro fica guardado. Um cofrinho pode ser exclusivo de um destino ou compartilhado por vários.",
+                content:
+                  "Os destinos ficam vinculados a cofrinhos, as contas onde o dinheiro fica guardado. Um cofrinho pode ser exclusivo de um destino ou compartilhado por vários.",
                 icon: <PiggyBank className="h-4 w-4" />,
               },
               {
                 title: "Saldo Livre",
-                content: "O valor de cada destino é o que você aportou menos o que resgatou. O que entra ou sai do cofrinho por fora dos aportes e resgates fica no saldo livre, que você pode usar para aportar em qualquer destino do lastro.",
+                content:
+                  "O valor de cada destino é o que você aportou menos o que resgatou. O que entra ou sai do cofrinho por fora dos aportes e resgates fica no saldo livre, que você pode usar para aportar em qualquer destino do lastro.",
                 icon: <Zap className="h-4 w-4" />,
               },
               {
                 title: "Projeção de Trajetória",
-                content: "Abra a Projeção de Trajetória no menu do destino para ver como o valor do aporte mensal muda o tempo até alcançá-lo.",
+                content:
+                  "Abra a Projeção de Trajetória no menu do destino para ver como o valor do aporte mensal muda o tempo até alcançá-lo.",
                 icon: <TrendingUp className="h-4 w-4" />,
               },
               {
                 title: "Lastro",
-                content: "Ative o Lastro (o cofrinho do troco) no topo da página: o troco de cada saída até o próximo real fica guardado, e você deposita no destino quando quiser.",
+                content:
+                  "Ative o Lastro (o cofrinho do troco) no topo da página: o troco de cada saída até o próximo real fica guardado, e você deposita no destino quando quiser.",
                 icon: <Sparkles className="h-4 w-4" />,
               },
             ]}
@@ -217,15 +345,110 @@ function TelaDeMetas() {
 
       <SpareChangeBank goals={goals} onSuccess={fetchGoals} />
 
+      {/* Faixa de Resumo Consolidado + Zimi contextual */}
       {!isLoading && goals.length > 0 && (
-        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {indicadores.map((indicador) => (
-            <Card key={indicador.rotulo} className="p-5">
-              <p className="label text-muted-foreground">{indicador.rotulo}</p>
-              <p className="value-l mt-1 truncate">{indicador.valor}</p>
-            </Card>
-          ))}
-        </div>
+        <section aria-label="Posição dos destinos" className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <Card className="rounded-2xl border border-border/70 bg-card/80 lg:col-span-8">
+            <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="label text-muted-foreground">Total guardado</p>
+                  <Valor
+                    valor={deCentavos(resumo.totalGuardado)}
+                    direcao="neutro"
+                    tamanho="l"
+                    className="mt-1 block text-2xl sm:text-3xl"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="text-left sm:text-right">
+                    <p className="label text-muted-foreground">Meta total</p>
+                    <Valor
+                      valor={deCentavos(resumo.metaTotal)}
+                      direcao="neutro"
+                      className="mt-0.5 block text-sm font-semibold"
+                    />
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <p className="label text-muted-foreground">Progresso geral</p>
+                    <Badge variant="secondary" className="mt-0.5 font-mono text-xs">
+                      {formatarPercentual(resumo.progressoGeral)}
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
+                <div
+                  className="h-full rounded-full transition-all duration-fast"
+                  style={{
+                    width: `${barraGeral}%`,
+                    background: "linear-gradient(90deg, var(--az-gold), var(--az-inflow))",
+                  }}
+                />
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filtrar destinos"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+              >
+                {filtrosResumo.map((filtro) => {
+                  const ativo = activeFilter === filtro.valor
+                  return (
+                    <button
+                      key={filtro.valor}
+                      type="button"
+                      onClick={() => setActiveFilter(filtro.valor)}
+                      aria-pressed={ativo}
+                      className={cn(
+                        "cursor-pointer rounded-xl border p-3 text-left transition-colors duration-fast",
+                        ativo
+                          ? "border-gold-line bg-elevated"
+                          : "border-border-subtle bg-surface hover:border-border-strong hover:bg-elevated/60"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="label text-muted-foreground">{filtro.rotulo}</p>
+                        <span className="value-m text-xs text-fg-secondary">{filtro.quantidade}</span>
+                      </div>
+                      <Valor
+                        valor={deCentavos(filtro.valorCentavos)}
+                        direcao="neutro"
+                        className="mt-1 block text-base font-semibold"
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl border border-border/70 bg-card/80 lg:col-span-4">
+            <CardContent className="flex h-full items-center gap-3.5 p-5">
+              <div className="shrink-0">
+                <Zimi estado={leituraZimi.estado} tamanho={60} interativo ignorarPreferencia />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-sm font-semibold text-foreground">{leituraZimi.titulo}</p>
+                <p className="text-xs leading-relaxed text-fg-secondary">{leituraZimi.fala}</p>
+                {leituraZimi.destinoAporte && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => abrir(leituraZimi.destinoAporte!, setIsDepositOpen)}
+                    className="mt-1 h-7 px-2.5 text-xs"
+                  >
+                    <PiggyBank className="h-3.5 w-3.5" aria-hidden="true" />
+                    Aportar agora
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </section>
       )}
 
       {/* META-05: cofrinho com menos dinheiro do que as metas somam */}
@@ -244,20 +467,49 @@ function TelaDeMetas() {
         </div>
       )}
 
+      {/* Barra de alternância de visão Agrupado | Grade */}
       {!isLoading && goals.length > 0 && (
-        <div role="group" aria-label="Filtrar destinos" className="no-scrollbar mb-6 flex items-center gap-2 overflow-x-auto pb-1">
-          {filtros.map((filtro) => (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            {filteredGoals.length === goals.length
+              ? `${goals.length} ${goals.length === 1 ? "destino cadastrado" : "destinos cadastrados"}`
+              : `${filteredGoals.length} de ${goals.length} destinos`}
+          </p>
+
+          <div
+            role="group"
+            aria-label="Modo de visualização"
+            className="inline-flex rounded-lg border border-border bg-surface p-0.5"
+          >
             <Button
-              key={filtro.valor}
+              type="button"
+              variant="ghost"
               size="sm"
-              variant={activeFilter === filtro.valor ? "secondary" : "ghost"}
-              aria-pressed={activeFilter === filtro.valor}
-              className={cn("rounded-full", activeFilter === filtro.valor && "shadow-[inset_0_-2px_0_var(--az-gold)]")}
-              onClick={() => setActiveFilter(filtro.valor)}
+              aria-pressed={modoVisao === "agrupado"}
+              onClick={() => setModoVisao("agrupado")}
+              className={cn(
+                "h-8 gap-1.5 rounded-md px-2.5 text-xs",
+                modoVisao === "agrupado" ? "bg-elevated text-foreground shadow-xs" : "text-fg-secondary"
+              )}
             >
-              {filtro.rotulo} <span className="value-m">({contagem[filtro.valor]})</span>
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              Agrupado
             </Button>
-          ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-pressed={modoVisao === "grade"}
+              onClick={() => setModoVisao("grade")}
+              className={cn(
+                "h-8 gap-1.5 rounded-md px-2.5 text-xs",
+                modoVisao === "grade" ? "bg-elevated text-foreground shadow-xs" : "text-fg-secondary"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+              Grade
+            </Button>
+          </div>
         </div>
       )}
 
@@ -265,60 +517,81 @@ function TelaDeMetas() {
         // AZ-34: o esqueleto tem a forma do cartão do destino
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Carregando destinos">
           {[1, 2, 3].map((i) => (
-            <Card key={i} className="flex flex-col gap-5 p-5">
-              <div className="space-y-2">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-4 w-1/2" />
+            <Card key={i} className="flex flex-col gap-5 rounded-2xl p-5">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-10 w-10 rounded-lg" />
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
               </div>
               <div className="flex items-center gap-4">
                 <Skeleton className="h-[52px] w-[52px] rounded-full" />
                 <div className="space-y-2">
-                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-5 w-24" />
                   <Skeleton className="h-4 w-28" />
                 </div>
               </div>
-              <div className="flex justify-between">
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-4 w-20" />
-              </div>
-              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-2 w-full rounded-full" />
+              <Skeleton className="h-8 w-full" />
             </Card>
           ))}
         </div>
       ) : goals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center space-y-4 rounded-lg border border-dashed border-border-strong px-6 py-16 text-center">
-          <Target className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <div className="space-y-1">
-            <h2 className="display-s">Nenhum destino ainda</h2>
-            <p className="mx-auto max-w-xs text-sm text-muted-foreground">Defina um destino para medir a distância até ele.</p>
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong px-6 py-14 text-center">
+          <div className="mb-3">
+            <Zimi estado="boas-vindas" tamanho={72} interativo ignorarPreferencia />
           </div>
-          <Button variant="outline" disabled={metasNoLimite} onClick={() => setIsFormOpen(true)}>
-            Criar o primeiro destino
+          <h2 className="display-s">Nenhum destino ainda</h2>
+          <p className="mx-auto mb-6 mt-2 max-w-sm text-sm text-muted-foreground">
+            Defina um destino para medir a distância até ele.
+          </p>
+          <Button
+            variant="outline"
+            disabled={metasNoLimite}
+            onClick={() => {
+              setSelectedGoal(null)
+              setIsFormOpen(true)
+            }}
+          >
+            <Plus aria-hidden="true" /> Criar o primeiro destino
           </Button>
         </div>
-      ) : (
+      ) : filteredGoals.length === 0 ? (
+        <div className="flex flex-col items-center justify-center space-y-3 rounded-2xl border border-dashed border-border-strong px-6 py-14 text-center">
+          <h2 className="display-s">
+            {activeFilter === "COMPLETED" ? "Nenhum destino concluído" : "Nenhum destino em andamento"}
+          </h2>
+          <p className="mx-auto max-w-xs text-sm text-muted-foreground">
+            {activeFilter === "COMPLETED"
+              ? "Os destinos alcançados aparecem aqui."
+              : "Todos os destinos cadastrados já foram concluídos."}
+          </p>
+          <Button variant="outline" onClick={() => setActiveFilter("ALL")}>
+            Ver todos os destinos
+          </Button>
+        </div>
+      ) : modoVisao === "grade" ? (
+        <section aria-label="Todos os destinos" className="pb-10">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {filteredGoals.map((goal) => (
+              <DestinoCard
+                key={goal.id}
+                goal={goal}
+                cofrinhoNome={nomesPorCofrinho.get(goal.account)}
+                onDetalhes={(item) => abrir(item, setIsDetailsOpen)}
+                onSimular={(item) => abrir(item, setIsSimulatorOpen)}
+                onEditar={(item) => abrir(item, setIsFormOpen)}
+                onExcluir={(item) => setMetaAExcluir(item)}
+                onAportar={(item) => abrir(item, setIsDepositOpen)}
+                onResgatar={(item) => abrir(item, setIsWithdrawOpen)}
+                onHistorico={(item) => abrir(item, setIsHistoryOpen)}
+              />
+            ))}
+          </div>
+        </section>
+      ) : cofrinhos.length > 0 ? (
         (() => {
-          const filteredGoals = goals.filter((goal) => {
-            if (activeFilter === "ACTIVE") return goal.status !== "COMPLETED"
-            if (activeFilter === "COMPLETED") return goal.status === "COMPLETED"
-            return true
-          })
-
-          if (filteredGoals.length === 0) {
-            return (
-              <div className="flex flex-col items-center justify-center space-y-2 rounded-lg border border-dashed border-border-strong px-6 py-16 text-center">
-                <h2 className="display-s">
-                  {activeFilter === "COMPLETED" ? "Nenhum destino concluído" : "Nenhum destino em aberto"}
-                </h2>
-                <p className="mx-auto max-w-xs text-sm text-muted-foreground">
-                  {activeFilter === "COMPLETED"
-                    ? "Os destinos alcançados aparecem aqui."
-                    : "Crie um destino para voltar a juntar dinheiro."}
-                </p>
-              </div>
-            )
-          }
-
           // META-04: um grupo por cofrinho, na ordem da API; meta sem cofrinho
           // conhecido fica num grupo à parte
           const grupos = [
@@ -328,61 +601,144 @@ function TelaDeMetas() {
             .map((grupo) => ({
               ...grupo,
               metas: filteredGoals.filter((goal) =>
-                grupo.cofrinho ? goal.account === grupo.id : !cofrinhos.some((c) => c.account_id === goal.account),
+                grupo.cofrinho
+                  ? goal.account === grupo.id
+                  : !cofrinhos.some((c) => c.account_id === goal.account)
               ),
             }))
             .filter((grupo) => grupo.metas.length > 0)
 
           return (
-            <div className="space-y-10">
-              {grupos.map((grupo) => (
-                <section key={grupo.id} aria-label={grupo.nome} className="space-y-4">
-                  <div className="flex flex-col justify-between gap-3 border-b border-border pb-3 md:flex-row md:items-end">
-                    <div className="flex items-center gap-2">
-                      <PiggyBank className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      <h2 className="display-s">{grupo.nome}</h2>
+            <div className="space-y-10 pb-10">
+              {grupos.map((grupo) => {
+                const instituicao = grupo.cofrinho
+                  ? resolverInstituicao(undefined, grupo.nome)
+                  : null
+                return (
+                  <section key={grupo.id} aria-label={grupo.nome} className="space-y-4">
+                    <div className="flex flex-col justify-between gap-3 border-b border-border pb-3 md:flex-row md:items-end">
+                      <div className="flex items-center gap-2.5">
+                        <LogoInstituicao
+                          instituicao={instituicao}
+                          tipoConta={AccountType.PIGGY_BANK}
+                          tamanho="sm"
+                        />
+                        <div className="flex items-baseline gap-2">
+                          <h2 className="display-s">{grupo.nome}</h2>
+                          <span className="text-xs text-muted-foreground">
+                            {grupo.metas.length} {grupo.metas.length === 1 ? "destino" : "destinos"}
+                          </span>
+                        </div>
+                      </div>
+                      {grupo.cofrinho && (
+                        <dl className="grid grid-cols-3 gap-4 text-right md:gap-8">
+                          <div>
+                            <dt className="label text-muted-foreground">Saldo</dt>
+                            <dd aria-label="Saldo do cofrinho" className="value-m">
+                              {formatarMoeda(grupo.cofrinho.balance)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="label text-muted-foreground">Destinos</dt>
+                            <dd aria-label="Soma dos destinos" className="value-m">
+                              {formatarMoeda(grupo.cofrinho.goals_total)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="label text-muted-foreground">Livre</dt>
+                            <dd
+                              aria-label="Saldo livre"
+                              className={cn(
+                                "value-m",
+                                paraCentavos(grupo.cofrinho.free_balance) < 0 ? "text-warn" : "text-foreground"
+                              )}
+                            >
+                              {formatarMoeda(grupo.cofrinho.free_balance)}
+                            </dd>
+                          </div>
+                        </dl>
+                      )}
                     </div>
-                    {grupo.cofrinho && (
-                      <dl className="grid grid-cols-3 gap-4 text-right md:gap-8">
-                        <div>
-                          <dt className="label text-muted-foreground">Saldo</dt>
-                          <dd aria-label="Saldo do cofrinho" className="value-m">
-                            {formatarMoeda(grupo.cofrinho.balance)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="label text-muted-foreground">Destinos</dt>
-                          <dd aria-label="Soma dos destinos" className="value-m">
-                            {formatarMoeda(grupo.cofrinho.goals_total)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="label text-muted-foreground">Livre</dt>
-                          <dd
-                            aria-label="Saldo livre"
-                            className={cn("value-m", paraCentavos(grupo.cofrinho.free_balance) < 0 ? "text-warn" : "text-foreground")}
-                          >
-                            {formatarMoeda(grupo.cofrinho.free_balance)}
-                          </dd>
-                        </div>
-                      </dl>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {grupo.metas.map((goal) => (
-                      <CartaoDaMeta
-                        key={goal.id}
-                        goal={goal}
-                        onSimular={() => abrir(goal, setIsSimulatorOpen)}
-                        onDetalhes={() => abrir(goal, setIsDetailsOpen)}
-                        onEditar={() => abrir(goal, setIsFormOpen)}
-                        onExcluir={() => setMetaAExcluir(goal)}
-                        onGuardar={() => abrir(goal, setIsDepositOpen)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {grupo.metas.map((goal) => (
+                        <DestinoCard
+                          key={goal.id}
+                          goal={goal}
+                          cofrinhoNome={grupo.cofrinho?.name}
+                          onDetalhes={(item) => abrir(item, setIsDetailsOpen)}
+                          onSimular={(item) => abrir(item, setIsSimulatorOpen)}
+                          onEditar={(item) => abrir(item, setIsFormOpen)}
+                          onExcluir={(item) => setMetaAExcluir(item)}
+                          onAportar={(item) => abrir(item, setIsDepositOpen)}
+                          onResgatar={(item) => abrir(item, setIsWithdrawOpen)}
+                          onHistorico={(item) => abrir(item, setIsHistoryOpen)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )
+              })}
+            </div>
+          )
+        })()
+      ) : (
+        (() => {
+          const gruposPorStatus = [
+            {
+              id: "em-andamento",
+              nome: "Em andamento",
+              metas: filteredGoals.filter((g) => g.status !== "COMPLETED"),
+            },
+            {
+              id: "concluidos",
+              nome: "Concluídos",
+              metas: filteredGoals.filter((g) => g.status === "COMPLETED"),
+            },
+          ].filter((grupo) => grupo.metas.length > 0)
+
+          return (
+            <div className="space-y-10 pb-10">
+              {gruposPorStatus.map((grupo) => {
+                const subtotalGuardado = grupo.metas.reduce(
+                  (acc, g) => acc + paraCentavos(g.current_amount),
+                  0
+                )
+                return (
+                  <section key={grupo.id} aria-label={grupo.nome} className="space-y-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
+                      <div className="flex items-baseline gap-2.5">
+                        <h2 className="display-s">{grupo.nome}</h2>
+                        <span className="text-xs text-muted-foreground">
+                          {grupo.metas.length} {grupo.metas.length === 1 ? "destino" : "destinos"}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="label text-muted-foreground">Guardado</span>
+                        <Valor
+                          valor={deCentavos(subtotalGuardado)}
+                          direcao="neutro"
+                          className="text-sm font-semibold"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {grupo.metas.map((goal) => (
+                        <DestinoCard
+                          key={goal.id}
+                          goal={goal}
+                          onDetalhes={(item) => abrir(item, setIsDetailsOpen)}
+                          onSimular={(item) => abrir(item, setIsSimulatorOpen)}
+                          onEditar={(item) => abrir(item, setIsFormOpen)}
+                          onExcluir={(item) => setMetaAExcluir(item)}
+                          onAportar={(item) => abrir(item, setIsDepositOpen)}
+                          onResgatar={(item) => abrir(item, setIsWithdrawOpen)}
+                          onHistorico={(item) => abrir(item, setIsHistoryOpen)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )
+              })}
             </div>
           )
         })()
@@ -451,134 +807,5 @@ function TelaDeMetas() {
         onSuccess={fetchGoals}
       />
     </div>
-  )
-}
-
-interface CartaoDaMetaProps {
-  goal: Goal
-  onSimular: () => void
-  onDetalhes: () => void
-  onEditar: () => void
-  onExcluir: () => void
-  onGuardar: () => void
-}
-
-// AZ-27 (DESIGN.md §5, Anel de progresso): o anel com o percentual e a data
-// prevista ao lado; a cor nunca é a única pista
-function CartaoDaMeta({ goal, onSimular, onDetalhes, onEditar, onExcluir, onGuardar }: CartaoDaMetaProps) {
-  const concluida = goal.status === "COMPLETED"
-  const percentual = goal.progress_percentage || 0
-
-  // CONTRATO-24: data sem hora no dia gravado, em qualquer fuso
-  const targetDate = goal.target_date ? lerData(goal.target_date) : null
-
-  let projecao: { months: number; suggested: string } | null = null
-  if (targetDate && !concluida) {
-    const now = new Date()
-    // Meses restantes quando o backend não manda
-    let months = goal.months_remaining
-    if (months === undefined || months === null) {
-      const diffYears = targetDate.getFullYear() - now.getFullYear()
-      const diffMonths = targetDate.getMonth() - now.getMonth()
-      months = Math.max(1, diffYears * 12 + diffMonths)
-    }
-    // Aporte sugerido quando o backend não manda ou manda zero
-    // CONTRATO-16: os valores chegam como texto; a conta é feita em centavos
-    let suggested = goal.suggested_monthly_saving
-    if (!suggested || paraCentavos(suggested) === 0) {
-      const remaining = paraCentavos(goal.target_amount) - paraCentavos(goal.current_amount)
-      suggested = deCentavos(Math.max(0, Math.round(remaining / months)))
-    }
-    projecao = { months, suggested }
-  }
-
-  return (
-    <Card className="flex flex-col overflow-hidden">
-      {goal.image && (
-        <div
-          aria-hidden="true"
-          className="h-24 w-full border-b border-border bg-cover bg-center"
-          style={{ backgroundImage: `url(${getAbsoluteUrl(goal.image)})` }}
-        />
-      )}
-
-      <CardContent className="flex flex-1 flex-col gap-5 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <h3 className="display-s truncate">{goal.name}</h3>
-              {concluida && <Badge variant="success">Concluído</Badge>}
-            </div>
-            <p className="line-clamp-2 text-sm text-muted-foreground">{goal.description || "Sem descrição."}</p>
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`Ações do destino ${goal.name}`}>
-                <MoreHorizontal aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onSimular}>
-                <TrendingUp className="mr-2 h-4 w-4" aria-hidden="true" /> Projeção de Trajetória
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onDetalhes}>
-                <Eye className="mr-2 h-4 w-4" aria-hidden="true" /> Ver detalhes
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onEditar}>
-                <Edit className="mr-2 h-4 w-4" aria-hidden="true" /> Editar
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-outflow focus:text-outflow" onClick={onExcluir}>
-                <Trash className="mr-2 h-4 w-4" aria-hidden="true" /> Excluir
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <AnelDeProgresso percentual={percentual} nome={goal.name} />
-          <div className="min-w-0">
-            <p className={cn("value-l", concluida && "text-inflow")}>{formatarPercentual(Math.min(percentual, 100))}</p>
-            <p className="text-sm text-muted-foreground">
-              {concluida
-                ? "Destino alcançado"
-                : targetDate
-                  ? `Prazo: ${format(targetDate, "MMM 'de' yyyy", { locale: ptBR })}`
-                  : "Sem prazo definido"}
-            </p>
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <dt className="label text-muted-foreground">Atual</dt>
-            <dd className="value-m truncate">{formatarMoeda(goal.current_amount)}</dd>
-          </div>
-          <div className="space-y-1 text-right">
-            <dt className="label text-muted-foreground">Objetivo</dt>
-            <dd className="value-m truncate">{formatarMoeda(goal.target_amount)}</dd>
-          </div>
-        </dl>
-
-        {projecao && targetDate && (
-          <div className="space-y-2 rounded-md border border-border bg-elevated p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="label flex items-center gap-1.5 text-gold-line">
-                <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> Projeção
-              </span>
-              <Badge variant="secondary">{projecao.months} meses</Badge>
-            </div>
-            <p className="text-sm text-fg-secondary">
-              Você precisa guardar <span className="value-m text-foreground">{formatarMoeda(projecao.suggested)}/mês</span> para chegar ao destino em {format(targetDate, "MMMM 'de' yyyy", { locale: ptBR })}.
-            </p>
-          </div>
-        )}
-
-        <Button variant="outline" className="mt-auto w-full" onClick={onGuardar} disabled={concluida}>
-          <PiggyBank aria-hidden="true" />
-          Guardar dinheiro
-        </Button>
-      </CardContent>
-    </Card>
   )
 }

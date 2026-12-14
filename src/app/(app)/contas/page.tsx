@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { MoneyInput } from "@/components/ui/money-input"
 import { Valor } from "@/components/ui/valor"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
 import {
@@ -36,7 +37,7 @@ import { usePlan } from "@/hooks/use-plan"
 import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { AvisoDeLimite } from "@/components/planos/aviso-de-limite"
 import { cn } from "@/lib/utils"
-import { deCentavos, lerValorDigitado, paraCentavos } from "@/lib/dinheiro"
+import { deCentavos, paraCentavos } from "@/lib/dinheiro"
 
 const quickFilterOptions = [
     { label: "Todas", value: "ALL" },
@@ -130,9 +131,17 @@ export default function AccountsPage() {
     try {
       setIsLoading(true)
       const data = await accountsService.getAccounts(statusDaBusca)
-      if (busca === ultimaBusca.current) setAccounts(data || [])
-    } catch {
-      if (busca === ultimaBusca.current) toast.error("Não foi possível carregar as contas. Recarregue a página.")
+      const lista = Array.isArray(data)
+        ? data
+        : ((data as { results?: Account[] } | undefined)?.results ?? [])
+      if (busca === ultimaBusca.current) setAccounts(lista)
+    } catch (error) {
+      if (busca === ultimaBusca.current) {
+        tratarErro(error, {
+          mensagemPadrao: "Não foi possível carregar as contas.",
+          tentarDeNovo: fetchAccounts,
+        })
+      }
     } finally {
       if (busca === ultimaBusca.current) setIsLoading(false)
     }
@@ -157,10 +166,8 @@ export default function AccountsPage() {
 
       // CONTRATO-16: o saldo chega como texto; a comparação é feita em centavos
       const balance = paraCentavos(acc.balance)
-      const minimo = lerValorDigitado(minBalance, { negativo: true })
-      const maximo = lerValorDigitado(maxBalance, { negativo: true })
-      const matchesMin = minimo === null || balance >= paraCentavos(minimo)
-      const matchesMax = maximo === null || balance <= paraCentavos(maximo)
+      const matchesMin = minBalance === "" || balance >= paraCentavos(minBalance)
+      const matchesMax = maxBalance === "" || balance <= paraCentavos(maxBalance)
 
       return matchesType && matchesStatus && matchesBank && matchesMin && matchesMax
   })
@@ -647,26 +654,22 @@ export default function AccountsPage() {
                               <div className="grid grid-cols-2 gap-3">
                                   <div className="space-y-1">
                                       <Label htmlFor="saldo-minimo" className="text-xs text-muted-foreground">Mínimo</Label>
-                                      <Input
+                                      <MoneyInput
                                         id="saldo-minimo"
-                                        type="number"
-                                        inputMode="decimal"
-                                        placeholder="0,00"
-                                        className="font-mono"
+                                        variante="compacto"
+                                        permitirNegativo
                                         value={minBalance}
-                                        onChange={(e) => setMinBalance(e.target.value)}
+                                        onValueChange={(valor) => setMinBalance(valor ?? "")}
                                       />
                                   </div>
                                   <div className="space-y-1">
                                       <Label htmlFor="saldo-maximo" className="text-xs text-muted-foreground">Máximo</Label>
-                                      <Input
+                                      <MoneyInput
                                         id="saldo-maximo"
-                                        type="number"
-                                        inputMode="decimal"
-                                        placeholder="0,00"
-                                        className="font-mono"
+                                        variante="compacto"
+                                        permitirNegativo
                                         value={maxBalance}
-                                        onChange={(e) => setMaxBalance(e.target.value)}
+                                        onValueChange={(valor) => setMaxBalance(valor ?? "")}
                                       />
                                   </div>
                               </div>

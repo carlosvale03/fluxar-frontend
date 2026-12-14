@@ -1,10 +1,10 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { Info } from "lucide-react"
+import { Info, Tag } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -30,9 +30,10 @@ import { getCategories } from "@/services/categories"
 import { createBudget, updateBudget } from "@/services/budgets"
 import { toast } from "sonner"
 import { tratarErro } from "@/lib/erros"
+import { CategoryForm } from "@/components/categories/CategoryForm"
+import { SeletorCategoria } from "@/components/categories/seletor-categoria"
 import { DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
-import { LucideIcon } from "@/components/ui/icon-picker"
-import { cn } from "@/lib/utils"
+import { ModalDeFormulario, SecaoDoFormulario } from "@/components/ui/modal-de-formulario"
 
 const formSchema = z.object({
   category: z.string().min(1, "Escolha a categoria da rota."),
@@ -48,13 +49,27 @@ interface BudgetFormProps {
   onCancel: () => void
   defaultMonth?: number
   defaultYear?: number
+  emModal?: boolean
+  formId?: string
+  onLoadingChange?: (loading: boolean) => void
 }
 
 type FormValues = z.infer<typeof formSchema>
 
-export function BudgetForm({ budget, onSuccess, onCancel, defaultMonth, defaultYear }: BudgetFormProps) {
+export function BudgetForm({
+  budget,
+  onSuccess,
+  onCancel,
+  defaultMonth,
+  defaultYear,
+  emModal = false,
+  formId,
+  onLoadingChange,
+}: BudgetFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [categories, setCategories] = useState<Category[]>([])
+  const [criandoCategoria, setCriandoCategoria] = useState(false)
+  const [salvandoCategoria, setSalvandoCategoria] = useState(false)
 
   const currentYear = new Date().getFullYear()
   const currentMonth = new Date().getMonth() + 1
@@ -69,36 +84,26 @@ export function BudgetForm({ budget, onSuccess, onCancel, defaultMonth, defaultY
     },
   })
 
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const data = await getCategories()
-        const expenseCats = data.filter(cat => cat.type === "EXPENSE")
-        
-        // Flatten categories for Select
-        const organized: Category[] = []
-        expenseCats.forEach(parent => {
-            organized.push(parent)
-            if (parent.subcategories) {
-                parent.subcategories.forEach(child => {
-                    organized.push({
-                        ...child,
-                        name: `↳ ${child.name}`
-                    })
-                })
-            }
-        })
-        setCategories(organized)
-      } catch (error) {
-        console.error("Failed to fetch categories", error)
-        tratarErro(error, { mensagemPadrao: "Não foi possível carregar as categorias. Feche o formulário e abra de novo." })
-      }
+  const fetchCategories = useCallback(async () => {
+    try {
+      const data = await getCategories()
+      setCategories((data ?? []).filter((cat) => cat.type === "EXPENSE"))
+    } catch (error) {
+      tratarErro(error, { mensagemPadrao: "Não foi possível carregar as categorias. Feche o formulário e abra de novo." })
     }
-    fetchCategories()
   }, [])
 
+  useEffect(() => {
+    void fetchCategories()
+  }, [fetchCategories])
+
+  const atualizarCarregando = (valor: boolean) => {
+    setIsLoading(valor)
+    onLoadingChange?.(valor)
+  }
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsLoading(true)
+    atualizarCarregando(true)
     try {
       if (budget) {
         await updateBudget(budget.id, values)
@@ -117,7 +122,7 @@ export function BudgetForm({ budget, onSuccess, onCancel, defaultMonth, defaultY
         mensagemPadrao: "Não foi possível salvar a rota. Tente de novo.",
       })
     } finally {
-      setIsLoading(false)
+      atualizarCarregando(false)
     }
   }
 
@@ -141,57 +146,50 @@ export function BudgetForm({ budget, onSuccess, onCancel, defaultMonth, defaultY
 
   return (
     <div className="flex flex-col">
-      <DialogHeader className="mb-6">
-        <DialogTitle>
-          {budget ? "Editar rota" : "Nova rota"}
-        </DialogTitle>
-        <DialogDescription>
-          {budget ? "Ajuste o limite de gastos desta categoria." : "Defina um limite de gastos para uma categoria no mês."}
-        </DialogDescription>
-      </DialogHeader>
+      {!emModal && (
+        <DialogHeader className="mb-6">
+          <DialogTitle>
+            {budget ? "Editar rota" : "Nova rota"}
+          </DialogTitle>
+          <DialogDescription>
+            {budget ? "Ajuste o limite de gastos desta categoria." : "Defina um limite de gastos para uma categoria no mês."}
+          </DialogDescription>
+        </DialogHeader>
+      )}
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-          <FormField
-            control={form.control}
-            name="category"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Categoria</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={!!budget}>
+        <form id={formId} onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <SecaoDoFormulario titulo="Categoria e período">
+            <FormField
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Categoria</FormLabel>
                   <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Escolha uma categoria" />
-                    </SelectTrigger>
+                    <SeletorCategoria
+                      categories={categories}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      disabled={!!budget}
+                      fallbackCategory={budget?.category_detail}
+                      placeholder="Escolha uma categoria"
+                      onCriarNova={!budget ? () => setCriandoCategoria(true) : undefined}
+                    />
                   </FormControl>
-                  <SelectContent className="max-h-[300px]">
-                    {categories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        <div className="flex items-center gap-2">
-                            {/* A cor da categoria é dado do usuário (P-08) */}
-                            <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center" style={{ color: cat.color }}>
-                                <LucideIcon name={cat.icon} className="h-4 w-4" />
-                            </span>
-                            <span className={cn(cat.name.startsWith("↳") && "ml-1 text-muted-foreground")}>
-                                {cat.name}
-                            </span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {!!budget && (
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>A categoria não pode ser alterada após a criação.</span>
-                  </p>
-                )}
-                <FormMessage className="text-xs" />
-              </FormItem>
-            )}
-          />
+                  {!!budget && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>A categoria não pode ser alterada após a criação.</span>
+                    </p>
+                  )}
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
 
-          <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <FormField
               control={form.control}
               name="month"
@@ -241,46 +239,93 @@ export function BudgetForm({ budget, onSuccess, onCancel, defaultMonth, defaultY
                   </FormItem>
               )}
               />
-          </div>
+            </div>
+          </SecaoDoFormulario>
 
-          <FormField
-            control={form.control}
-            name="amount_limit"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Limite da rota</FormLabel>
-                <FormControl>
-                  <MoneyInput
-                    name={field.name}
-                    ref={field.ref}
-                    value={field.value ?? ""}
-                    onValueChange={(valor) => field.onChange(valor ?? "")}
-                    onBlur={field.onBlur}
-                    onFocus={(e) => e.target.select()}
-                  />
-                </FormControl>
-                <FormMessage className="text-xs" />
-              </FormItem>
-            )}
-          />
+          <SecaoDoFormulario titulo="Limite planejado">
+            <FormField
+              control={form.control}
+              name="amount_limit"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Limite da rota</FormLabel>
+                  <FormControl>
+                    <MoneyInput
+                      name={field.name}
+                      ref={field.ref}
+                      variante="destaque"
+                      value={field.value ?? ""}
+                      onValueChange={(valor) => field.onChange(valor ?? "")}
+                      onBlur={field.onBlur}
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+          </SecaoDoFormulario>
 
-          <DialogFooter className="pt-2">
+          {!emModal && (
+            <DialogFooter className="pt-2">
+              <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onCancel}
+              >
+                Cancelar
+              </Button>
+              <Button
+                  type="submit"
+                  loading={isLoading}
+              >
+                {budget ? "Salvar alterações" : "Traçar rota"}
+              </Button>
+            </DialogFooter>
+          )}
+        </form>
+      </Form>
+
+      <ModalDeFormulario
+        aberto={criandoCategoria}
+        onFechar={() => setCriandoCategoria(false)}
+        titulo="Nova categoria"
+        descricao="Crie uma categoria de saída para vincular a esta rota."
+        icone={Tag}
+        tamanho="md"
+        acoes={
+          <>
             <Button
-                type="button"
-                variant="outline"
-                onClick={onCancel}
+              type="button"
+              variant="ghost"
+              onClick={() => setCriandoCategoria(false)}
+              disabled={salvandoCategoria}
             >
               Cancelar
             </Button>
-            <Button
-                type="submit"
-                loading={isLoading}
-            >
-              {budget ? "Salvar alterações" : "Traçar rota"}
+            <Button type="submit" form="form-categoria-rapida-rota" loading={salvandoCategoria}>
+              Criar categoria
             </Button>
-          </DialogFooter>
-        </form>
-      </Form>
+          </>
+        }
+      >
+        <CategoryForm
+          emModal
+          formId="form-categoria-rapida-rota"
+          defaultType="EXPENSE"
+          onLoadingChange={setSalvandoCategoria}
+          onSuccess={(criada) => {
+            setCriandoCategoria(false)
+            void fetchCategories()
+            if (criada?.type === "EXPENSE") {
+              form.setValue("category", criada.id, { shouldValidate: true, shouldDirty: true })
+            } else if (criada) {
+              toast.info("Rotas aceitam apenas categorias de saída.")
+            }
+          }}
+          onCancel={() => setCriandoCategoria(false)}
+        />
+      </ModalDeFormulario>
     </div>
   )
 }

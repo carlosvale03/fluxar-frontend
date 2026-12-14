@@ -30,7 +30,6 @@ import { Input } from "@/components/ui/input"
 import { LucideIcon } from "@/components/ui/icon-picker"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Select,
   SelectContent,
@@ -552,7 +551,9 @@ export function ModalLancamentoLote({
   return (
     <Dialog open={open} onOpenChange={tentarFechar}>
       <DialogContent
-        className="max-h-[92vh] overflow-hidden p-0 sm:max-w-[960px]"
+        size="xl"
+        layout="formulario"
+        className="bg-card p-0 text-card-foreground"
         onEscapeKeyDown={(e) => {
           if (linhasPreenchidas.length > 0 && !confirmandoDescarte) {
             e.preventDefault()
@@ -562,9 +563,9 @@ export function ModalLancamentoLote({
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
       >
-        <div className="flex max-h-[92vh] flex-col">
+        <div className="flex flex-col">
           {/* Cabeçalho */}
-          <DialogHeader className="border-b border-border-subtle bg-surface px-6 py-4">
+          <DialogHeader className="border-b border-border bg-gradient-to-b from-elevated/70 to-card pb-5 pl-6 pr-14 pt-6 sm:rounded-t-2xl">
             <div className="flex flex-wrap items-center justify-between gap-3 pr-7">
               <div className="flex items-center gap-3">
                 <div
@@ -750,7 +751,7 @@ export function ModalLancamentoLote({
           </div>
 
           {/* Tabela Ledger */}
-          <ScrollArea className="flex-1">
+          <div className="flex-1">
             <div className="px-4 py-2 sm:px-6">
               {/* Cabeçalho desktop */}
               <div className="hidden grid-cols-[96px_1.35fr_1.05fr_1.15fr_130px_68px] items-center gap-2 border-b border-border-subtle px-2 py-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
@@ -927,6 +928,7 @@ export function ModalLancamentoLote({
 
                         {/* Valor */}
                         <MoneyInput
+                          variante="compacto"
                           value={linha.amount}
                           onValueChange={(v) => atualizarLinha(linha.id, { amount: v ?? "" })}
                           aria-label={`Valor da linha ${idx + 1}`}
@@ -987,7 +989,7 @@ export function ModalLancamentoLote({
                 </Button>
               </div>
             </div>
-          </ScrollArea>
+          </div>
 
           {/* Rodapé fixo */}
           <div className="border-t border-border-subtle bg-surface px-6 py-3.5">

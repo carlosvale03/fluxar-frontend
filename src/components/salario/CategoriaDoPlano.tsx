@@ -254,6 +254,7 @@ export function CategoriaDoPlano({
           {editavel ? (
             <>
               <MoneyInput
+                variante="compacto"
                 aria-label={`Previsto de ${nome}`}
                 aria-invalid={erro ? true : undefined}
                 aria-describedby={erro ? idDoErro : undefined}

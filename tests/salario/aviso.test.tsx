@@ -96,7 +96,7 @@ async function lancarReceita(categoria: string) {
   // fireEvent: digitar letra a letra no formulário inteiro é lento
   fireEvent.change(await screen.findByPlaceholderText("Ex.: Salário, Mercado, Aluguel"), { target: { value: "Salário de outubro" } })
   fireEvent.change(within(screen.getByText("Valor", { selector: "label" }).closest(".space-y-2") as HTMLElement).getByRole("textbox"), {
-    target: { value: "3000" },
+    target: { value: "300000" },
   })
   await userEvent.click(screen.getByLabelText("Categoria"))
   await userEvent.click(await screen.findByRole("option", { name: new RegExp(categoria) }))

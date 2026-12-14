@@ -22,6 +22,7 @@ import { GastoPlanejadoForm } from "@/components/salario/GastoPlanejadoForm"
 import { ETAPAS_DO_FLUXO, IndicadorDeEtapas, etapasDoFluxo, irParaEtapa, proximaAcao } from "@/components/salario/IndicadorDeEtapas"
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
 import { PotesDoMes, categoriasDoMes } from "@/components/salario/PotesDoMes"
+import { QuadroDoMes } from "@/components/salario/QuadroDoMes"
 import { ReceitasDoSalario } from "@/components/salario/ReceitasDoSalario"
 import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
 import { RevisaoDaDivisao } from "@/components/salario/RevisaoDaDivisao"
@@ -390,6 +391,17 @@ export function GestaoDoSalario() {
           className="pb-0"
           periodo={seletorDoMes}
         />
+        {!travado && (
+          <QuadroDoMes
+            temPlano={temPlano}
+            partesDoPlano={plano?.parts}
+            planoDoMes={planoDoMes}
+            mes={mesNaTela}
+            referencias={referencias}
+            onDividir={dividir}
+            onConfirmarEntradas={() => setEntradasAbertas(true)}
+          />
+        )}
         <IndicadorDeEtapas etapas={etapas} />
         {comMes && !comMes.editable && (
           <p className="flex items-center gap-2 text-[14px] text-fg-secondary">
@@ -473,6 +485,7 @@ export function GestaoDoSalario() {
               onSalvo={planoSalvo}
               onTrocarModelo={() => setTelaDoPlano("escolha")}
               onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+              onContaCriada={carregarOpcoes}
             />
           )}
         </div>
@@ -501,7 +514,14 @@ export function GestaoDoSalario() {
         }
       >
         {comMes && mes ? (
-          <TotalDoMes plano={comMes} mes={mes} editavel={comMes.editable} onPlano={setPlanoDoMes} potes={potesDoMes}>
+          <TotalDoMes
+            plano={comMes}
+            mes={mes}
+            editavel={comMes.editable}
+            onPlano={setPlanoDoMes}
+            potes={potesDoMes}
+            contasBancarias={contas}
+          >
             {comMes.total && (
               <FluxoDoSalario
                 total={comMes.total}
@@ -545,6 +565,7 @@ export function GestaoDoSalario() {
             mes={mes}
             partesDoPlano={plano.parts}
             codigoDoModelo={modeloDoPlanoSalvo?.code}
+            contasBancarias={contas}
             onPlano={setPlanoDoMes}
             onMudou={recarregarMes}
             onAbrirGasto={abrirGasto}
@@ -623,6 +644,7 @@ export function GestaoDoSalario() {
         categorias={categorias}
         salvas={plano?.salary_categories ?? null}
         onSalvas={categoriasSalvas}
+        onCategoriaCriada={carregarOpcoes}
       />
 
       <RevisaoDaDivisao

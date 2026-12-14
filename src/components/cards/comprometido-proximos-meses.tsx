@@ -7,12 +7,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Valor } from "@/components/ui/valor"
 import { nomeDoMes } from "@/lib/datas"
 import { deCentavos, paraCentavos } from "@/lib/dinheiro"
+import { cn } from "@/lib/utils"
 import { api } from "@/services/apiClient"
 import type { Invoice } from "@/types/cards"
 
 interface ComprometidoProximosMesesProps {
   cardId?: string
   versao?: number
+  className?: string
 }
 
 interface MesComprometido {
@@ -42,7 +44,7 @@ function proximosMesesJanela(quantidade = 6): { month: number; year: number; cha
   return lista
 }
 
-export function ComprometidoProximosMeses({ cardId, versao = 0 }: ComprometidoProximosMesesProps) {
+export function ComprometidoProximosMeses({ cardId, versao = 0, className }: ComprometidoProximosMesesProps) {
   const [faturas, setFaturas] = useState<Invoice[]>([])
   const [carregando, setCarregando] = useState(true)
   const [falhou, setFalhou] = useState(false)
@@ -101,7 +103,7 @@ export function ComprometidoProximosMeses({ cardId, versao = 0 }: ComprometidoPr
   }
 
   return (
-    <Card className="mb-6">
+    <Card className={cn("mb-6 rounded-2xl border border-border/70 bg-card/80", className)}>
       <CardHeader className="flex flex-col gap-2 p-5 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <CardTitle className="flex items-center gap-2 text-base">

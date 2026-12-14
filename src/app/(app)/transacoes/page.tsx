@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, Fragment } from "react"
+import { useEffect, useMemo, useRef, useState, Fragment } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
     Plus, Download, ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ArrowRightLeft,
@@ -51,6 +51,8 @@ import { CardExpenseFormDialog } from "@/components/transactions/card-expense-fo
 import { InvoicePaymentDialog } from "@/components/transactions/invoice-payment-dialog"
 import { TransactionDeleteDialog } from "@/components/transactions/transaction-delete-dialog"
 import { TransactionFilters, FilterState, FiltrosAtivos, ChipDeFiltro } from "@/components/transactions/transaction-filters"
+import { DiarioResumo } from "@/components/transactions/diario-resumo"
+import { ContaDoLancamento } from "@/components/transactions/conta-do-lancamento"
 import { SeloDeSugerida } from "@/components/transactions/selo-de-sugerida"
 import { useAvisoDoSalario } from "@/components/salario/AvisoDoSalario"
 import { MarcaDoVinculo } from "@/components/transactions/marca-do-vinculo"
@@ -66,6 +68,7 @@ import { Account } from "@/types/accounts"
 import { Category } from "@/types/categories"
 import { cn } from "@/lib/utils"
 import { lerData } from "@/lib/datas"
+import { paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { ROTULO_SEM_CLASSE, VALOR_SEM_CLASSE } from "@/lib/classes"
 
@@ -181,6 +184,7 @@ export default function TransactionsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [executandoLote, setExecutandoLote] = useState(false)
   const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
+  const [somentePendentes, setSomentePendentes] = useState(false)
 
   const handleOpenForm = (type: "INCOME" | "EXPENSE") => {
       setFormType(type)
@@ -235,7 +239,7 @@ export default function TransactionsPage() {
           const response = await api.get("/categories/")
           // O backend pode retornar { results: [...] } ou direto o array
           const catData = response.data
-          setCategories(catData)
+          setCategories(Array.isArray(catData) ? catData : (catData?.results ?? []))
       } catch (error) {
           // CONTRATO-33: nenhuma falha silenciosa
           tratarErro(error, { mensagemPadrao: "Não foi possível carregar as categorias.", tentarDeNovo: fetchCategories })
@@ -482,11 +486,11 @@ export default function TransactionsPage() {
       if (controlador.signal.aborted) return
 
       // CONTRATO-02: as transações vêm paginadas
-      setData(response.data.results)
+      setData(response.data?.results ?? [])
       setSelectedIds([])
-      setTotal(response.data.count)
-      setTotalPages(response.data.total_pages)
-      setTotaisDoDia(response.data.day_totals ?? {})
+      setTotal(response.data?.count ?? 0)
+      setTotalPages(response.data?.total_pages ?? 0)
+      setTotaisDoDia(response.data?.day_totals ?? {})
     } catch (error) {
       if (controlador.signal.aborted) return
       tratarErro(error, { mensagemPadrao: "Não foi possível carregar os lançamentos.", tentarDeNovo: fetchTransactions })
@@ -498,7 +502,8 @@ export default function TransactionsPage() {
   const fetchAccounts = async () => {
     try {
         const response = await api.get("/accounts/")
-        setAccounts(response.data)
+        const accData = response.data
+        setAccounts(Array.isArray(accData) ? accData : (accData?.results ?? []))
     } catch (error) {
         tratarErro(error, { mensagemPadrao: "Não foi possível carregar as contas.", tentarDeNovo: fetchAccounts })
     }
@@ -593,38 +598,88 @@ export default function TransactionsPage() {
   if (filters.linked) {
       chips.push({ chave: "vinculo", rotulo: "Com vínculo", remover: () => aplicarFiltros({ ...filters, linked: false }) })
   }
+  if (somentePendentes) {
+      chips.push({ chave: "pendentes", rotulo: "Somente pendentes", remover: () => setSomentePendentes(false) })
+  }
 
-  const limparFiltros = () => aplicarFiltros({
-      startDate: periodoDasAbas.inicio,
-      endDate: periodoDasAbas.fim,
-      type: "ALL",
-      categoryIds: [],
-      accountId: "ALL",
-      tagIds: [],
-      classIds: [],
-      linked: false,
-  })
+  const limparFiltros = () => {
+      setSomentePendentes(false)
+      aplicarFiltros({
+          startDate: periodoDasAbas.inicio,
+          endDate: periodoDasAbas.fim,
+          type: "ALL",
+          categoryIds: [],
+          accountId: "ALL",
+          tagIds: [],
+          classIds: [],
+          linked: false,
+      })
+  }
+
+  const alternarTipoResumo = (tipo: "INCOME" | "EXPENSE" | "ALL") => {
+      aplicarFiltros({ ...filters, type: tipo })
+  }
+
+  const limparTipoEStatusResumo = () => {
+      setSomentePendentes(false)
+      if (filters.type !== "ALL") {
+          aplicarFiltros({ ...filters, type: "ALL" })
+      }
+  }
+
+  const resumoPeriodo = useMemo(() => {
+      let entradasCentavos = 0
+      let saidasCentavos = 0
+      let pendentesCentavos = 0
+      let entradasQtd = 0
+      let saidasQtd = 0
+      let pendentesQtd = 0
+
+      for (const transacao of data) {
+          const valor = Math.abs(paraCentavos(transacao.amount))
+          if (transacao.type === "INCOME") {
+              entradasCentavos += valor
+              entradasQtd += 1
+          } else if (
+              transacao.type === "EXPENSE" ||
+              transacao.type === "CREDIT_CARD" ||
+              transacao.type === "CREDIT_CARD_EXPENSE"
+          ) {
+              saidasCentavos += valor
+              saidasQtd += 1
+          }
+          if (transacao.status === "PENDING") {
+              pendentesCentavos += valor
+              pendentesQtd += 1
+          }
+      }
+
+      return {
+          entradasCentavos,
+          saidasCentavos,
+          balancoCentavos: entradasCentavos - saidasCentavos,
+          pendentesCentavos,
+          entradasQtd,
+          saidasQtd,
+          pendentesQtd,
+      }
+  }, [data])
+
+  const transacoesVisiveis = useMemo(
+      () => (somentePendentes ? data.filter((t) => t.status === "PENDING") : data),
+      [data, somentePendentes]
+  )
 
   // Lançamentos agrupados por dia, do mais recente para o mais antigo
   const dias = (() => {
       const grupos: Record<string, Transaction[]> = {}
-      for (const transacao of data) {
+      for (const transacao of transacoesVisiveis) {
           (grupos[transacao.date] ??= []).push(transacao)
       }
       return Object.keys(grupos)
           .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())
           .map(dia => ({ dia, transacoes: grupos[dia] }))
   })()
-
-  const contaDe = (transaction: Transaction) => {
-      const accountId = transaction.account || transaction.account_detail?.id
-      const account = accounts.find(a => a.id === accountId)
-      return {
-          // Cor da conta: dado do usuário
-          cor: account?.color || transaction.account_detail?.color,
-          nome: account?.name || transaction.account_detail?.name || (transaction.credit_card ? 'Cartão' : 'Conta'),
-      }
-  }
 
   const totalDoDia = (dia: string) => (
       // CONTRATO-09: o total do dia vem de day_totals, não da soma da página
@@ -634,8 +689,8 @@ export default function TransactionsPage() {
       </span>
   )
 
-  const selecionadas = data.filter((t) => selectedIds.includes(t.id))
-  const todasSelecionadas = data.length > 0 && selectedIds.length === data.length
+  const selecionadas = transacoesVisiveis.filter((t) => selectedIds.includes(t.id))
+  const todasSelecionadas = transacoesVisiveis.length > 0 && selectedIds.length === transacoesVisiveis.length
 
   const alternarSelecao = (id: string) => {
       setSelectedIds((prev) =>
@@ -644,7 +699,7 @@ export default function TransactionsPage() {
   }
 
   const alternarTodas = () => {
-      setSelectedIds(todasSelecionadas ? [] : data.map((t) => t.id))
+      setSelectedIds(todasSelecionadas ? [] : transacoesVisiveis.map((t) => t.id))
   }
 
   const pendentesSelecionadas = selecionadas.some(
@@ -845,12 +900,34 @@ export default function TransactionsPage() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-4 py-6 md:px-6 md:py-8">
+    <div className="container mx-auto max-w-7xl px-4 py-6 md:px-6 md:py-8">
       <CabecalhoDePagina
         titulo="Diário de Bordo"
         apoio="Entradas e saídas"
         periodo={seletorDePeriodo}
         acoes={acoes}
+      />
+
+      <DiarioResumo
+        entradasCentavos={resumoPeriodo.entradasCentavos}
+        saidasCentavos={resumoPeriodo.saidasCentavos}
+        balancoCentavos={resumoPeriodo.balancoCentavos}
+        pendentesCentavos={resumoPeriodo.pendentesCentavos}
+        entradasQtd={resumoPeriodo.entradasQtd}
+        saidasQtd={resumoPeriodo.saidasQtd}
+        pendentesQtd={resumoPeriodo.pendentesQtd}
+        totalLancamentos={total}
+        paginaAtualQtd={data.length}
+        totalPaginas={totalPages}
+        tipoFiltroAtivo={filters.type}
+        somentePendentes={somentePendentes}
+        filtrosAtivos={filtrosAtivos}
+        carregando={isLoading}
+        onAlternarTipo={alternarTipoResumo}
+        onAlternarPendentes={() => setSomentePendentes((prev) => !prev)}
+        onLimparTipoEStatus={limparTipoEStatusResumo}
+        onNovoLancamento={() => abrirRegistro({ aba: "EXPENSE" })}
+        onLimparFiltros={limparFiltrosEBusca}
       />
 
       <div className="mb-4 flex items-center gap-2">
@@ -973,21 +1050,39 @@ export default function TransactionsPage() {
                     </div>
                 ))}
             </Card>
-        ) : data.length === 0 ? (
-            <Card>{vazio}</Card>
+        ) : transacoesVisiveis.length === 0 ? (
+            <Card className="rounded-2xl border border-border/70 bg-card/80">{vazio}</Card>
         ) : dias.map(({ dia, transacoes }) => (
             <section key={dia} aria-label={format(dataLocal(dia), "dd 'de' MMMM", { locale: ptBR })} className="space-y-2">
                 <div className="flex items-center justify-between gap-2 px-1">
-                    <span className="label text-fg-secondary">
-                        {format(dataLocal(dia), "dd 'de' MMMM", { locale: ptBR })}
-                    </span>
-                    {totalDoDia(dia)}
+                    <div className="flex items-center gap-2">
+                        <span className="inline-flex h-6 items-center rounded-md border border-border-subtle bg-elevated px-2 font-mono text-xs font-semibold text-foreground">
+                            {format(dataLocal(dia), "dd MMM", { locale: ptBR })}
+                        </span>
+                        <span className="text-xs capitalize text-muted-foreground">
+                            {format(dataLocal(dia), "EEEE", { locale: ptBR })}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        {totalDoDia(dia)}
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-fg-muted hover:text-foreground"
+                            title="Lançar neste dia"
+                            aria-label={`Lançar em ${format(dataLocal(dia), "dd 'de' MMMM", { locale: ptBR })}`}
+                            onClick={() => abrirRegistro({ aba: "EXPENSE", dataInicial: dataLocal(dia) })}
+                        >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                    </div>
                 </div>
 
-                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border/70 bg-card/80">
                     {transacoes.map((transaction) => {
                         const isPending = transaction.status === 'PENDING'
-                        const conta = contaDe(transaction)
+                        const podeEfetivar = isPending && (transaction.type === "INCOME" || transaction.type === "EXPENSE")
 
                         return (
                             <li
@@ -1013,10 +1108,11 @@ export default function TransactionsPage() {
                                     </button>
 
                                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                        <span className="inline-flex items-center gap-1.5">
-                                            <PontoDeCor cor={conta.cor} />
-                                            <span className="max-w-[120px] truncate">{conta.nome}</span>
-                                        </span>
+                                        <ContaDoLancamento
+                                            transaction={transaction}
+                                            accounts={accounts}
+                                            maxWidthClassName="max-w-[120px]"
+                                        />
 
                                         {/* FATURA-16: a linha fica no vencimento; a data da compra aparece aqui */}
                                         {transaction.type === 'CREDIT_CARD' && transaction.purchase_date && (
@@ -1055,6 +1151,23 @@ export default function TransactionsPage() {
 
                                 <Valor valor={transaction.amount} direcao={direcaoDe(transaction.type)} className="shrink-0" />
 
+                                {podeEfetivar && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 shrink-0 text-inflow"
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            handleConfirm(transaction)
+                                        }}
+                                        title="Efetivar lançamento"
+                                        aria-label={`Efetivar ${transaction.description}`}
+                                    >
+                                        <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                                    </Button>
+                                )}
+
                                 {/* VINCULO-01 a VINCULO-04 */}
                                 <AcoesDoVinculo
                                     transacao={transaction}
@@ -1073,7 +1186,7 @@ export default function TransactionsPage() {
       </div>
 
       {/* Desktop: tabela densa (DESIGN.md §5, Tabelas) */}
-      <Card className="hidden overflow-hidden md:block">
+      <Card className="hidden overflow-hidden rounded-2xl border border-border/70 bg-card/80 md:block">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -1082,7 +1195,7 @@ export default function TransactionsPage() {
                     checked={todasSelecionadas}
                     onCheckedChange={alternarTodas}
                     aria-label="Selecionar todos os lançamentos desta página"
-                    disabled={isLoading || data.length === 0}
+                    disabled={isLoading || transacoesVisiveis.length === 0}
                   />
                 </TableHead>
                 <TableHead className="w-[88px]">Hora</TableHead>
@@ -1113,21 +1226,41 @@ export default function TransactionsPage() {
                             <TableCell />
                         </TableRow>
                     ))
-                ) : data.length === 0 ? (
+                ) : transacoesVisiveis.length === 0 ? (
                     <TableRow className="hover:bg-transparent">
                         <TableCell colSpan={8} className="p-0">{vazio}</TableCell>
                     </TableRow>
                 ) : dias.map(({ dia, transacoes }) => (
                     <Fragment key={dia}>
                         {/* Cabeçalho do dia */}
-                        <TableRow className="bg-background hover:bg-background">
-                            <TableCell colSpan={8} className="py-2">
-                                <div className="flex items-center justify-between gap-4">
-                                    <span className="label text-fg-secondary">
-                                        {format(dataLocal(dia), "dd 'de' MMMM", { locale: ptBR })}
-                                        <span className="text-muted-foreground"> · {format(dataLocal(dia), "EEEE", { locale: ptBR })}</span>
-                                    </span>
-                                    {totalDoDia(dia)}
+                        <TableRow className="border-border-subtle bg-surface/90 hover:bg-surface/90">
+                            <TableCell colSpan={8} className="py-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-4">
+                                    <div className="flex items-center gap-2.5">
+                                        <span className="inline-flex h-6 items-center rounded-md border border-border-subtle bg-elevated px-2 font-mono text-xs font-semibold text-foreground">
+                                            {format(dataLocal(dia), "dd MMM", { locale: ptBR })}
+                                        </span>
+                                        <span className="text-xs font-medium capitalize text-fg-secondary">
+                                            {format(dataLocal(dia), "EEEE", { locale: ptBR })}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                            · {transacoes.length} {transacoes.length === 1 ? "lançamento" : "lançamentos"}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        {totalDoDia(dia)}
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-7 w-7 text-fg-muted hover:text-foreground"
+                                            title="Lançar neste dia"
+                                            aria-label={`Lançar em ${format(dataLocal(dia), "dd 'de' MMMM", { locale: ptBR })}`}
+                                            onClick={() => abrirRegistro({ aba: "EXPENSE", dataInicial: dataLocal(dia) })}
+                                        >
+                                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </Button>
+                                    </div>
                                 </div>
                             </TableCell>
                         </TableRow>
@@ -1135,7 +1268,7 @@ export default function TransactionsPage() {
                         {transacoes.map((transaction) => {
                             const tipo = configuracaoDoTipo(transaction.type)
                             const isPending = transaction.status === 'PENDING'
-                            const conta = contaDe(transaction)
+                            const podeEfetivar = isPending && (transaction.type === "INCOME" || transaction.type === "EXPENSE")
                             const selecionada = selectedIds.includes(transaction.id)
                             const aceitaCategoria =
                                 transaction.type === "INCOME" ||
@@ -1242,17 +1375,18 @@ export default function TransactionsPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <span className="inline-flex items-center gap-1.5 text-sm text-fg-secondary">
-                                            <PontoDeCor cor={conta.cor} />
-                                            <span className="max-w-[140px] truncate">{conta.nome}</span>
-                                        </span>
+                                        <ContaDoLancamento
+                                            transaction={transaction}
+                                            accounts={accounts}
+                                            className="text-sm text-fg-secondary"
+                                        />
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <Valor valor={transaction.amount} direcao={direcaoDe(transaction.type)} />
                                     </TableCell>
                                     <TableCell className="pr-2">
-                                        {/* Ações da linha: no hover e também no foco do teclado */}
-                                        <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                                        {/* Ações da linha: acessíveis sem depender só de hover, destacando no foco/hover */}
+                                        <div className="flex items-center justify-end gap-0.5 opacity-75 transition-opacity duration-fast group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                                             {/* VINCULO-01 a VINCULO-04 */}
                                             <AcoesDoVinculo
                                                 transacao={transaction}
@@ -1261,7 +1395,7 @@ export default function TransactionsPage() {
                                                 onVincular={setTransacaoAVincular}
                                                 onAlterado={handleFormSuccess}
                                             />
-                                            {isPending && transaction.recurring_source && (
+                                            {podeEfetivar && (
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"

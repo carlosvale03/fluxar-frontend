@@ -166,7 +166,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
 
     const ajuste = within(janela).getByLabelText("Ajustar Guardar")
     await userEvent.clear(ajuste)
-    await userEvent.type(ajuste, "450")
+    await userEvent.type(ajuste, "45000")
     await userEvent.tab()
 
     await vi.waitFor(() => expect(within(janela).getByTestId("total-da-divisao")).toHaveTextContent("R$ 450,00"))
@@ -185,7 +185,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
     await within(janela).findByRole("list", { name: "Lançamentos que serão criados" })
     const ajuste = within(janela).getByLabelText("Ajustar Guardar")
     await userEvent.clear(ajuste)
-    await userEvent.type(ajuste, "450")
+    await userEvent.type(ajuste, "45000")
     await userEvent.tab()
     await vi.waitFor(() => expect(within(janela).getByTestId("total-da-divisao")).toHaveTextContent("R$ 450,00"))
     const guardar = () => within(within(janela).getByRole("list", { name: "Lançamentos que serão criados" })).getByRole("listitem", { name: "Guardar" })
@@ -298,7 +298,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
     await within(janela).findByRole("list", { name: "Lançamentos que serão criados" })
     const ajuste = within(janela).getByLabelText("Ajustar Guardar")
     await userEvent.clear(ajuste)
-    await userEvent.type(ajuste, "450")
+    await userEvent.type(ajuste, "45000")
     await userEvent.tab()
     await vi.waitFor(() => expect(within(janela).getByTestId("total-da-divisao")).toHaveTextContent("R$ 450,00"))
     const confirmacao = within(janela).getByRole("checkbox", { name: "Confirmo que fiz essas transferências no banco" })

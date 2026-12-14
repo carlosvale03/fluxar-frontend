@@ -178,8 +178,8 @@ export function RevisaoDeLinhas({ linhas, plano, onAlterar }: RevisaoDeLinhasPro
               className={cn(
                 "h-8 cursor-pointer rounded-sm px-3 text-sm font-medium transition-colors duration-fast ease-az-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 filtro === valor
-                  ? "bg-elevated text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "border border-border-strong bg-surface text-foreground shadow-sm"
+                  : "border border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               {rotulo}

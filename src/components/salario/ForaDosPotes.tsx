@@ -58,14 +58,17 @@ export function ForaDosPotes({ grupo, potes, mes, editavel, onPlano, onMovida, o
   )
 
   return (
-    <section aria-label="Fora dos potes" className="py-3">
+    <section
+      aria-label="Fora dos potes"
+      className="overflow-hidden rounded-2xl border border-border/80 bg-surface/80 px-5 py-3"
+    >
       <h3 className="m-0">
         <button
           type="button"
           aria-expanded={aberto}
           aria-controls={idDoCorpo}
           onClick={() => setAberto((a) => !a)}
-          className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-2 py-2 text-left transition-colors duration-fast hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 rounded-xl px-2 py-2 text-left transition-colors duration-fast hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-[16px] font-semibold">Fora dos potes</span>
