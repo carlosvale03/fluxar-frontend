@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import SalarioPage from "@/app/(app)/salario/page"
+import { EscolhaDoModelo } from "@/components/salario/EscolhaDoModelo"
 import type { User } from "@/contexts/auth-context"
 import { api } from "@/services/apiClient"
 import type { PlanoDoSalario } from "@/types/salario"
@@ -344,5 +345,21 @@ describe("Destinos das partes agrupados por tipo", { timeout: 15000 }, () => {
     expect(within(lista).getAllByRole("group")).toHaveLength(1)
     expect(screen.getByRole("group", { name: "Contas correntes" })).toBeInTheDocument()
     expect(screen.queryByRole("group", { name: "Cofrinhos" })).not.toBeInTheDocument()
+  })
+})
+
+describe("Troca de modelo", () => {
+  const AVISO_TROCA = "As categorias voltam para A distribuir com as sugestões do novo modelo."
+
+  it("com um plano salvo, avisa antes que as categorias voltam para A distribuir", () => {
+    render(<EscolhaDoModelo modelos={[]} referencias={null} onEscolher={vi.fn()} onCancelar={vi.fn()} temPlanoSalvo />)
+
+    expect(screen.getByRole("note")).toHaveTextContent(AVISO_TROCA)
+  })
+
+  it("na primeira escolha, sem plano salvo, não mostra o aviso", () => {
+    render(<EscolhaDoModelo modelos={[]} referencias={null} onEscolher={vi.fn()} />)
+
+    expect(screen.queryByText(AVISO_TROCA)).not.toBeInTheDocument()
   })
 })

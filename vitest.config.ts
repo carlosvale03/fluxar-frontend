@@ -8,6 +8,7 @@ export default defineConfig({
     // Mesmo alias do tsconfig.json: "@/*" aponta para "./src/*"
     alias: {
       "@": path.resolve(__dirname, "src"),
+      "framer-motion": path.resolve(__dirname, "tests/mocks/framer-motion.tsx"),
     },
   },
   test: {

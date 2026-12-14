@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { Rewrite } from "next/dist/lib/load-custom-routes"
 import { formatUrl } from "next/dist/shared/lib/router/utils/format-url"
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match"

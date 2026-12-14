@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest"
 
 import { seloDaReserva, seloDoPoderDeAporte } from "@/lib/saude-financeira"
