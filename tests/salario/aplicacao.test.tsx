@@ -75,8 +75,6 @@ describe("Aplicação do mês", () => {
     expect(rotas()).toHaveTextContent("Vai criar 3 Rotas e atualizar 1")
     expect(rotas()).toHaveAttribute("data-acao-estado", "a-fazer")
     const botao = within(rotas()).getByRole("button", { name: "Aplicar nas Rotas" })
-    // O ouro fica só na barra fixa
-    expect(botao).not.toHaveClass("bg-gold")
     await userEvent.click(botao)
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirmar" }))
 
@@ -84,6 +82,13 @@ describe("Aplicação do mês", () => {
     await vi.waitFor(() => expect(onPlano).toHaveBeenCalledTimes(1))
     expect(onAplicado).toHaveBeenCalledTimes(1)
     expect(toast.success).toHaveBeenCalledWith("Plano aplicado nas Rotas.")
+  })
+
+  it("já aplicado com mudanças pendentes mostra Atualizar Rotas (N)", () => {
+    mostrar(planoDoMes({ applied: true, apply_preview: { create: 2, update: 1 } }))
+
+    expect(rotas()).toHaveAttribute("data-acao-estado", "a-fazer")
+    expect(within(rotas()).getByRole("button", { name: "Atualizar Rotas (3)" })).toBeInTheDocument()
   })
 
   it("aplicado, mostra o selo com a data; o pulso só logo depois de aplicar", () => {

@@ -99,32 +99,23 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
     expect(get.mock.calls.filter(([url]) => String(url).startsWith("/salary/"))).toHaveLength(0)
   })
 
-  it("monta as 4 etapas nesta ordem, com h1 só no topo e h2 em cada etapa", async () => {
+  it("monta o painel único e foca na etapa da vez, com h1 só no topo e h2 na etapa ativa", async () => {
     const { container } = render(<SalarioPage />)
-    await screen.findByRole("region", { name: "Salário de novembro" })
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
 
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Partilha"])
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Plano",
-      "Entradas",
-      "Potes",
-      "Aplicação",
-    ])
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Aplicação"])
     const secoes = Array.from(container.querySelectorAll("section[data-etapa]")).map((s) => s.id)
-    expect(secoes).toEqual(["etapa-plano", "etapa-entradas", "etapa-potes", "etapa-aplicacao"])
-    // Cada etapa no seu lugar: o plano, o salário do mês, os potes e as ações
-    expect(within(etapa("Plano")).getByRole("region", { name: "Plano de divisão" })).toBeInTheDocument()
-    expect(within(etapa("Entradas")).getByRole("region", { name: "Salário de novembro" })).toBeInTheDocument()
-    expect(within(etapa("Potes")).getByRole("group", { name: "Potes do mês" })).toBeInTheDocument()
+    expect(secoes).toEqual(["etapa-aplicacao"])
+    expect(screen.getByRole("region", { name: "Quadro da partilha" })).toBeInTheDocument()
     expect(within(etapa("Aplicação")).getByRole("region", { name: "Limites nas Rotas" })).toBeInTheDocument()
     expect(within(etapa("Aplicação")).getByRole("region", { name: "Dinheiro nos potes" })).toBeInTheDocument()
-    // O seletor do mês fica no topo
     expect(screen.getByText("Novembro de 2026")).toBeInTheDocument()
   })
 
   it('o indicador mostra "Passo N de 4", o estado de cada etapa e aria-current="step" na da vez', async () => {
     render(<SalarioPage />)
-    await screen.findByRole("region", { name: "Salário de novembro" })
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
 
     expect(indicador()).toHaveTextContent("Passo 4 de 4")
     const estados = within(indicador())
@@ -134,26 +125,27 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
     expect(linkDaEtapa("Aplicação")).toHaveAttribute("aria-current", "step")
     expect(linkDaEtapa("Plano")).not.toHaveAttribute("aria-current")
     expect(linkDaEtapa("Plano")).toHaveTextContent("Concluída")
-    expect(linkDaEtapa("Aplicação")).toHaveTextContent("A da vez")
-    // O estado também no cabeçalho de cada etapa, com o que falta
+    expect(linkDaEtapa("Aplicação")).toHaveTextContent("Falta aplicar nas Rotas")
     expect(etapa("Aplicação")).toHaveAttribute("data-estado", "da-vez")
     expect(within(etapa("Aplicação")).getByText("Falta aplicar nas Rotas")).toBeInTheDocument()
   })
 
-  it("cada etapa do indicador é uma âncora que rola até a seção", async () => {
-    const rolar = vi.spyOn(Element.prototype, "scrollIntoView")
+  it("clicar em qualquer etapa no indicador troca a etapa aberta", async () => {
     render(<SalarioPage />)
-    await screen.findByRole("region", { name: "Salário de novembro" })
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
 
-    expect(linkDaEtapa("Potes")).toHaveAttribute("href", "#etapa-potes")
     await userEvent.click(linkDaEtapa("Potes"))
-    expect(rolar).toHaveBeenCalledWith({ behavior: "smooth", block: "start" })
-    expect(rolar.mock.contexts.at(-1)).toBe(document.getElementById("etapa-potes"))
-    expect(document.activeElement).toBe(document.getElementById("etapa-potes"))
-    rolar.mockRestore()
+    expect(await screen.findByRole("group", { name: "Potes do mês" })).toBeInTheDocument()
+    expect(linkDaEtapa("Potes")).toHaveAttribute("aria-current", "step")
+
+    await userEvent.click(linkDaEtapa("Entradas"))
+    expect(await screen.findByRole("region", { name: "Salário de novembro" })).toBeInTheDocument()
+
+    await userEvent.click(linkDaEtapa("Plano"))
+    expect(await screen.findByRole("region", { name: "Plano de divisão" })).toBeInTheDocument()
   })
 
-  it("com as entradas a confirmar, a etapa 2 é a da vez e diz o que falta", async () => {
+  it("com as entradas a confirmar, a etapa 2 é a da vez e Zimi oferece confirmação rápida", async () => {
     comRespostas({ mes: planoDoMes({ total_origin: "sugestao", incomes_confirmed: false }) })
     render(<SalarioPage />)
     await screen.findByRole("region", { name: "Salário de novembro" })
@@ -161,70 +153,64 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
     expect(indicador()).toHaveTextContent("Passo 2 de 4")
     expect(linkDaEtapa("Entradas")).toHaveAttribute("aria-current", "step")
     expect(within(etapa("Entradas")).getByText("Confirme as entradas")).toBeInTheDocument()
-    expect(etapa("Aplicação")).toHaveAttribute("data-estado", "pendente")
+    expect(within(screen.getByRole("region", { name: "Quadro da partilha" })).getByRole("button", { name: "Confirmar entradas" })).toBeInTheDocument()
   })
 
-  it("sem plano salvo, a etapa 1 é a escolha do modelo e as etapas 2 a 4 ficam pendentes com o que falta", async () => {
+  it("sem plano salvo, abre o wizard guiado de primeiro uso com simulação em reais e escolha de modelo", async () => {
     comRespostas({ plano: SEM_PLANO, mes: { ...planoDoMes(), has_plan: false } })
     render(<SalarioPage />)
 
-    expect(await within(etapa("Plano")).findByRole("region", { name: "Escolha do modelo" })).toBeInTheDocument()
-    expect(indicador()).toHaveTextContent("Passo 1 de 4")
-    expect(linkDaEtapa("Plano")).toHaveAttribute("aria-current", "step")
-    for (const nome of ["Entradas", "Potes", "Aplicação"]) expect(etapa(nome)).toHaveAttribute("data-estado", "pendente")
-    expect(etapa("Entradas")).toHaveTextContent("Salve um plano na etapa 1 para escolher as entradas do mês.")
-    expect(etapa("Potes")).toHaveTextContent("Os potes aparecem aqui depois que o plano estiver salvo.")
-    expect(etapa("Aplicação")).toHaveTextContent(
-      "Com o plano salvo, aqui você aplica os limites nas Rotas e divide o dinheiro nos potes.",
-    )
+    expect(await screen.findByRole("region", { name: "Configuração inicial da partilha" })).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Escolha do modelo" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Quanto você ganha (opcional)")).toBeInTheDocument()
+    expect(screen.queryByRole("navigation", { name: "Etapas do mês" })).not.toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Resumo do mês" })).not.toBeInTheDocument()
   })
 
-  it("as seções antigas não existem mais", async () => {
+  it("as seções antigas e a barra sticky não existem mais", async () => {
     render(<SalarioPage />)
-    await screen.findByRole("region", { name: "Salário de novembro" })
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
 
     for (const titulo of ["Salário recebido", "Seu plano", "Plano do mês", "Entradas do salário", "Comprometido no mês", "Seu histórico"]) {
       expect(screen.queryByRole("heading", { name: titulo })).not.toBeInTheDocument()
     }
+    expect(screen.queryByRole("region", { name: "Resumo do mês" })).not.toBeInTheDocument()
+    expect(screen.queryByText("A da vez")).not.toBeInTheDocument()
     expect(screen.queryByRole("list", { name: "Salários a dividir" })).not.toBeInTheDocument()
     expect(screen.queryByLabelText("Valor do salário")).not.toBeInTheDocument()
     expect(screen.queryByText("Simular com")).not.toBeInTheDocument()
-    expect(screen.queryByRole("list", { name: "Etapas do mês" })).not.toBeInTheDocument()
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument()
-    // A lista dos salários a dividir não é mais pedida: as entradas vêm do plano do mês
     expect(get.mock.calls.filter(([url]) => url === "/salary/pending/")).toHaveLength(0)
   })
 
-  it('a barra fixa leva a próxima ação: "Aplicar nas Rotas" e, aplicado, "Dividir <entrada>", que abre a revisão', async () => {
+  it('o Zimi copiloto destaca a próxima ação única em ouro e abre a revisão ao dividir', async () => {
     const { unmount } = render(<SalarioPage />)
-    const barra = await screen.findByRole("region", { name: "Resumo do mês" })
-    expect(within(barra).getByRole("button", { name: "Aplicar nas Rotas" })).toHaveClass("bg-gold")
+    const quadro = await screen.findByRole("region", { name: "Quadro da partilha" })
+    expect(within(quadro).getByRole("button", { name: "Aplicar nas Rotas" })).toHaveClass("bg-gold")
     unmount()
 
     comRespostas({ mes: planoDoMes({ applied: true, applied_at: "2026-11-01T10:00:00-03:00" }) })
-    const { container } = render(<SalarioPage />)
-    const aplicada = await screen.findByRole("region", { name: "Resumo do mês" })
-    const dividir = await within(aplicada).findByRole("button", { name: "Dividir Salário de outubro" })
-    // O ouro aparece só na próxima ação
-    const dourados = Array.from(container.querySelectorAll("button")).filter((b) => b.classList.contains("bg-gold"))
-    expect(dourados).toEqual([dividir])
+    render(<SalarioPage />)
+    const quadroAplicado = await screen.findByRole("region", { name: "Quadro da partilha" })
+    const dividir = await within(quadroAplicado).findByRole("button", { name: "Dividir Salário de outubro" })
+    expect(dividir).toHaveClass("bg-gold")
 
     await userEvent.click(dividir)
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
-    await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-1" }))
+    await vi.waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-1", auto_suggest_outflows: true }),
+    )
   })
 
-  it("as etapas entram em sequência; com movimento reduzido, nada é animado", async () => {
+  it("com movimento reduzido, nada é animado", async () => {
     const { unmount } = render(<SalarioPage />)
-    await screen.findByRole("region", { name: "Salário de novembro" })
-    expect(etapa("Plano")).toHaveClass("animate-az-enter")
-    expect(etapa("Potes").style.animationDelay).toBe("150ms")
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
+    expect(etapa("Aplicação")).toHaveClass("animate-az-enter")
     unmount()
 
     comMidia("(prefers-reduced-motion: reduce)")
     const reduzida = render(<SalarioPage />)
-    await screen.findByRole("region", { name: "Salário de novembro" })
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
     expect(reduzida.container.querySelectorAll('[class*="animate-az-"]')).toHaveLength(0)
     expect(reduzida.container.querySelectorAll('[style*="animation-delay"]')).toHaveLength(0)
   })

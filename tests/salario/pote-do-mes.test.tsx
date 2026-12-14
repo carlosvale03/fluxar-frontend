@@ -104,8 +104,8 @@ describe("Pote do mês", () => {
     expect(linha).toHaveTextContent("R$ 2.000,00")
     expect(linha).toHaveTextContent("Previsto R$ 500,00")
     expect(linha).toHaveTextContent("1 categoria")
-    expect(linha).toHaveTextContent("Livre R$ 1.500,00")
-    expect(nomeAcessivel(linha)).toBe("Necessidades: previsto R$ 500,00 de R$ 2.000,00, livre R$ 1.500,00")
+    expect(linha).toHaveTextContent("Sobrou R$ 1.500,00")
+    expect(nomeAcessivel(linha)).toBe("Necessidades: previsto R$ 500,00 de R$ 2.000,00, sobrou R$ 1.500,00")
     expect(linha).toHaveAttribute("aria-expanded", "false")
     expect(regiao("Necessidades")).not.toHaveTextContent("Passa")
   })
@@ -125,8 +125,8 @@ describe("Pote do mês", () => {
 
     const linha = resumo("Diversão")
     expect(linha).toHaveAttribute("aria-expanded", "true")
-    expect(linha).toHaveTextContent("Passa R$ 163,54")
-    expect(linha).not.toHaveTextContent("Livre")
+    expect(linha).toHaveTextContent("Passou R$ 163,54")
+    expect(linha).not.toHaveTextContent("Sobrou")
     expect(within(regiao("Diversão")).getByRole("listitem", { name: "Lazer" })).toBeInTheDocument()
     // Limitado a 100% e na cor de alerta
     expect(nivel("Diversão")).toHaveAttribute("data-nivel", "100")
@@ -152,7 +152,7 @@ describe("Pote do mês", () => {
     const lista = within(regiao("Necessidades")).getByRole("list", { name: "Categorias de Necessidades" })
     expect(within(lista).getByRole("listitem", { name: "Mercado" })).toBeInTheDocument()
     expect(within(lista).getByLabelText("Previsto de Mercado")).toBeInTheDocument()
-    expect(within(lista).getByRole("button", { name: "Mudar de pote" })).toBeInTheDocument()
+    expect(within(lista).getByRole("button", { name: "Ações de Mercado" })).toBeInTheDocument()
 
     await userEvent.click(resumo("Necessidades"))
     // Fecha com a transição de opacidade e transformação
@@ -222,7 +222,7 @@ describe("Pote do mês", () => {
     expect(within(lista).getAllByRole("button").map((b) => b.textContent)).toEqual(["Lanche", "Mercado", "Pet"])
     await userEvent.click(within(lista).getByRole("button", { name: "Lanche" }))
 
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-lanche", part: "p-div" }))
+    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-lanche", part: "p-div", year: 2026, month: 11 }))
     await vi.waitFor(() => expect(onMovida).toHaveBeenCalledTimes(1))
     expect(toast.success).toHaveBeenCalledWith("Salvo para os próximos meses.")
   })

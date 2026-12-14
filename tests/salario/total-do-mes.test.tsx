@@ -93,11 +93,12 @@ beforeEach(() => {
 })
 
 describe("Total do mês", () => {
-  it("com as entradas sugeridas, mostra R$ 4.437,00 com o aviso de sugestão", () => {
+  it("com as entradas sugeridas, mostra R$ 4.437,00 com o aviso de sugestão e botão de confirmação rápida", () => {
     const bloco = mostrar(planoDoMes())
 
     expect(within(bloco).getByText("Salário de novembro").parentElement).toHaveTextContent("R$ 4.437,00")
-    expect(within(bloco).getByRole("note")).toHaveTextContent("Sugestão: confirme as entradas")
+    expect(within(bloco).getByRole("note")).toHaveTextContent(/Sugestão:/)
+    expect(within(bloco).getByRole("button", { name: "Confirmar estas entradas" })).toBeInTheDocument()
   })
 
   it("com as entradas confirmadas, lista cada entrada com descrição, data e valor, sem o aviso de sugestão", () => {

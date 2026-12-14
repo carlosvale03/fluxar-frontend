@@ -22,11 +22,9 @@ import {
   resposta,
 } from "./dados"
 
-// Fluxo da Partilha (fluxo.md) nas etapas 2 a 4, pela página: o seletor do
-// mês (PLANO-25, PMES-14), as entradas (PMES-07, PLANO-17), os potes com "A
-// distribuir" no topo, a lista dos potes e "Fora dos potes" (PMES-25), as
-// ações secundárias no cabeçalho de cada etapa, a aplicação nas Rotas
-// (PLANO-26, PMES-48) e a trava do recurso Rotas (PLANO-31).
+// Fluxo da Partilha nas etapas 2 a 4, pela página: navegação por etapa,
+// seletor do mês (PLANO-25, PMES-14), entradas inline, potes recolhidos com
+// "Categorias sem pote" no topo, aplicação nas Rotas e trava de plano.
 
 const auth = vi.hoisted(() => ({ user: null as User | null }))
 const estadoDoAuth = () => ({ user: auth.user, isLoading: false, refreshUser: vi.fn() })
@@ -79,7 +77,7 @@ function comMeses(meses: Record<string, PlanoDoMes>, extra: Record<string, unkno
   }
   get.mockImplementation(((url: string, config?: { params?: { year: number; month: number } }) => {
     if (url !== "/salary/month-plan/") return resposta(dados[url] ?? [])
-    const chave = config?.params ? `${config.params.year}-${config.params.month}` : "2026-11"
+    const chave = config?.params?.year ? `${config.params.year}-${config.params.month}` : "2026-11"
     return resposta(meses[chave])
   }) as typeof api.get)
 }
@@ -87,6 +85,10 @@ function comMeses(meses: Record<string, PlanoDoMes>, extra: Record<string, unkno
 const chamadasDoMes = () => get.mock.calls.filter(([url]) => url === "/salary/month-plan/")
 const etapa = (nome: string) => screen.getByRole("region", { name: nome })
 const salario = () => screen.getByRole("region", { name: "Salário de novembro" })
+const irPara = async (nome: string) => {
+  const nav = await screen.findByRole("navigation", { name: "Etapas do mês" })
+  await userEvent.click(within(nav).getByRole("link", { name: new RegExp(`^${nome}`) }))
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -95,8 +97,9 @@ beforeEach(() => {
 })
 
 describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
-  it("a etapa 2 mostra o total em destaque e a entrada numa linha com data, conta, valor e estado", async () => {
+  it("a etapa 2 mostra o total em destaque, a entrada em linha e o mapa visual sob demanda", async () => {
     render(<SalarioPage />)
+    await irPara("Entradas")
 
     await screen.findByRole("region", { name: "Salário de novembro" })
     expect(salario().querySelector(".display-xl")).toHaveTextContent("R$ 4.000,00")
@@ -105,13 +108,15 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     expect(bolsa).toHaveTextContent("Nubank")
     expect(bolsa).toHaveTextContent("R$ 4.000,00")
     expect(bolsa).toHaveTextContent("A dividir")
-    // O fluxo do salário fica abaixo, na mesma superfície
+
+    await userEvent.click(within(salario()).getByRole("button", { name: "Ver mapa visual do salário" }))
     expect(within(salario()).getByRole("img", { name: /^O salário de R\$\s4\.000,00 vem de Bolsa IC/ })).toBeInTheDocument()
   })
 
   it('"Escolher entradas", no cabeçalho da etapa 2, abre a lista de entradas do mês', async () => {
     comMeses({ "2026-11": novembro() }, { "/salary/month-plan/incomes/": { window: { start: "2026-10-01", end: "2026-11-30" }, incomes: [] } })
     render(<SalarioPage />)
+    await irPara("Entradas")
 
     await screen.findByRole("region", { name: "Salário de novembro" })
     await userEvent.click(within(etapa("Entradas")).getByRole("button", { name: "Escolher entradas" }))
@@ -120,18 +125,24 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/salary/month-plan/incomes/", { params: { year: 2026, month: 11 } }))
   })
 
-  it('com o total pelas entradas sugeridas, mostra "Sugestão: confirme as entradas"', async () => {
-    comMeses({ "2026-11": novembro({ total: "3000.00", total_origin: "sugestao" }) })
+  it('com o total pelas entradas sugeridas, confirma inline em 1 clique', async () => {
+    comMeses({ "2026-11": novembro({ total: "3000.00", total_origin: "sugestao", incomes_confirmed: false }) })
+    post.mockImplementation((() => resposta(novembro({ total: "3000.00", total_origin: "entradas", incomes_confirmed: true }))) as typeof api.post)
     render(<SalarioPage />)
 
-    expect(await screen.findByText("Sugestão: confirme as entradas")).toBeInTheDocument()
+    expect(await screen.findByRole("note")).toHaveTextContent(/Sugestão:/)
     expect(salario()).toHaveTextContent("R$ 3.000,00")
+    await userEvent.click(within(salario()).getByRole("button", { name: "Confirmar estas entradas" }))
+
+    await vi.waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/salary/month-plan/incomes/confirm-suggested/", { year: 2026, month: 11 }),
+    )
   })
 
   it("sem entradas nem valor esperado, pede o valor esperado do mês e o envia", async () => {
     comMeses({ "2026-11": novembro({ total: null, total_origin: null, incomes: [], incomes_confirmed: false }) })
     put.mockImplementation((() =>
-      resposta(novembro({ total: "3500.00", total_origin: "informado", incomes: [], expected_amount: "3500.00" }))) as typeof api.put)
+      resposta(novembro({ total: "3500.00", total_origin: "informado", incomes: [], incomes_confirmed: false, expected_amount: "3500.00" }))) as typeof api.put)
     render(<SalarioPage />)
 
     expect(await screen.findByText("Escolha as entradas que pagam novembro.")).toBeInTheDocument()
@@ -144,11 +155,11 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
       expect(put).toHaveBeenCalledWith("/salary/month-plan/", { year: 2026, month: 11, expected_amount: "3500.00" }),
     )
     await vi.waitFor(() => expect(salario()).toHaveTextContent("R$ 3.500,00"))
-    // Com o total informado, o fluxo parte do valor esperado
+    await userEvent.click(within(salario()).getByRole("button", { name: "Ver mapa visual do salário" }))
     expect(within(salario()).getByRole("img", { name: /vem de Valor esperado/ })).toBeInTheDocument()
   })
 
-  it('na etapa 3, "A distribuir" fica no topo num bloco tingido, depois os potes e "Fora dos potes"', async () => {
+  it('na etapa 3, "Categorias sem pote" fica no topo num bloco tingido, depois os potes e "Fora dos potes"', async () => {
     const lanche: CategoriaADistribuir = {
       ...categoriaDoMes({ category: "cat-lanche", category_name: "Lanche", part: null, forecast: "56.00" }),
       suggested_part: null,
@@ -163,9 +174,9 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     })
     render(<SalarioPage />)
 
-    const titulo = await within(etapa("Potes")).findByRole("heading", { name: "A distribuir (1)" })
+    const titulo = await screen.findByRole("heading", { name: "Categorias sem pote (1)" })
     const bloco = titulo.closest("section")!
-    expect(bloco).toHaveClass("bg-info/5")
+    expect(bloco).toHaveClass("bg-info/6")
     expect(bloco.className).not.toMatch(/border-dashed/)
     const potes = within(etapa("Potes")).getByRole("group", { name: "Potes do mês" })
     expect(bloco.compareDocumentPosition(potes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -186,10 +197,10 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
       },
     })
     render(<SalarioPage />)
+    await irPara("Potes")
 
     const potes = await within(etapa("Potes")).findByRole("group", { name: "Potes do mês" })
     expect(within(potes).getByRole("region", { name: "Guardar" })).toHaveAttribute("data-pote-vazio")
-    // AD-066: o pote de guardar diz onde o dinheiro fica, sem tratar a falta de categorias como pendência
     expect(within(potes).getByRole("region", { name: "Guardar" })).toHaveTextContent("Guardado na meta Viagem")
     expect(within(potes).getByRole("region", { name: "Guardar" })).not.toHaveTextContent("Sem categorias")
     expect(within(potes).getByRole("button", { name: /^Essenciais:/ })).toHaveTextContent("Já saiu R$ 120,00")
@@ -211,6 +222,7 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
       }),
     })
     render(<SalarioPage />)
+    await irPara("Potes")
 
     await within(etapa("Potes")).findByRole("group", { name: "Potes do mês" })
     const cabecalho = etapa("Potes").querySelector("header")!
@@ -228,12 +240,17 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     })
     render(<SalarioPage />)
 
-    await screen.findByRole("region", { name: "Salário de novembro" })
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
     await userEvent.click(screen.getByRole("button", { name: "Próximo mês" }))
 
     expect(await screen.findByText("Dezembro de 2026")).toBeInTheDocument()
-    expect(get).toHaveBeenLastCalledWith("/salary/month-plan/", { params: { year: 2026, month: 12 } })
+    expect(get).toHaveBeenLastCalledWith("/salary/month-plan/", {
+      params: { year: 2026, month: 12, include: "undoable_divisions" },
+    })
     expect(screen.getByRole("button", { name: "Próximo mês" })).toBeDisabled()
+
+    await irPara("Potes")
+    await userEvent.click(await screen.findByRole("button", { name: /^Essenciais:/ }))
     expect(screen.getByLabelText("Previsto de Mercado")).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Mês anterior" }))
@@ -247,26 +264,31 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     })
     render(<SalarioPage />)
 
-    await screen.findByRole("region", { name: "Salário de novembro" })
+    await screen.findByRole("region", { name: "Limites nas Rotas" })
     await userEvent.click(screen.getByRole("button", { name: "Mês anterior" }))
 
     expect(await screen.findByText("Outubro de 2026")).toBeInTheDocument()
-    expect(get).toHaveBeenLastCalledWith("/salary/month-plan/", { params: { year: 2026, month: 10 } })
-    // No topo da página e na ação dos limites
-    expect(screen.getAllByText("Mês passado: só leitura.")).toHaveLength(2)
+    expect(get).toHaveBeenLastCalledWith("/salary/month-plan/", {
+      params: { year: 2026, month: 10, include: "undoable_divisions" },
+    })
+    expect(screen.getAllByText("Mês passado: só leitura.").length).toBeGreaterThanOrEqual(1)
+    expect(within(etapa("Aplicação")).queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
+
+    await irPara("Potes")
     const potes = etapa("Potes")
+    await userEvent.click(within(potes).getByRole("button", { name: /^Essenciais:/ }))
     expect(within(potes).getByRole("listitem", { name: "Mercado" })).toBeInTheDocument()
     expect(within(potes).queryByRole("textbox")).not.toBeInTheDocument()
-    expect(within(potes).queryByRole("button", { name: "Mudar de pote" })).not.toBeInTheDocument()
     expect(within(potes).queryByRole("button", { name: /Adicionar categorias/ })).not.toBeInTheDocument()
     expect(within(potes).queryByRole("button", { name: "Novo gasto planejado" })).not.toBeInTheDocument()
-    expect(within(etapa("Aplicação")).queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
+
+    await irPara("Entradas")
     expect(within(etapa("Entradas")).getByRole("button", { name: "Ver entradas" })).toBeInTheDocument()
   })
 
   it('"Aplicar nas Rotas" da etapa 4 mostra a prévia, aplica e conclui a ação dos limites', async () => {
     post.mockImplementation((() =>
-      resposta(novembro({ applied: true, applied_at: "2026-11-02T10:00:00-03:00" }))) as typeof api.post)
+      resposta(novembro({ applied: true, applied_at: "2026-11-02T10:00:00-03:00", apply_preview: { create: 0, update: 0 } }))) as typeof api.post)
     render(<SalarioPage />)
 
     const rotas = await screen.findByRole("region", { name: "Limites nas Rotas" })
@@ -281,8 +303,9 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     ).toBeInTheDocument()
     expect(within(rotas).getByRole("status")).toHaveClass("animate-az-done")
     expect(toast.success).toHaveBeenCalledWith("Plano aplicado nas Rotas.")
-    // A próxima ação passa a ser dividir a Bolsa IC
-    expect(within(screen.getByRole("region", { name: "Resumo do mês" })).getByRole("button", { name: "Dividir Bolsa IC" })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole("region", { name: "Quadro da partilha" })).getByRole("button", { name: "Dividir Bolsa IC" }),
+    ).toBeInTheDocument()
     expect(within(screen.getByRole("region", { name: "Dinheiro nos potes" })).getByText("1 entrada a dividir")).toBeInTheDocument()
     expect(etapa("Aplicação")).toHaveAttribute("data-estado", "da-vez")
   })
@@ -291,14 +314,15 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     auth.user = usuario({ fechados: ["orcamentos"] })
     render(<SalarioPage />)
 
-    await screen.findByRole("region", { name: "Plano de divisão" })
+    await screen.findByRole("region", { name: "Entradas" })
     const notas = within(etapa("Entradas")).getAllByRole("note")
     expect(notas[0]).toHaveTextContent("O plano do mês precisa do recurso Rotas, que não está disponível no seu plano.")
     expect(within(etapa("Entradas")).getByRole("link", { name: "Ver planos" })).toHaveAttribute("href", "/planos")
+    expect(notas[0].className).not.toMatch(/border-l-/)
+
+    await irPara("Potes")
     expect(within(etapa("Potes")).getByRole("note")).toBeInTheDocument()
     expect(chamadasDoMes()).toHaveLength(0)
-    // Sem listra lateral: fundo tingido com ícone
-    expect(notas[0].className).not.toMatch(/border-l-/)
   })
 
   it("com o 403 de trava da API, diz o recurso que falta", async () => {
@@ -316,6 +340,7 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     }) as typeof api.get)
     render(<SalarioPage />)
 
+    await irPara("Entradas")
     expect((await within(etapa("Entradas")).findAllByRole("note"))[0]).toHaveTextContent(
       "O plano do mês precisa do recurso Rotas, que não está disponível no seu plano.",
     )

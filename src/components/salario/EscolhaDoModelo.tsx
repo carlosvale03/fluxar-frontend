@@ -154,10 +154,11 @@ export function EscolhaDoModelo({
           </ul>
 
           {personalizado && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3">
-              <div>
+            <div aria-label={personalizado.name} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3">
+              <div className="space-y-1">
                 <p className="text-[14px] font-medium">{personalizado.name}</p>
-                <p className="text-[13px] text-fg-secondary">Prefere montar seus próprios potes e regras do zero?</p>
+                <p className="text-[13px] text-fg-secondary">Comece do zero e monte seus próprios potes e regras.</p>
+                <ComoFunciona codigo={personalizado.code} />
               </div>
               <Button
                 variant="ghost"

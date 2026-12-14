@@ -48,7 +48,7 @@ function mostrar(categorias: CategoriaADistribuir[] = TODAS, { editavel = true }
   return render(<ADistribuir categorias={categorias} potes={POTES} editavel={editavel} onMudou={onMudou} />)
 }
 
-const grupo = () => screen.getByRole("region", { name: /A distribuir/ })
+const grupo = () => screen.getByRole("region", { name: /Categorias sem pote/ })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -60,10 +60,10 @@ describe("Grupo A distribuir", () => {
   it("o título traz a quantidade de categorias", () => {
     mostrar()
 
-    expect(within(grupo()).getByRole("heading", { name: "A distribuir (3)" })).toBeInTheDocument()
+    expect(within(grupo()).getByRole("heading", { name: "Categorias sem pote (3)" })).toBeInTheDocument()
   })
 
-  it("mostra primeiro as com previsto e recolhe as sem previsto em \"Mais N sem previsto\"", async () => {
+  it("mostra primeiro as com previsto e recolhe as sem previsto em \"Mostrar N sem gasto previsto\"", async () => {
     mostrar()
 
     const comPrevisto = within(grupo()).getByRole("list", { name: "Categorias a distribuir" })
@@ -71,7 +71,7 @@ describe("Grupo A distribuir", () => {
     expect(within(comPrevisto).getByRole("listitem", { name: "Casa" })).toHaveTextContent("R$ 350,00")
     expect(screen.queryByRole("listitem", { name: "Setup" })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole("button", { name: "Mais 1 sem previsto" }))
+    await userEvent.click(screen.getByRole("button", { name: "Mostrar 1 sem gasto previsto" }))
 
     const semPrevisto = screen.getByRole("list", { name: "Categorias a distribuir sem previsto" })
     expect(within(semPrevisto).getByRole("listitem", { name: "Setup" })).toBeInTheDocument()
@@ -88,11 +88,12 @@ describe("Grupo A distribuir", () => {
     await vi.waitFor(() => expect(onMudou).toHaveBeenCalledTimes(1))
   })
 
-  it("sem sugestão, mostra \"Sem sugestão\" e nenhum botão de aceitar", () => {
+  it("sem sugestão, mostra \"Sem sugestão\" com botão \"Escolher pote\" e nenhum botão de aceitar", () => {
     mostrar()
 
     const lanche = screen.getByRole("listitem", { name: "Lanche" })
     expect(lanche).toHaveTextContent("Sem sugestão")
+    expect(within(lanche).getByRole("button", { name: "Escolher pote" })).toBeInTheDocument()
     expect(within(lanche).queryByRole("button", { name: "Aceitar" })).not.toBeInTheDocument()
   })
 
@@ -106,16 +107,16 @@ describe("Grupo A distribuir", () => {
   it("\"Aceitar sugestões\" chama a rota e pede o plano de novo", async () => {
     mostrar()
 
-    await userEvent.click(within(grupo()).getByRole("button", { name: "Aceitar sugestões" }))
+    await userEvent.click(within(grupo()).getByRole("button", { name: /^Aceitar sugestões/ }))
 
-    await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/category-parts/accept-suggestions/"))
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/category-parts/accept-suggestions/", undefined))
     await vi.waitFor(() => expect(onMudou).toHaveBeenCalledTimes(1))
   })
 
   it("sem nenhuma sugestão, não oferece \"Aceitar sugestões\"", () => {
     mostrar([LANCHE, SETUP])
 
-    expect(within(grupo()).queryByRole("button", { name: "Aceitar sugestões" })).not.toBeInTheDocument()
+    expect(within(grupo()).queryByRole("button", { name: /^Aceitar sugestões/ })).not.toBeInTheDocument()
   })
 
   it("clicar no nome abre a lista de potes da categoria", async () => {
@@ -141,6 +142,6 @@ describe("Grupo A distribuir", () => {
 
     expect(screen.getByRole("listitem", { name: "Casa" })).toHaveTextContent("Sugerido: Necessidades")
     const botoes = within(grupo()).queryAllByRole("button").map((b) => b.textContent)
-    expect(botoes).toEqual(["Mais 1 sem previsto"])
+    expect(botoes).toEqual(["Mostrar 1 sem gasto previsto"])
   })
 })

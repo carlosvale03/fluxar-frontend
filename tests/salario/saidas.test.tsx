@@ -141,7 +141,7 @@ async function escolher(janela: HTMLElement, descricao: string, opcao: string) {
 
 async function abrirRevisao() {
   render(<SalarioPage />)
-  await screen.findByRole("region", { name: "Plano de divisão" })
+  await screen.findByRole("region", { name: "Dinheiro nos potes" })
   await dividirPelaPagina()
   const janela = await dialogo()
   await within(janela).findAllByRole("list", { name: /Transações que serão criadas|Potes que ficam/ })
@@ -196,7 +196,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     const janela = await abrirRevisao()
 
     await vi.waitFor(() => expect(chamadasDaPrevia()).toHaveLength(2))
-    expect(chamadasDaPrevia()[0]).toEqual({ receipt: "rec-1" })
+    expect(chamadasDaPrevia()[0]).toEqual({ receipt: "rec-1", auto_suggest_outflows: true })
     expect(chamadasDaPrevia()[1]).toEqual({ receipt: "rec-1", outflows: SUGERIDAS })
 
     expect(within(janela).getByText("O que já saiu da conta do salário desde que ele caiu. Escolha de qual pote saiu cada valor.")).toBeInTheDocument()
@@ -379,7 +379,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
 
     expect(within(janela).getByText("Nenhuma saída desde o salário.")).toBeInTheDocument()
     expect(within(janela).queryByRole("list", { name: "Saídas desde o salário" })).not.toBeInTheDocument()
-    expect(chamadasDaPrevia()).toEqual([{ receipt: "rec-1" }])
+    expect(chamadasDaPrevia()).toEqual([{ receipt: "rec-1", auto_suggest_outflows: true }])
     expect(within(janela).getByTestId("gasto-da-divisao")).toHaveTextContent("R$ 0,00")
   })
 

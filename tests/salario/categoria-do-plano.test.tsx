@@ -94,13 +94,19 @@ describe("Linha da categoria no plano do mês", () => {
 
   it.each([
     ["media", "Média de ago a out"],
-    ["certos", "Certos do mês"],
+    ["certos", "Baseado nos gastos certos do mês"],
     ["ajuste", "Ajustado neste mês"],
-    ["sem_media", "Sem média: gasto em menos de 2 dos 3 meses"],
+    ["sem_media", "Sem histórico recente suficiente"],
   ] as const)("a origem \"%s\" aparece como \"%s\"", (origem, texto) => {
     const linha = mostrar(categoriaDoMes({ forecast_origin: origem }))
 
     expect(within(linha).getByText(texto)).toBeInTheDocument()
+  })
+
+  it("sem Rota aplicada (without_budget), avisa em vez de mostrar ajuste falso", () => {
+    const linha = mostrar(categoriaDoMes({ forecast_origin: "media", without_budget: true }))
+
+    expect(within(linha).getByText("Ainda não aplicado nas Rotas")).toBeInTheDocument()
   })
 
   it("com histórico curto, a média diz só os meses que a formam", () => {
@@ -136,10 +142,11 @@ describe("Linha da categoria no plano do mês", () => {
     expect(linha).not.toHaveTextContent("Média de ago a out")
   })
 
-  it("\"Usar R$ 250,00 de outubro\" grava o limite do mês passado como ajuste do mês", async () => {
+  it("\"Usar R$ 250,00 de outubro\" pelo menu grava o limite do mês passado como ajuste do mês", async () => {
     const linha = mostrar(categoriaDoMes({ forecast: "234.00", last_month: { year: 2026, month: 10, amount: "250.00" } }))
 
-    await userEvent.click(within(linha).getByRole("button", { name: /^Usar R\$\s250,00 de outubro$/ }))
+    await userEvent.click(within(linha).getByRole("button", { name: "Ações de Mercado" }))
+    await userEvent.click(await screen.findByRole("button", { name: /^Usar R\$\s250,00 de outubro$/ }))
 
     await vi.waitFor(() =>
       expect(put).toHaveBeenCalledWith("/salary/month-plan/forecast/", { year: 2026, month: 11, category: "cat-mercado", value: "250.00" }),
@@ -184,15 +191,18 @@ describe("Linha da categoria no plano do mês", () => {
     expect(onPlano).not.toHaveBeenCalled()
   })
 
-  it("\"Mudar de pote\" abre a lista com o pote atual marcado e grava a escolha", async () => {
+  it("\"Mudar de pote\" pelo menu abre a lista com o pote atual marcado e grava a escolha", async () => {
     const linha = mostrar(categoriaDoMes({ part: "p-ess" }))
 
-    await userEvent.click(within(linha).getByRole("button", { name: "Mudar de pote" }))
+    await userEvent.click(within(linha).getByRole("button", { name: "Ações de Mercado" }))
+    await userEvent.click(await screen.findByRole("button", { name: /Mudar de pote/ }))
     const lista = await screen.findByRole("listbox", { name: "Pote de Mercado" })
-    expect(within(lista).getByRole("option", { name: "Necessidades" })).toHaveAttribute("aria-selected", "true")
-    await userEvent.click(within(lista).getByRole("option", { name: "Diversão" }))
+    expect(within(lista).getByRole("button", { name: "Necessidades" })).toHaveClass("font-semibold")
+    await userEvent.click(within(lista).getByRole("button", { name: "Diversão" }))
 
-    await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-mercado", part: "p-div" }))
+    await vi.waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-mercado", part: "p-div", year: 2026, month: 11 }),
+    )
     await vi.waitFor(() => expect(onMovida).toHaveBeenCalledTimes(1))
   })
 
@@ -232,11 +242,10 @@ describe("Linha da categoria no plano do mês", () => {
     expect(planejados).toHaveTextContent("R$ 120,00")
   })
 
-  it("com gasto no mês, mostra o que já saiu e o desvio na linha", () => {
+  it("com gasto no mês, mostra o que já saiu e o percentual do previsto na linha", () => {
     const linha = mostrar(categoriaDoMes({ spent: "460.00", deviation: 15 }))
 
-    expect(within(linha).getByText("Já saiu").parentElement).toHaveTextContent("R$ 460,00")
-    expect(linha).toHaveTextContent("Desvio de 15%")
+    expect(linha).toHaveTextContent(/Já saiu R\$\s460,00 · passou R\$\s60,00/)
   })
 
   it("com previsto zero, mostra o que já saiu sem percentual de desvio", () => {
@@ -244,7 +253,7 @@ describe("Linha da categoria no plano do mês", () => {
       categoriaDoMes({ average: "0.00", forecast_origin: "sem_media", forecast: "0.00", spent: "80.00", deviation: null }),
     )
 
-    expect(within(linha).getByText("Já saiu").parentElement).toHaveTextContent("R$ 80,00")
+    expect(linha).toHaveTextContent(/Já saiu R\$\s80,00/)
     expect(linha).not.toHaveTextContent("Desvio de")
   })
 
@@ -269,7 +278,7 @@ describe("Linha da categoria no plano do mês", () => {
     mostrar(categoriaDoMes({ certain_total: "600.00", forecast: "400.00" }))
 
     expect(screen.getByRole("listitem", { name: "Mercado" })).toHaveTextContent(
-      "Os gastos certos passam do previsto em R$ 200,00.",
+      /Os gastos certos já somam R\$\s600,00 \(passam em R\$\s200,00\)/,
     )
   })
 

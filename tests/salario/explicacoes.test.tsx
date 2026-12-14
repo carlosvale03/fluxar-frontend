@@ -107,8 +107,9 @@ describe("Explicações na página", { timeout: 15000 }, () => {
     await userEvent.click(within(linhaDoModelo("Pague-se primeiro")).getByRole("button", { name: "Como funciona" }))
     expect(linhaDoModelo("Pague-se primeiro")).toHaveTextContent("Fonte: George S. Clason, O Homem Mais Rico da Babilônia (1926)")
 
-    await userEvent.click(within(linhaDoModelo("Personalizado")).getByRole("button", { name: "Como funciona" }))
-    expect(linhaDoModelo("Personalizado")).toHaveTextContent(
+    const personalizado = screen.getByRole("button", { name: "Usar o modelo Personalizado" }).parentElement!
+    await userEvent.click(within(personalizado).getByRole("button", { name: "Como funciona" }))
+    expect(personalizado).toHaveTextContent(
       "Monte os potes do seu jeito. Comece pelo que precisa pagar e pelo que quer guardar.",
     )
   })
@@ -116,6 +117,7 @@ describe("Explicações na página", { timeout: 15000 }, () => {
   it("na etapa 1, cada pote do plano mostra a explicação dele, a mesma do \"Como funciona\"", async () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     const partes = await screen.findByRole("list", { name: "Potes do plano" })
 
     expect(within(partes).getByRole("listitem", { name: "Dispensáveis" })).toHaveTextContent(
@@ -129,6 +131,7 @@ describe("Explicações na página", { timeout: 15000 }, () => {
   it("na etapa 3, o pote tem a linha curta da explicação e o botão que abre o texto inteiro, com a obra", async () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Potes/ }))
     const potes = await screen.findByRole("group", { name: "Potes do mês" })
     const dispensaveis = within(potes).getByRole("region", { name: "Dispensáveis" })
 

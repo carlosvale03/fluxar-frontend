@@ -96,8 +96,7 @@ const chaveDaGeracao = (n: number) =>
 // Fluxo da Partilha, etapa 4: "Dividir" na entrada do mês abre a revisão
 async function abrirRevisao() {
   render(<SalarioPage />)
-  // Espera o plano chegar, para o botão saber se abre a revisão
-  await screen.findByRole("region", { name: "Plano de divisão" })
+  await screen.findByRole("region", { name: "Dinheiro nos potes" })
   await dividirPelaPagina()
   return dialogo()
 }
@@ -127,7 +126,7 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
     expect(ficam).not.toHaveTextContent("conta do salário")
     expect(within(janela).getByTestId("total-da-divisao")).toHaveTextContent("R$ 600,00")
     expect(within(janela).getByTestId("livre-da-divisao")).toHaveTextContent("R$ 2.400,00")
-    expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-1" })
+    expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-1", auto_suggest_outflows: true })
   })
 
   it("o botão fica desabilitado até a marcação e diz \"Gerar 1 lançamento de R$ 600,00\"", async () => {
@@ -355,7 +354,9 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
 
     const janela = await dialogo()
     expect(within(janela).getByRole("heading", { name: "Revisar a divisão" })).toBeInTheDocument()
-    await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-9" }))
+    await vi.waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-9", auto_suggest_outflows: true }),
+    )
 
     await userEvent.keyboard("{Escape}")
     await vi.waitFor(() => expect(navegacao.replace).toHaveBeenCalledWith("/salario"))
@@ -376,7 +377,9 @@ describe("Revisão e geração da divisão", { timeout: 15000 }, () => {
 
     const janela = await dialogo()
     expect(within(janela).getByRole("heading", { name: "Revisar a divisão" })).toBeInTheDocument()
-    await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-9" }))
+    await vi.waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-9", auto_suggest_outflows: true }),
+    )
   })
 })
 
