@@ -135,6 +135,7 @@ export interface SaidaDoSalario {
   amount: string
   type: TipoDeSaida
   destination_name: string | null
+  destination_kind?: "GOAL" | "ACCOUNT" | null
   category_name: string | null
   suggested_part_id: string | null
   // A parte escolhida no pedido para a saída inteira, ecoada pela API
@@ -311,6 +312,23 @@ export interface CategoriaNaParte {
   part: string | null
   // AD-068: a conta escolhida no pote; null é a primeira
   account?: string | null
+  month_plan?: PlanoDoMes
+}
+
+export interface ItemCategoriaEmLote {
+  category: string
+  part: string | null
+  account?: string | null
+}
+
+export interface RespostaAceitarSugestoes {
+  accepted: number
+  month_plan?: PlanoDoMes
+}
+
+export interface RespostaCategoriaEmLote {
+  updated: number
+  month_plan?: PlanoDoMes
 }
 
 // PLANO-20 e PLANO-21: de onde vem um certo do mês; AD-069: `repeat` é o
@@ -415,6 +433,7 @@ export interface CategoriaDoPlanoDoMes {
   planned: GastoPlanejado[]
   adjusted: string | null
   forecast: string
+  without_budget?: boolean
   spent: string | null
   deviation: number | null
 }
@@ -530,6 +549,11 @@ export interface PlanoDoMes {
   unassigned?: SemParteDoMes
   // PMES-15 a PMES-17: as categorias sem pote gravado
   to_distribute?: CategoriaADistribuir[]
+  suggestions_count?: number
+  suggested_income_ids?: string[]
+  has_active_divisions?: boolean
+  unlinked_transferred?: string
+  undoable_divisions?: DivisaoDoSalario[]
   // PMES-48: as Rotas que aplicar vai criar e atualizar; AD-066: só as
   // categorias que estão em potes contam
   apply_preview?: { create: number; update: number }
