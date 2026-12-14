@@ -255,7 +255,7 @@ export default function PlanosPage() {
                         aria-current={doUsuario ? "true" : undefined}
                         className={cn(
                           "label px-4 py-3 text-center text-muted-foreground",
-                          doUsuario && "border-b-2 border-gold-line text-foreground",
+                          doUsuario && "bg-elevated/60 text-foreground",
                         )}
                       >
                         {nomeDoPlano(plano)}

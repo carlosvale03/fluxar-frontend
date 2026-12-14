@@ -295,7 +295,7 @@ export default function ReportsPage() {
                     className={cn(
                         "h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-sm px-3 text-sm transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         period === p.value
-                            ? "bg-elevated font-semibold text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]"
+                            ? "bg-elevated font-semibold text-foreground ring-1 ring-inset ring-gold-line/60"
                             : "text-fg-secondary hover:bg-elevated hover:text-foreground"
                     )}
                 >
@@ -380,8 +380,8 @@ export default function ReportsPage() {
                             data={simpleData?.expense_by_category || []}
                             isLoading={isLoadingSimple}
                             icon={Wallet}
-                            startDate={advancedData?.period?.start_date}
-                            endDate={advancedData?.period?.end_date}
+                            startDate={simpleData?.period?.start_date}
+                            endDate={simpleData?.period?.end_date}
                         />
 
                         {/* CLASSE-31 a CLASSE-33: ao lado das despesas por categoria; o
@@ -401,8 +401,8 @@ export default function ReportsPage() {
                             isLoading={isLoadingSimple}
                             icon={Sparkles}
                             className="lg:col-span-2"
-                            startDate={advancedData?.period?.start_date}
-                            endDate={advancedData?.period?.end_date}
+                            startDate={simpleData?.period?.start_date}
+                            endDate={simpleData?.period?.end_date}
                         />
                         </>
                         )}
@@ -418,8 +418,8 @@ export default function ReportsPage() {
                             data={tagData?.expense_by_tag || []}
                             isLoading={isLoadingTags}
                             icon={TagIcon}
-                            startDate={advancedData?.period?.start_date}
-                            endDate={advancedData?.period?.end_date}
+                            startDate={tagData?.period?.start_date}
+                            endDate={tagData?.period?.end_date}
                         />
 
                         <TagDistributionChart
@@ -428,8 +428,8 @@ export default function ReportsPage() {
                             data={tagData?.income_by_tag || []}
                             isLoading={isLoadingTags}
                             icon={TagIcon}
-                            startDate={advancedData?.period?.start_date}
-                            endDate={advancedData?.period?.end_date}
+                            startDate={tagData?.period?.start_date}
+                            endDate={tagData?.period?.end_date}
                         />
                         </>
                         )}
@@ -700,8 +700,8 @@ export default function ReportsPage() {
                                                                         await deleteFocusedMonitor(monitor.id)
                                                                         toast.success("Item removido do monitor.")
                                                                         fetchAdvanced()
-                                                                    } catch {
-                                                                        toast.error("Não foi possível remover o item. Tente de novo.")
+                                                                    } catch (error) {
+                                                                        tratarErro(error, { mensagemPadrao: "Não foi possível remover o item. Tente de novo." })
                                                                     }
                                                                 }}
                                                             >

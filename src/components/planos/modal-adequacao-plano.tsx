@@ -130,23 +130,28 @@ export function ModalAdequacaoPlano() {
   return (
     <Dialog open={precisaAdequar} onOpenChange={() => {}}>
       <DialogContent
-        className="max-h-[90vh] max-w-xl overflow-y-auto [&>button]:hidden"
+        size="md"
+        layout="formulario"
+        semFechar
+        className="bg-card p-0 text-card-foreground"
         onEscapeKeyDown={(e) => e.preventDefault()}
         onPointerDownOutside={(e) => e.preventDefault()}
       >
-        <DialogHeader>
+        <DialogHeader className="space-y-2 rounded-t-none border-b border-border bg-gradient-to-b from-elevated/70 to-card p-6 sm:rounded-t-2xl">
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="border-gold/50 text-gold-line">
               Fim do período de teste
             </Badge>
           </div>
-          <DialogTitle className="text-xl">Adeque sua conta ao plano Comum</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="display-m text-foreground">Adeque sua conta ao plano Comum</DialogTitle>
+          <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground">
             Seus 14 dias de teste Premium terminaram. Nada será apagado do seu histórico, mas no plano Comum ficam
             ativas no máximo <strong>1 Carteira</strong>, <strong>1 Conta Corrente</strong> e as{" "}
             <strong>categorias padrão</strong>.
           </DialogDescription>
         </DialogHeader>
+
+        <div className="space-y-4 p-6">
 
         {carregando ? (
           <div className="flex items-center justify-center py-10">
@@ -241,7 +246,7 @@ export function ModalAdequacaoPlano() {
                               </div>
                             </div>
                             <span className="font-mono text-xs tabular-nums">
-                              {formatarMoeda(Number(conta.balance))}
+                              {formatarMoeda(conta.balance)}
                             </span>
                           </button>
                         )
@@ -279,7 +284,7 @@ export function ModalAdequacaoPlano() {
                               </div>
                             </div>
                             <span className="font-mono text-xs tabular-nums">
-                              {formatarMoeda(Number(conta.balance))}
+                              {formatarMoeda(conta.balance)}
                             </span>
                           </button>
                         )
@@ -305,7 +310,7 @@ export function ModalAdequacaoPlano() {
                               {conta.name} · {ROTULO_TIPO[conta.type] ?? conta.type}
                             </span>
                           </div>
-                          <span className="font-mono tabular-nums">{formatarMoeda(Number(conta.balance))}</span>
+                          <span className="font-mono tabular-nums">{formatarMoeda(conta.balance)}</span>
                         </div>
                       ))}
                     </div>
@@ -327,7 +332,9 @@ export function ModalAdequacaoPlano() {
           </div>
         )}
 
-        <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
+        </div>
+
+        <DialogFooter className="flex-col gap-2 border-t border-border bg-elevated/40 px-6 py-4 sm:flex-row sm:justify-between sm:rounded-b-2xl">
           <Button variant="outline" asChild className="gap-1.5">
             <Link href="/planos">
               <Crown className="h-4 w-4 text-gold-line" />

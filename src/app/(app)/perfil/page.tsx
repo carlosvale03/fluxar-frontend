@@ -18,7 +18,8 @@ import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { api } from "@/services/apiClient"
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { tratarErro } from "@/lib/erros"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Camera, CircleCheck } from "lucide-react"
 
 // Perfil Form Schema
@@ -142,8 +143,9 @@ export default function ProfilePage() {
                       setAvatarPreview(getAbsoluteUrl(uploadRes.data.avatar_url))
                   }
                } catch (uploadError) {
-                   console.error("Avatar upload failed", uploadError)
-                   toast.error("Não foi possível enviar a imagem. Use um arquivo JPG ou PNG e tente de novo.")
+                   tratarErro(uploadError, {
+                       mensagemPadrao: "Não foi possível enviar a imagem. Use um arquivo JPG ou PNG e tente de novo.",
+                   })
                    setIsLoading(false)
                    return
                }
@@ -165,10 +167,10 @@ export default function ProfilePage() {
          toast.success("Perfil atualizado.")
          setAvatarDialogOpen(false)
          setAvatarFile(null)
-     } catch (error: any) {
-         console.error("Profile update error:", error.response?.data)
-         const msg = error.response?.data?.detail || "Não foi possível atualizar o perfil. Tente de novo."
-         toast.error(msg)
+     } catch (error) {
+         tratarErro(error, {
+             mensagemPadrao: "Não foi possível atualizar o perfil. Tente de novo.",
+         })
      } finally {
          setIsLoading(false)
      }
@@ -205,15 +207,19 @@ export default function ProfilePage() {
                   </button>
                 </DialogTrigger>
 
-                <DialogContent className="max-w-[400px] p-0">
-                  <DialogHeader className="p-5 pb-0">
-                    <DialogTitle>Foto de perfil</DialogTitle>
-                    <DialogDescription>
+                <DialogContent
+                  size="sm"
+                  layout="formulario"
+                  className="bg-card p-0 text-card-foreground"
+                >
+                  <DialogHeader className="space-y-1 rounded-t-none border-b border-border bg-gradient-to-b from-elevated/70 to-card pb-5 pl-6 pr-14 pt-6 sm:rounded-t-2xl">
+                    <DialogTitle className="display-m text-foreground">Foto de perfil</DialogTitle>
+                    <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground">
                       Ajuste o enquadramento da sua imagem.
                     </DialogDescription>
                   </DialogHeader>
 
-                  <div className="space-y-6 p-5">
+                  <div className="space-y-6 p-6">
                     {/* Área de recorte */}
                     <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-border bg-canvas">
                       {avatarPreview ? (
@@ -299,18 +305,19 @@ export default function ProfilePage() {
                     )}
                   </div>
 
-                  <div className="flex justify-end gap-2 p-5 pt-0">
-                    <Button variant="ghost" onClick={() => setAvatarDialogOpen(false)}>
+                  <DialogFooter className="gap-2 border-t border-border bg-elevated/40 px-6 py-4 sm:rounded-b-2xl">
+                    <Button type="button" variant="outline" onClick={() => setAvatarDialogOpen(false)}>
                       Cancelar
                     </Button>
                     <Button
+                      type="button"
                       onClick={handleProfileSubmit(onProfileSubmit)}
                       loading={isProfileLoading}
                       disabled={!avatarPreview || isProfileLoading}
                     >
                       Salvar foto
                     </Button>
-                  </div>
+                  </DialogFooter>
                 </DialogContent>
               </Dialog>
             </div>
