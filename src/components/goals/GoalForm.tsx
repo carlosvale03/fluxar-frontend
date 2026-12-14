@@ -339,6 +339,7 @@ export function GoalForm({ open, onOpenChange, onSuccess, initialData }: GoalFor
                           <MoneyInput
                             name={field.name}
                             ref={field.ref}
+                            variante="destaque"
                             value={field.value}
                             onValueChange={(valor) => field.onChange(valor ?? "")}
                             onBlur={field.onBlur}

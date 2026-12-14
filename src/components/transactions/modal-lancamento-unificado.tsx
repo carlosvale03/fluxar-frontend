@@ -715,6 +715,7 @@ export function ModalLancamentoUnificado({
                     </Label>
                     <MoneyInput
                       id="lancamento-valor"
+                      variante="destaque"
                       value={amount}
                       onValueChange={(v) => {
                         setAmount(v ?? "")

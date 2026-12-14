@@ -5,6 +5,17 @@ import { Input } from "@/components/ui/input"
 import { deCentavos, formatarMoeda, lerValorDigitado } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
 
+export type MoneyInputVariante = "destaque" | "padrao" | "compacto"
+
+const CLASSES_VARIANTE: Record<MoneyInputVariante, string> = {
+  padrao:
+    "h-11 text-base md:text-base font-semibold tracking-tight tabular-nums bg-surface/60 focus-visible:border-gold focus-visible:ring-gold/25",
+  destaque:
+    "h-14 text-2xl md:text-2xl font-bold tracking-tight tabular-nums border-border-strong/80 bg-elevated/40 px-4 focus-visible:border-gold focus-visible:ring-gold/30",
+  compacto:
+    "h-9 text-sm md:text-sm font-semibold tabular-nums",
+}
+
 interface MoneyInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   // Texto decimal da API ("1234.56"); vazio mostra o campo em branco
   value: string
@@ -12,6 +23,7 @@ interface MoneyInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElemen
   onValueChange: (value: string | null) => void
   // CONTRATO-20: só campos como o novo saldo aceitam o sinal de menos
   permitirNegativo?: boolean
+  variante?: MoneyInputVariante
   className?: string
 }
 
@@ -22,7 +34,7 @@ const exibir = (valor: string) => (valor ? formatarMoeda(valor) : "")
 // Máscara monetária reversa por centavos em tempo real:
 // 1 -> R$ 0,01 ("0.01"), 12500 -> R$ 125,00 ("125.00"); colar usa lerValorDigitado.
 export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
-  ({ value, onValueChange, permitirNegativo = false, className, onBlur, onKeyDown, ...props }, ref) => {
+  ({ value, onValueChange, permitirNegativo = false, variante = "padrao", className, onBlur, onKeyDown, ...props }, ref) => {
     const [texto, setTexto] = React.useState(exibir(value))
     // Último valor que o próprio campo entregou: só um valor diferente, vindo
     // de fora (edição, reset do formulário), troca o texto em edição
@@ -124,7 +136,7 @@ export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
         onBlur={handleBlur}
         onPaste={handlePaste}
         placeholder={props.placeholder ?? "0,00"}
-        className={cn("text-right font-mono", className)}
+        className={cn("text-right font-mono", CLASSES_VARIANTE[variante], className)}
       />
     )
   }

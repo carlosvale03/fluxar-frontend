@@ -442,6 +442,7 @@ export function TransactionFormDialog({ open, onOpenChange, onSuccess, type, ini
                                             <FormLabel>Valor</FormLabel>
                                             <FormControl>
                                                 <MoneyInput
+                                                    variante="destaque"
                                                     value={field.value ?? ""}
                                                     onValueChange={(valor) => field.onChange(valor ?? "")}
                                                 />

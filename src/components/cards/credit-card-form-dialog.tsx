@@ -136,7 +136,7 @@ export function CreditCardFormDialog({
     resolver: zodResolver(cardSchema),
     defaultValues: {
       name: "",
-      limit: "0",
+      limit: "",
       closing_day: "1",
       due_day: "10",
       institution: "other",
@@ -218,7 +218,7 @@ export function CreditCardFormDialog({
     } else if (open) {
       reset({
         name: "",
-        limit: "0",
+        limit: "",
         closing_day: "1",
         due_day: "10",
         institution: "other",
@@ -520,6 +520,7 @@ export function CreditCardFormDialog({
                   <Label htmlFor="limit">Limite total de crédito</Label>
                   <MoneyInput
                     id="limit"
+                    variante="destaque"
                     value={watch("limit")}
                     onValueChange={(val) => setValue("limit", val ?? "")}
                     aria-invalid={!!errors.limit}

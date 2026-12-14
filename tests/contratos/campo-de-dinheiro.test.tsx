@@ -112,4 +112,18 @@ describe("Campo de dinheiro em texto", () => {
 
     expect(campo().value).toBe("R$\u00a01.234,56")
   })
+
+  it("aplica as classes das variações padrao, destaque e compacto sem vazar atributo no DOM", () => {
+    const { rerender } = render(<MoneyInput value="" onValueChange={vi.fn()} />)
+    expect(campo()).toHaveClass("h-11", "text-base", "font-semibold")
+    expect(campo()).not.toHaveAttribute("variante")
+
+    rerender(<MoneyInput variante="destaque" value="" onValueChange={vi.fn()} />)
+    expect(campo()).toHaveClass("h-14", "text-2xl", "font-bold")
+    expect(campo()).not.toHaveAttribute("variante")
+
+    rerender(<MoneyInput variante="compacto" value="" onValueChange={vi.fn()} />)
+    expect(campo()).toHaveClass("h-9", "text-sm", "font-semibold")
+    expect(campo()).not.toHaveAttribute("variante")
+  })
 })

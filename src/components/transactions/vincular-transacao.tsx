@@ -202,7 +202,7 @@ function BuscaDoGasto({ transacao, onOpenChange, onVinculada }: VincularTransaca
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="busca-valor">Valor</Label>
-            <MoneyInput id="busca-valor" value={valor} onValueChange={(v) => setValor(v ?? "")} />
+            <MoneyInput id="busca-valor" variante="compacto" value={valor} onValueChange={(v) => setValor(v ?? "")} />
           </div>
           <div className="flex items-end">
             <Button type="submit" loading={buscando} className="w-full">

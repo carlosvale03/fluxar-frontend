@@ -162,6 +162,7 @@ export function GastoPlanejadoForm({ aberto, onOpenChange, mes, categorias, gast
                       <FormLabel>Valor</FormLabel>
                       <FormControl>
                         <MoneyInput
+                          variante="destaque"
                           value={field.value}
                           onValueChange={(valor) => field.onChange(valor ?? "")}
                           onBlur={field.onBlur}

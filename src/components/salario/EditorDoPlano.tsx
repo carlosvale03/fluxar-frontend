@@ -722,6 +722,7 @@ export function EditorDoPlano({
                         </>
                       ) : (
                         <MoneyInput
+                          variante="compacto"
                           aria-label={`Valor de ${rotulo}`}
                           value={parte.valor}
                           placeholder="R$ 0,00"

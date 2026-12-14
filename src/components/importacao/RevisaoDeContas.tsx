@@ -215,6 +215,7 @@ export function RevisaoDeContas({ plano, contasAtivas, erros = {}, onAlterar }: 
                 <div className="space-y-1">
                   <Label className="text-xs font-normal text-muted-foreground">Saldo atual</Label>
                   <MoneyInput
+                    variante="compacto"
                     aria-label={`Saldo atual da nova conta ${nome}`}
                     value={acao.saldo_atual}
                     permitirNegativo

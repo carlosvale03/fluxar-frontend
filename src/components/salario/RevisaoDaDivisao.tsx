@@ -502,6 +502,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                       </SelectContent>
                     </Select>
                     <MoneyInput
+                      variante="compacto"
                       aria-label={`Valor no pote ${numero} de ${descricao}`}
                       aria-describedby={idDoResumo}
                       aria-invalid={acima || undefined}
@@ -671,6 +672,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
         {id && (
           <div className="space-y-1">
             <MoneyInput
+              variante="compacto"
               aria-label={`Ajustar ${item.name}`}
               aria-describedby={saidas.length ? `ajuste-de-${id}` : undefined}
               value={digitados[id] ?? item.amount}

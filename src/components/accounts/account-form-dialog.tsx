@@ -124,7 +124,7 @@ export function AccountFormDialog({
     defaultValues: {
       name: "",
       type: defaultType,
-      initial_balance: "0",
+      initial_balance: "",
       institution: "",
       color: "#6366f1",
       is_active: true,
@@ -175,7 +175,7 @@ export function AccountFormDialog({
         reset({
             name: "",
             type: defaultType,
-            initial_balance: "0",
+            initial_balance: "",
             institution: "other",
             color: "#6366f1",
             is_active: true,
@@ -447,6 +447,7 @@ export function AccountFormDialog({
                             <Label htmlFor="initial_balance">Saldo inicial disponível</Label>
                             <MoneyInput
                                 id="initial_balance"
+                                variante="destaque"
                                 value={watch("initial_balance")}
                                 onValueChange={(val) => setValue("initial_balance", val ?? "")}
                                 aria-invalid={!!errors.initial_balance}

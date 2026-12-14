@@ -180,6 +180,7 @@ export function GoalDepositForm({ goal, cofrinho, open, onOpenChange, onSuccess 
                       <MoneyInput
                         name={field.name}
                         ref={field.ref}
+                        variante="destaque"
                         value={field.value}
                         onValueChange={(valor) => field.onChange(valor ?? "")}
                         onBlur={field.onBlur}

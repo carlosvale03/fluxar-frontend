@@ -350,6 +350,7 @@ export function ColarExtratoDialog({
                         </Select>
 
                         <MoneyInput
+                          variante="compacto"
                           value={linha.amount}
                           onValueChange={(v) => atualizarLinha(linha.id, { amount: v ?? "" })}
                           className="h-8 text-xs"

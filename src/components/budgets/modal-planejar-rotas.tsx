@@ -242,6 +242,7 @@ export function ModalPlanejarRotas({
                         </div>
 
                         <MoneyInput
+                          variante="compacto"
                           value={limites[item.category_id] ?? ""}
                           onValueChange={(v) =>
                             setLimites((prev) => ({ ...prev, [item.category_id]: v ?? "" }))

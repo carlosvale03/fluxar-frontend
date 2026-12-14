@@ -648,6 +648,7 @@ export default function AccountsPage() {
                                       <Label htmlFor="saldo-minimo" className="text-xs text-muted-foreground">Mínimo</Label>
                                       <MoneyInput
                                         id="saldo-minimo"
+                                        variante="compacto"
                                         permitirNegativo
                                         value={minBalance}
                                         onValueChange={(valor) => setMinBalance(valor ?? "")}
@@ -657,6 +658,7 @@ export default function AccountsPage() {
                                       <Label htmlFor="saldo-maximo" className="text-xs text-muted-foreground">Máximo</Label>
                                       <MoneyInput
                                         id="saldo-maximo"
+                                        variante="compacto"
                                         permitirNegativo
                                         value={maxBalance}
                                         onValueChange={(valor) => setMaxBalance(valor ?? "")}

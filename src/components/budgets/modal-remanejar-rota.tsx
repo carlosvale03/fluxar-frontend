@@ -155,6 +155,7 @@ export function ModalRemanejarRota({
               <Label htmlFor="valor-remanejamento">Valor a transferir</Label>
               <MoneyInput
                 id="valor-remanejamento"
+                variante="destaque"
                 value={valor}
                 onValueChange={(v) => setValor(v ?? "")}
               />

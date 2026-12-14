@@ -232,6 +232,7 @@ export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], contasBa
           </label>
           <MoneyInput
             id={idDoCampo}
+            variante="compacto"
             value={valorEsperado}
             onValueChange={(valor) => setValorEsperado(valor ?? "")}
             className="h-10 w-40 rounded-md tabular-nums"

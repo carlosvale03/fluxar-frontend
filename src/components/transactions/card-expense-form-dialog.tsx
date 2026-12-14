@@ -327,6 +327,7 @@ export function CardExpenseFormDialog({ open, onOpenChange, onSuccess, initialDa
                             <FormLabel>Valor total</FormLabel>
                             <FormControl>
                                 <MoneyInput
+                                    variante="destaque"
                                     value={field.value ?? ""}
                                     onValueChange={(valor) => field.onChange(valor ?? "")}
                                 />

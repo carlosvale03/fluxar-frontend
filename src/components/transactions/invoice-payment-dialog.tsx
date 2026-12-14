@@ -350,6 +350,7 @@ export function InvoicePaymentDialog({ open, onOpenChange, onSuccess, invoiceId:
                                                 <FormLabel>Valor do pagamento</FormLabel>
                                                 <FormControl>
                                                     <MoneyInput
+                                                        variante="destaque"
                                                         value={field.value ?? ""}
                                                         onValueChange={(valor) => field.onChange(valor ?? "")}
                                                     />

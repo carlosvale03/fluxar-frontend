@@ -87,6 +87,7 @@ export function BalanceAdjustmentDialog({ open, onOpenChange, account, onSuccess
               <Label htmlFor="novo-saldo">Novo saldo disponível</Label>
               <MoneyInput
                 id="novo-saldo"
+                variante="destaque"
                 value={newBalance}
                 onValueChange={(valor) => setNewBalance(valor ?? "")}
                 // CONTRATO-20: o novo saldo pode ser negativo

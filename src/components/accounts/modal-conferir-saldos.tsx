@@ -178,6 +178,7 @@ export function ModalConferirSaldos({
                         <div className="flex items-center justify-between gap-2 md:block">
                           <span className="text-xs text-muted-foreground md:hidden">Saldo real</span>
                           <MoneyInput
+                            variante="compacto"
                             value={digitado}
                             onValueChange={(v) =>
                               setValores((prev) => ({ ...prev, [conta.id]: v ?? "" }))

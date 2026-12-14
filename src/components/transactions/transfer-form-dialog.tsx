@@ -374,6 +374,7 @@ export function TransferFormDialog({ open, onOpenChange, onSuccess, initialData 
                               <FormLabel>Valor</FormLabel>
                               <FormControl>
                                   <MoneyInput
+                                      variante="destaque"
                                       value={field.value ?? ""}
                                       onValueChange={(valor) => field.onChange(valor ?? "")}
                                   />

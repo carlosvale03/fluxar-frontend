@@ -927,6 +927,7 @@ export function ModalLancamentoLote({
 
                         {/* Valor */}
                         <MoneyInput
+                          variante="compacto"
                           value={linha.amount}
                           onValueChange={(v) => atualizarLinha(linha.id, { amount: v ?? "" })}
                           aria-label={`Valor da linha ${idx + 1}`}
