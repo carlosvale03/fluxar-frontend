@@ -7,7 +7,7 @@ export type EstadoDaEtapa = "concluida" | "da-vez" | "pendente"
 
 export const NOMES_DOS_ESTADOS: Record<EstadoDaEtapa, string> = {
   concluida: "Concluída",
-  "da-vez": "A da vez",
+  "da-vez": "Etapa atual",
   pendente: "Pendente",
 }
 
@@ -36,10 +36,10 @@ export function SeloDoEstado({ estado, texto }: { estado: EstadoDaEtapa; texto?:
     <span
       data-selo-do-estado={estado}
       className={cn(
-        "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium",
-        estado === "concluida" && "border-inflow/40 text-inflow",
-        estado === "da-vez" && "border-info/50 bg-info/8 text-fg",
-        estado === "pendente" && "border-border-subtle text-fg-secondary",
+        "inline-flex min-h-7 items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium",
+        estado === "concluida" && "bg-inflow/10 text-inflow",
+        estado === "da-vez" && "bg-info/10 text-fg",
+        estado === "pendente" && "bg-elevated text-fg-secondary",
       )}
     >
       <Icone aria-hidden className={cn("h-3.5 w-3.5 shrink-0", estado === "da-vez" && "text-info")} />
@@ -62,13 +62,28 @@ interface EtapaProps {
   acoes?: ReactNode
   // A posição na entrada em sequência (motion-enter); null sem animação
   ordem: number | null
+  // Modo focado: quando false, mostra apenas a linha de resumo clicável
+  aberta?: boolean
+  onAbrir?: () => void
   children: ReactNode
 }
 
 // Fluxo da Partilha: cada etapa é uma seção com o mesmo cabeçalho (número,
 // título, explicação, estado e ações) e o conteúdo numa superfície só, sem
 // cartão dentro de cartão (DESIGN.md §7.1)
-export function Etapa({ id, numero, titulo, explicacao, estado, situacao, acoes, ordem, children }: EtapaProps) {
+export function Etapa({
+  id,
+  numero,
+  titulo,
+  explicacao,
+  estado,
+  situacao,
+  acoes,
+  ordem,
+  aberta = true,
+  onAbrir,
+  children,
+}: EtapaProps) {
   const idDoTitulo = `${id}-titulo`
   return (
     <section
@@ -89,14 +104,25 @@ export function Etapa({ id, numero, titulo, explicacao, estado, situacao, acoes,
           >
             {titulo}
           </h2>
-          <p className="max-w-[65ch] text-[15px] leading-[22px] text-fg-secondary">{explicacao}</p>
+          {aberta && <p className="max-w-[65ch] text-[15px] leading-[22px] text-fg-secondary">{explicacao}</p>}
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 pl-[52px] sm:w-auto sm:flex-col sm:items-end sm:pl-0">
-          <SeloDoEstado estado={estado} texto={situacao} />
-          {acoes && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{acoes}</div>}
+          <div className="flex items-center gap-2">
+            <SeloDoEstado estado={estado} texto={situacao} />
+            {!aberta && onAbrir && (
+              <button
+                type="button"
+                onClick={onAbrir}
+                className="inline-flex h-8 items-center rounded-md px-2.5 text-[13px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Abrir
+              </button>
+            )}
+          </div>
+          {aberta && acoes && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{acoes}</div>}
         </div>
       </header>
-      <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6">{children}</div>
+      {aberta && <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6">{children}</div>}
     </section>
   )
 }
