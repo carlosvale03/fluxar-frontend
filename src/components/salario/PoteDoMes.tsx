@@ -205,11 +205,15 @@ function NivelDoPote({ indice, nivel, passa }: { indice: number; nivel: number; 
 function AdicionarCategorias({
   parte,
   categorias,
+  mes,
+  onPlano,
   onMovida,
   compacto = false,
 }: {
   parte: { id: string; name: string }
   categorias: CategoriaParaOPote[]
+  mes?: MesDoPlano
+  onPlano?: (plano: PlanoDoMes) => void
   onMovida: () => void
   // No pote de guardar, o gatilho é discreto, na linha compacta
   compacto?: boolean
@@ -224,10 +228,11 @@ function AdicionarCategorias({
   const adicionar = async (categoria: CategoriaParaOPote) => {
     setGravando(true)
     try {
-      await salarioService.moverCategoria(categoria.id, parte.id)
+      const resposta = await salarioService.moverCategoria(categoria.id, parte.id, mes)
       toast.success("Salvo para os próximos meses.")
       setAberta(false)
-      onMovida()
+      if (resposta?.month_plan && onPlano) onPlano(resposta.month_plan)
+      else onMovida()
     } catch (erro) {
       tratarErro(erro, { mensagemPadrao: "Não foi possível mudar o pote da categoria. Tente de novo." })
     } finally {
@@ -289,7 +294,9 @@ function PoteVazio({
   regra,
   codigoDoModelo,
   categorias,
+  mes,
   editavel,
+  onPlano,
   onMovida,
   destino,
   comDivisao = false,
@@ -302,7 +309,9 @@ function PoteVazio({
   | "regra"
   | "codigoDoModelo"
   | "categorias"
+  | "mes"
   | "editavel"
+  | "onPlano"
   | "onMovida"
   | "destino"
   | "comDivisao"
@@ -352,7 +361,9 @@ function PoteVazio({
             )}
             {guardado}
           </span>
-          {editavel && <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} compacto />}
+          {editavel && (
+            <AdicionarCategorias parte={parte} categorias={categorias} mes={mes} onPlano={onPlano} onMovida={onMovida} compacto />
+          )}
         </span>
         <span className="flex items-baseline gap-4">
           {comGasto && (
@@ -434,7 +445,7 @@ function PoteComCategorias({
   const contasVinculadas = contasDoPote(destino, parte.accounts)
   const corPote = passa ? "var(--az-warn)" : varDaParte(indice)
 
-  const situacao = passa ? `passa ${formatarMoeda(parte.excess)}` : `livre ${parte.free === null ? "—" : formatarMoeda(parte.free)}`
+  const situacao = passa ? `passou ${formatarMoeda(parte.excess)}` : `sobrou ${parte.free === null ? "—" : formatarMoeda(parte.free)}`
   const rotulo = `${parte.name}: previsto ${formatarMoeda(parte.forecast_total)} de ${
     parte.amount === null ? "—" : formatarMoeda(parte.amount)
   }, ${situacao}`
@@ -524,7 +535,7 @@ function PoteComCategorias({
                   className="inline-flex items-center gap-1 rounded-md bg-warn/12 px-2 py-0.5 font-mono text-[14px] text-warn tabular-nums"
                 >
                   <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
-                  Passa {formatarMoeda(parte.excess)}
+                  Passou {formatarMoeda(parte.excess)}
                 </span>
               ) : (
                 parte.free !== null && (
@@ -534,7 +545,7 @@ function PoteComCategorias({
                       paraCentavos(parte.free) < 0 ? "text-outflow" : "text-inflow",
                     )}
                   >
-                    Livre {formatarMoeda(parte.free)}
+                    Sobrou {formatarMoeda(parte.free)}
                   </span>
                 )
               )}
@@ -582,8 +593,13 @@ function PoteComCategorias({
             animate={{ opacity: 1, y: 0 }}
             exit={reduzido ? undefined : { opacity: 0, y: -6, transition: { duration: 0.12, ease: "easeIn" } }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="border-t border-border-subtle px-5 pb-4 sm:pl-[84px]"
+            className="border-t border-border-subtle px-5 pb-4 pt-3 sm:pl-[84px]"
           >
+            {passa && (
+              <p className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[13px] text-warn">
+                Este pote passou em {formatarMoeda(parte.excess)}. Reduza o previsto de uma categoria abaixo ou mova para outro pote com folga.
+              </p>
+            )}
             <ul aria-label={`Categorias de ${parte.name}`} className="divide-y divide-border-subtle">
               {parte.categories.map((categoria) => (
                 <CategoriaDoPlano
@@ -601,7 +617,7 @@ function PoteComCategorias({
             </ul>
             {editavel && (
               <div className="flex justify-end pt-2">
-                <AdicionarCategorias parte={parte} categorias={categorias} onMovida={onMovida} />
+                <AdicionarCategorias parte={parte} categorias={categorias} mes={mes} onPlano={onPlano} onMovida={onMovida} />
               </div>
             )}
           </motion.div>

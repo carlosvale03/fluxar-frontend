@@ -3,16 +3,16 @@
 import { useId, useState } from "react"
 import { format } from "date-fns"
 import { motion } from "framer-motion"
-import { ArrowRightLeft, History } from "lucide-react"
+import { ArrowRightLeft, Check, ChevronRight, History, Info, Landmark, MoreHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { MoneyInput } from "@/components/ui/money-input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { EscolhaDoPote } from "@/components/salario/EscolhaDoPote"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { FORA_DOS_POTES } from "@/components/salario/EscolhaDoPote"
 import { QuadradoDaCategoria } from "@/components/salario/QuadradoDaCategoria"
 import { lerData, nomeDoMes } from "@/lib/datas"
-import { deCentavos, formatarMoeda, formatarPercentual, paraCentavos } from "@/lib/dinheiro"
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
@@ -52,64 +52,6 @@ interface CategoriaDoPlanoProps {
   contas?: ContaDoPote[]
 }
 
-// AD-068: a conta da categoria no pote, para todos os meses; trocar grava e
-// relê o plano. A primeira conta vai como null
-function ContaDaCategoria({
-  categoria,
-  contas,
-  editavel,
-  onMovida,
-}: {
-  categoria: CategoriaDoPlanoDoMes
-  contas: ContaDoPote[]
-  editavel: boolean
-  onMovida: () => void
-}) {
-  const [gravando, setGravando] = useState(false)
-  const primeira = contas.find((c) => c.primary) ?? contas[0]
-  const atual = categoria.account?.id ?? primeira.id
-  const nome = categoria.category_name
-
-  if (!editavel) {
-    const conta = contas.find((c) => c.id === atual) ?? primeira
-    return <span className="truncate text-[13px] text-fg-secondary">Conta {conta.name}</span>
-  }
-
-  const trocar = async (conta: string) => {
-    if (conta === atual || !categoria.part) return
-    setGravando(true)
-    try {
-      await salarioService.trocarContaDaCategoria(categoria.category, categoria.part, conta === primeira.id ? null : conta)
-      toast.success("Salvo para os próximos meses.")
-      onMovida()
-    } catch (erro) {
-      tratarErro(erro, { mensagemPadrao: "Não foi possível trocar a conta da categoria. Tente de novo." })
-    } finally {
-      setGravando(false)
-    }
-  }
-
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span aria-hidden className="text-[13px] text-fg-secondary">
-        Conta
-      </span>
-      <Select value={atual} onValueChange={(conta) => void trocar(conta)} disabled={gravando}>
-        <SelectTrigger aria-label={`Conta de ${nome}`} className="h-10 w-48 min-w-0 rounded-md text-[13px] sm:w-56">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {contas.map((conta) => (
-            <SelectItem key={conta.id} value={conta.id}>
-              {conta.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
-
 // O erro de valor do backend, ou null quando o erro é outro
 function erroDoValor(erro: unknown): string | null {
   const resposta = (erro as { response?: { status?: number; data?: Record<string, unknown> } } | null)?.response
@@ -118,20 +60,36 @@ function erroDoValor(erro: unknown): string | null {
   return typeof valor === "string" ? valor : null
 }
 
-const desvioEmTexto = (desvio: number) => `Desvio de ${desvio < 0 ? "−" : ""}${formatarPercentual(desvio)}`
+// Linguagem humana no lugar de "Desvio de -90,2%"
+function resumoDoGasto(gasto: string, previsto: string): { texto: string; acima: boolean } {
+  const gastoC = paraCentavos(gasto)
+  const previstoC = paraCentavos(previsto)
+  if (previstoC <= 0) {
+    return { texto: `Já saiu ${formatarMoeda(gasto)}`, acima: true }
+  }
+  const percentual = Math.round((gastoC / previstoC) * 100)
+  if (gastoC > previstoC) {
+    const excesso = formatarMoeda(deCentavos(gastoC - previstoC))
+    return { texto: `Já saiu ${formatarMoeda(gasto)} · passou ${excesso}`, acima: true }
+  }
+  return { texto: `Já saiu ${formatarMoeda(gasto)} (${percentual}% do previsto)`, acima: false }
+}
 
 // "ago", "set", "out": as três primeiras letras do mês
 const mesCurto = (mes: number) => nomeDoMes(mes).slice(0, 3)
 
 // PMES-53: de onde vem o previsto, abaixo do nome
 export function origemDoPrevisto(categoria: CategoriaDoPlanoDoMes): string {
+  if (categoria.without_budget) {
+    return "Ainda não aplicado nas Rotas"
+  }
   switch (categoria.forecast_origin) {
     case "certos":
-      return "Certos do mês"
+      return "Baseado nos gastos certos do mês"
     case "ajuste":
       return "Ajustado neste mês"
     case "sem_media":
-      return "Sem média: gasto em menos de 2 dos 3 meses"
+      return "Sem histórico recente suficiente"
     case "media": {
       // AD-066: o mês atípico ficou fora da média
       const atipico = categoria.atypical
@@ -147,10 +105,8 @@ export function origemDoPrevisto(categoria: CategoriaDoPlanoDoMes): string {
   }
 }
 
-// PMES-28, PMES-29, PMES-33, PMES-38, PMES-39, PMES-53 e PMES-59 (com
-// PLANO-21, PLANO-24 e PLANO-32): uma categoria no pote, com o quadrado,
-// o nome, a origem do previsto, o valor do mês passado, o previsto editável
-// e "Mudar de pote". O nome abre os certos e os gastos planejados.
+// Etapa 3 (Nível 2): linha limpa em 3 colunas (Identificação | Previsto | Menu ⋯),
+// mantendo detalhes e ações secundárias sob demanda.
 export function CategoriaDoPlano({
   categoria,
   potes,
@@ -163,10 +119,12 @@ export function CategoriaDoPlano({
 }: CategoriaDoPlanoProps) {
   const nome = categoria.category_name
   const [aberta, setAberta] = useState(false)
+  const [menuAberto, setMenuAberto] = useState(false)
+  const [subMenu, setSubMenu] = useState<"raiz" | "pote" | "conta">("raiz")
   const [previsto, setPrevisto] = useState(categoria.forecast)
   const [previstoRecebido, setPrevistoRecebido] = useState(categoria.forecast)
   const [erro, setErro] = useState<string | null>(null)
-  const [usandoMesPassado, setUsandoMesPassado] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
   const idDoErro = useId()
   const idDosDetalhes = useId()
 
@@ -193,92 +151,266 @@ export function CategoriaDoPlano({
     void ajustar(previsto)
   }
 
-  // PMES-39: o limite da Rota do mês anterior vira o ajuste só deste mês
   const usarMesPassado = async () => {
     if (!categoria.last_month) return
-    setUsandoMesPassado(true)
+    setOcupado(true)
     await ajustar(categoria.last_month.amount)
-    setUsandoMesPassado(false)
+    setOcupado(false)
+    setMenuAberto(false)
   }
 
-  // PMES-28 e PMES-29: realizado e desvio só quando há gasto no mês
+  const moverPote = async (poteId: string | null) => {
+    if (ocupado || poteId === categoria.part) {
+      setMenuAberto(false)
+      return
+    }
+    setOcupado(true)
+    try {
+      const resposta = await salarioService.moverCategoria(categoria.category, poteId, mes)
+      toast.success("Salvo para os próximos meses.")
+      setMenuAberto(false)
+      if (resposta?.month_plan) onPlano(resposta.month_plan)
+      else onMovida()
+    } catch (e) {
+      tratarErro(e, { mensagemPadrao: "Não foi possível mudar o pote da categoria. Tente de novo." })
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  const primeiraConta = contas.find((c) => c.primary) ?? contas[0]
+  const contaAtualId = categoria.account?.id ?? primeiraConta?.id
+  const contaAtualNome = contas.find((c) => c.id === contaAtualId)?.name ?? primeiraConta?.name
+
+  const trocarConta = async (contaId: string) => {
+    if (ocupado || !categoria.part || contaId === contaAtualId || !primeiraConta) {
+      setMenuAberto(false)
+      return
+    }
+    setOcupado(true)
+    try {
+      const resposta = await salarioService.trocarContaDaCategoria(
+        categoria.category,
+        categoria.part,
+        contaId === primeiraConta.id ? null : contaId,
+        mes,
+      )
+      toast.success("Salvo para os próximos meses.")
+      setMenuAberto(false)
+      if (resposta?.month_plan) onPlano(resposta.month_plan)
+      else onMovida()
+    } catch (e) {
+      tratarErro(e, { mensagemPadrao: "Não foi possível trocar a conta da categoria. Tente de novo." })
+    } finally {
+      setOcupado(false)
+    }
+  }
+
   const comGasto = categoria.spent !== null && paraCentavos(categoria.spent) > 0
-  // AD-058: os certos passam do previsto (a Rota aplicada ou o ajuste ficou abaixo)
   const certosAcima = paraCentavos(categoria.certain_total) - paraCentavos(categoria.forecast)
   const mesPassado = categoria.last_month
+  const gastoInfo = comGasto && categoria.spent ? resumoDoGasto(categoria.spent, categoria.forecast) : null
+  const escolhasDePote: { id: string | null; name: string }[] = [...potes, { id: null, name: FORA_DOS_POTES }]
 
   return (
-    // PMES-62: a mesma chave de layout da pílula em "A distribuir"; com
-    // movimento reduzido, o MotionConfig do app desliga a transição
     <motion.li
       layout="position"
       layoutId={`categoria-${categoria.category}`}
       aria-label={nome}
-      className="min-h-14 py-2"
+      className="min-h-14 py-2.5"
     >
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+      {/* 3 colunas limpas: Identificação | Previsto | Menu de ações */}
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 sm:flex-nowrap">
         <QuadradoDaCategoria nome={nome} icone={categoria.category_icon} cor={categoria.category_color} />
 
-        <div className="flex min-w-0 flex-1 basis-40 flex-col">
-          <button
-            type="button"
-            aria-label={`Detalhes de ${nome}`}
-            aria-expanded={aberta}
-            aria-controls={idDosDetalhes}
-            onClick={() => setAberta((a) => !a)}
-            className="w-fit max-w-full truncate rounded-sm text-left text-[15px] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {nome}
-          </button>
-          <span className="text-[13px] text-fg-secondary">{origemDoPrevisto(categoria)}</span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-label={`Detalhes de ${nome}`}
+              aria-expanded={aberta}
+              aria-controls={idDosDetalhes}
+              onClick={() => setAberta((a) => !a)}
+              className="w-fit max-w-full truncate rounded-sm text-left text-[15px] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {nome}
+            </button>
+            {contas.length > 1 && contaAtualNome && (
+              <span className="truncate text-[12px] text-fg-secondary">· {contaAtualNome}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-fg-secondary">
+            <span>{origemDoPrevisto(categoria)}</span>
+            {gastoInfo && (
+              <span className={cn("tabular-nums", gastoInfo.acima ? "text-warn" : "text-fg-secondary")}>
+                · {gastoInfo.texto}
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* AD-068: entre o nome e o previsto, só num pote com mais de uma conta */}
-        {contas.length > 1 && (
-          <ContaDaCategoria categoria={categoria} contas={contas} editavel={editavel} onMovida={onMovida} />
-        )}
-
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          {/* PMES-38 */}
-          {editavel && mesPassado && (
-            <Button
-              variant="outline"
-              className="h-10 rounded-full px-3 text-[13px] text-fg-secondary"
-              disabled={usandoMesPassado}
-              onClick={usarMesPassado}
-            >
-              <History aria-hidden />
-              Usar {formatarMoeda(mesPassado.amount)} de {nomeDoMes(mesPassado.month)}
-            </Button>
-          )}
+        <div className="flex items-center gap-2 sm:ml-auto">
           {editavel ? (
-            <>
-              <MoneyInput
-                variante="compacto"
-                aria-label={`Previsto de ${nome}`}
-                aria-invalid={erro ? true : undefined}
-                aria-describedby={erro ? idDoErro : undefined}
-                value={previsto}
-                onValueChange={(valor) => setPrevisto(valor ?? "")}
-                onBlur={ajustarDigitado}
-                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className="h-10 w-32 rounded-md tabular-nums"
-              />
-              <EscolhaDoPote
-                categoria={{ id: categoria.category, name: nome }}
-                potes={potes}
-                atual={categoria.part}
-                onMovida={onMovida}
-              >
-                <Button variant="ghost" className="h-10 px-3 text-[13px]" aria-haspopup="listbox">
-                  <ArrowRightLeft aria-hidden />
-                  Mudar de pote
-                </Button>
-              </EscolhaDoPote>
-            </>
+            <MoneyInput
+              variante="compacto"
+              aria-label={`Previsto de ${nome}`}
+              aria-invalid={erro ? true : undefined}
+              aria-describedby={erro ? idDoErro : undefined}
+              value={previsto}
+              onValueChange={(valor) => setPrevisto(valor ?? "")}
+              onBlur={ajustarDigitado}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="h-10 w-32 rounded-md tabular-nums"
+            />
           ) : (
             <span className="value-m">{formatarMoeda(categoria.forecast)}</span>
           )}
+
+          <Popover
+            open={menuAberto}
+            onOpenChange={(abertoNovo) => {
+              setMenuAberto(abertoNovo)
+              if (abertoNovo) setSubMenu("raiz")
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 text-fg-secondary hover:text-fg"
+                aria-label={`Ações de ${nome}`}
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 p-1.5">
+              {subMenu === "raiz" && (
+                <div className="space-y-0.5 text-[14px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAberta((a) => !a)
+                      setMenuAberto(false)
+                    }}
+                    className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Info className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                    <span>{aberta ? "Ocultar detalhes" : "Ver gastos certos e média"}</span>
+                  </button>
+
+                  {editavel && mesPassado && (
+                    <button
+                      type="button"
+                      disabled={ocupado}
+                      onClick={usarMesPassado}
+                      className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <History className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                      <span className="truncate">
+                        Usar {formatarMoeda(mesPassado.amount)} de {nomeDoMes(mesPassado.month)}
+                      </span>
+                    </button>
+                  )}
+
+                  {editavel && (
+                    <button
+                      type="button"
+                      onClick={() => setSubMenu("pote")}
+                      className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <ArrowRightLeft className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                        <span>Mudar de pote</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {editavel && contas.length > 1 && categoria.part && (
+                    <button
+                      type="button"
+                      onClick={() => setSubMenu("conta")}
+                      className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Landmark className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                        <span>Trocar conta</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {subMenu === "pote" && (
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setSubMenu("raiz")}
+                    className="w-full rounded-md px-2.5 py-1 text-left text-[12px] font-medium text-fg-muted hover:bg-elevated"
+                  >
+                    ← Voltar · Pote de {nome}
+                  </button>
+                  <ul role="listbox" aria-label={`Pote de ${nome}`} className="space-y-0.5">
+                    {escolhasDePote.map((escolha) => {
+                      const marcada = escolha.id === categoria.part
+                      return (
+                        <li key={escolha.id ?? "fora"}>
+                          <button
+                            type="button"
+                            disabled={ocupado}
+                            onClick={() => void moverPote(escolha.id)}
+                            className={cn(
+                              "flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[14px] hover:bg-elevated",
+                              marcada && "font-semibold",
+                              escolha.id === null && "mt-1 border-t border-border-subtle pt-2 text-fg-secondary",
+                            )}
+                          >
+                            <span>{escolha.name}</span>
+                            {marcada && <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {subMenu === "conta" && (
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setSubMenu("raiz")}
+                    className="w-full rounded-md px-2.5 py-1 text-left text-[12px] font-medium text-fg-muted hover:bg-elevated"
+                  >
+                    ← Voltar · Conta de {nome}
+                  </button>
+                  <ul role="listbox" aria-label={`Conta de ${nome}`} className="space-y-0.5">
+                    {contas.map((conta) => {
+                      const marcada = conta.id === contaAtualId
+                      return (
+                        <li key={conta.id}>
+                          <button
+                            type="button"
+                            disabled={ocupado}
+                            onClick={() => void trocarConta(conta.id)}
+                            className={cn(
+                              "flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[14px] hover:bg-elevated",
+                              marcada && "font-semibold",
+                            )}
+                          >
+                            <span>{conta.name}</span>
+                            {marcada && <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 
@@ -290,23 +422,12 @@ export function CategoriaDoPlano({
 
       {certosAcima > 0 && (
         <p className="mt-1 text-right text-[13px] text-warn">
-          Os gastos certos passam do previsto em {formatarMoeda(deCentavos(certosAcima))}.
+          Os gastos certos já somam {formatarMoeda(categoria.certain_total)} (passam em {formatarMoeda(deCentavos(certosAcima))}).
         </p>
       )}
 
-      {comGasto && (
-        <div className="mt-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[13px] text-fg-secondary">
-          <p>
-            <span>Já saiu</span> <span className="value-m">{formatarMoeda(categoria.spent)}</span>
-          </p>
-          {categoria.deviation !== null && (
-            <p className={cn(categoria.deviation > 0 && "text-warn")}>{desvioEmTexto(categoria.deviation)}</p>
-          )}
-        </div>
-      )}
-
       {aberta && (
-        <div id={idDosDetalhes} className="ml-[54px] mt-2 space-y-3 rounded-md bg-elevated p-3 text-sm">
+        <div id={idDosDetalhes} className="ml-[54px] mt-2 space-y-3 rounded-lg bg-elevated p-3.5 text-sm">
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-secondary">
             <span>
               Média do mês: <span className="value-m">{formatarMoeda(categoria.average)}</span>

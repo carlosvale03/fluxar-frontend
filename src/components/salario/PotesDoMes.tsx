@@ -7,7 +7,6 @@ import { ForaDosPotes } from "@/components/salario/ForaDosPotes"
 import { ID_DE_A_DISTRIBUIR } from "@/components/salario/IndicadorDeEtapas"
 import { PoteDoMes, type CategoriaParaOPote } from "@/components/salario/PoteDoMes"
 import { regraDaParte } from "@/components/salario/ResumoDoPlano"
-import { useTelaEstreita } from "@/hooks/use-midia"
 import { paraCentavos } from "@/lib/dinheiro"
 import type { Account } from "@/types/accounts"
 import type { GastoPlanejado, MesDoPlano, ParteDoPlano, PlanoDoMes } from "@/types/salario"
@@ -52,7 +51,6 @@ export function PotesDoMes({
   onMudou,
   onAbrirGasto,
 }: PotesDoMesProps) {
-  const estreita = useTelaEstreita()
   const editavel = plano.editable
   const partes = plano.parts ?? []
   const potes = partes.map((p) => ({ id: p.id, name: p.name }))
@@ -68,14 +66,13 @@ export function PotesDoMes({
         {aDistribuir.length > 0 && (
           // A próxima ação "Distribuir N categorias" rola até aqui e põe o foco na faixa
           <div id={ID_DE_A_DISTRIBUIR} tabIndex={-1} className="scroll-mt-24 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <ADistribuir categorias={aDistribuir} potes={potes} editavel={editavel} onMudou={onMudou} />
+            <ADistribuir categorias={aDistribuir} potes={potes} editavel={editavel} mes={mes} onPlano={onPlano} onMudou={onMudou} />
           </div>
         )}
 
         <div className="space-y-3">
           <p className="text-[14px] text-fg-secondary">
-            O valor de cada pote sai das regras do plano sobre o salário do mês. O previsto de cada categoria vem dos
-            últimos meses e vale só para este mês.
+            Cada pote mostra o valor separado pela regra e a soma do previsto das categorias dele. Toque em um pote para abrir e ajustar.
           </p>
           <div aria-label="Potes do mês" role="group" className="space-y-3">
             {partes.map((parte, indice) => {
@@ -96,7 +93,7 @@ export function PotesDoMes({
                     onPlano={onPlano}
                     onMovida={onMudou}
                     onAbrirGasto={onAbrirGasto}
-                    abertoDeInicio={!estreita && parte.categories.length > 0}
+                    abertoDeInicio={false}
                     destino={doPlano}
                     comDivisao={comDivisao}
                     contasBancarias={contasBancarias}
