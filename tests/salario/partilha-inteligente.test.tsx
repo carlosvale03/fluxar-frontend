@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { WizardDePrimeiroUso } from "@/components/salario/WizardDePrimeiroUso"
 import { PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { PoteDoMes } from "@/components/salario/PoteDoMes"
 import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
@@ -9,6 +10,7 @@ import { SobreAParte } from "@/components/salario/SobreOModelo"
 import { SugestaoDoZimi } from "@/components/salario/SugestaoDoZimi"
 import { api } from "@/services/apiClient"
 import type { Account } from "@/types/accounts"
+import type { Goal } from "@/types/goals"
 import type {
   InsightDaPartilha,
   ParteDoPlano,
@@ -16,7 +18,7 @@ import type {
   PreviaSobMedida,
 } from "@/types/salario"
 
-import { CONTAS, PLANO_SALVO, categoriaDoMes, resposta } from "./dados"
+import { CONTAS, METAS, MODELOS, PLANO_SALVO, categoriaDoMes, referencias, resposta } from "./dados"
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
@@ -32,6 +34,9 @@ const post = vi.mocked(api.post)
 
 function previaHistorico(trocas: Partial<PreviaSobMedida> = {}): PreviaSobMedida {
   return {
+    eligible: true,
+    min_months_required: 2,
+    months_remaining: 0,
     source: "history",
     confidence: "high",
     needs_cold_start: false,
@@ -52,6 +57,16 @@ function previaHistorico(trocas: Partial<PreviaSobMedida> = {}): PreviaSobMedida
       emergency_reserve_target_months: 3,
       active_goals_count: 2,
       active_goals_monthly_needed: "450.00",
+      outliers: {
+        excluded_expenses_count: 0,
+        excluded_expenses_total: "0.00",
+        excluded_expenses_sample: [],
+        excluded_incomes_count: 0,
+        excluded_incomes_total: "0.00",
+        excluded_incomes_sample: [],
+        expense_cutoff: null,
+        income_cutoff: null,
+      },
       bullets: [
         "Nos últimos 3 meses, 62% da renda foi para Essenciais (R$ 3.100/mês).",
         "Sua reserva cobre 1,2 mês. Meta recomendada: 3 meses.",
@@ -171,6 +186,7 @@ describe("PlanoSobMedida", () => {
     )
 
     const diagnostico = await screen.findByRole("list", { name: "Diagnóstico do seu histórico" })
+    expect(screen.getByText("Boa precisão · 3 meses analisados")).toBeInTheDocument()
     expect(diagnostico).toHaveTextContent("Nos últimos 3 meses, 62% da renda foi para Essenciais")
     expect(diagnostico).toHaveTextContent("Sua reserva cobre 1,2 mês. Meta recomendada: 3 meses.")
     expect(diagnostico).toHaveTextContent("Você tem 2 destinos ativos")
@@ -202,33 +218,30 @@ describe("PlanoSobMedida", () => {
     expect(onAplicado).toHaveBeenCalledTimes(1)
   })
 
-  it("no cold-start, coleta as 3 perguntas visuais e gera o plano sob medida na hora", async () => {
-    const onAplicado = vi.fn()
-    post.mockImplementation(((url: string, body?: { cold_start?: unknown }) => {
+  it("com menos de 2 meses de histórico, mostra apenas progresso sem inventar potes nem questionário", async () => {
+    const onEstadoChange = vi.fn()
+    post.mockImplementation(((url: string) => {
       if (url === "/salary/smart-plan/preview/") {
-        if (!body?.cold_start) {
-          return resposta(
-            previaHistorico({
-              source: "cold_start",
-              confidence: "low",
-              needs_cold_start: true,
-              parts: [],
-              diagnosis: {
-                ...previaHistorico().diagnosis,
-                months_analyzed: 0,
-                bullets: [],
-                active_goals_count: 1,
-                voucher_monthly: "600.00",
-              },
-            }),
-          )
-        }
         return resposta(
           previaHistorico({
-            source: "cold_start",
-            confidence: "low",
-            needs_cold_start: true,
-            profile_label: "Plano inicial focado em reserva de segurança",
+            eligible: false,
+            min_months_required: 2,
+            months_remaining: 1,
+            source: "insufficient_history",
+            confidence: "insufficient",
+            profile_label: "Aprendendo seus padrões",
+            parts: [],
+            paces_summary: {},
+            diagnosis: {
+              ...previaHistorico().diagnosis,
+              months_analyzed: 1,
+              essential_pct: null,
+              discretionary_pct: null,
+              savings_rate_pct: null,
+              bullets: [
+                "Você já tem 1 mês completo registrado. Falta apenas mais 1 mês para liberar o plano sob medida.",
+              ],
+            },
           }),
         )
       }
@@ -238,33 +251,118 @@ describe("PlanoSobMedida", () => {
     render(
       <PlanoSobMedida
         contas={CONTAS as Account[]}
-        onAplicado={onAplicado}
+        onAplicado={vi.fn()}
+        onAjustarNoEditor={vi.fn()}
+        onEstadoChange={onEstadoChange}
+      />,
+    )
+
+    expect(await screen.findByText("Plano sob medida · Aprendendo sua rotina")).toBeInTheDocument()
+    expect(screen.getByText("1 de 2 meses")).toBeInTheDocument()
+    expect(
+      screen.getByRole("progressbar", { name: "Progresso de histórico para liberar o plano sob medida" }),
+    ).toHaveAttribute("aria-valuenow", "1")
+    expect(screen.queryByRole("button", { name: "Usar este plano sob medida" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument()
+    expect(onEstadoChange).toHaveBeenCalledWith("aguardando_historico")
+  })
+
+  it("exibe alta precisão com 5-6 meses e detalha gastos fora da curva e ganhos extras", async () => {
+    post.mockImplementation((() =>
+      resposta(
+        previaHistorico({
+          confidence: "very_high",
+          diagnosis: {
+            ...previaHistorico().diagnosis,
+            months_analyzed: 6,
+            outliers: {
+              excluded_expenses_count: 1,
+              excluded_expenses_total: "25000.00",
+              excluded_expenses_sample: [
+                {
+                  description: "Compra veículo à vista",
+                  amount: "25000.00",
+                  date: "2026-10-25",
+                  category: "Veículos",
+                },
+              ],
+              excluded_incomes_count: 1,
+              excluded_incomes_total: "15000.00",
+              excluded_incomes_sample: [
+                {
+                  description: "Bônus anual",
+                  amount: "15000.00",
+                  date: "2026-09-20",
+                  category: "Salário",
+                },
+              ],
+              expense_cutoff: "4000.00",
+              income_cutoff: "7500.00",
+            },
+          },
+        }),
+      )) as typeof api.post)
+
+    render(
+      <PlanoSobMedida
+        contas={CONTAS as Account[]}
+        onAplicado={vi.fn()}
         onAjustarNoEditor={vi.fn()}
       />,
     )
 
-    expect(await screen.findByText(/Já encontramos 1 destino ativo e vale de/)).toBeInTheDocument()
+    expect(await screen.findByText("Alta precisão · 6 meses analisados")).toBeInTheDocument()
+    const botaoDetalhes = screen.getByRole("button", {
+      name: /Desconsideramos 1 gasto fora da curva \(R\$\s25\.000,00\) e 1 ganho extra \(R\$\s15\.000,00\)/,
+    })
+    await userEvent.click(botaoDetalhes)
 
-    await userEvent.click(screen.getByRole("radio", { name: /Montar minha reserva de segurança/ }))
-    await userEvent.click(screen.getByRole("radio", { name: /Sempre parecido/ }))
-    await userEvent.click(screen.getByRole("radio", { name: /Mais da metade/ }))
+    const listaDesp = await screen.findByRole("list", { name: "Gastos fora da curva desconsiderados" })
+    expect(listaDesp).toHaveTextContent("Compra veículo à vista")
+    expect(listaDesp).toHaveTextContent("Veículos · 25/10/2026")
+    expect(listaDesp).toHaveTextContent("R$ 25.000,00")
+    expect(screen.getByText(/compras isoladas a partir de R\$\s4\.000,00/)).toBeInTheDocument()
 
-    await vi.waitFor(() =>
-      expect(post).toHaveBeenCalledWith(
-        "/salary/smart-plan/preview/",
-        expect.objectContaining({
-          cold_start: {
-            priority: "emergency",
-            income_stability: "stable",
-            fixed_weight: "medium",
+    const listaRec = screen.getByRole("list", { name: "Ganhos extras separados" })
+    expect(listaRec).toHaveTextContent("Bônus anual")
+    expect(listaRec).toHaveTextContent("+R$ 15.000,00")
+    expect(screen.getByText(/entradas pontuais acima de R\$\s7\.500,00\/mês/)).toBeInTheDocument()
+  })
+
+  it("no primeiro uso com histórico insuficiente, mantém modelos clássicos abertos sem colapsar", async () => {
+    post.mockImplementation((() =>
+      resposta(
+        previaHistorico({
+          eligible: false,
+          months_remaining: 2,
+          source: "insufficient_history",
+          confidence: "insufficient",
+          parts: [],
+          paces_summary: {},
+          diagnosis: {
+            ...previaHistorico().diagnosis,
+            months_analyzed: 0,
+            bullets: ["Ainda não há 2 meses completos de entradas e despesas para analisar seus padrões reais."],
           },
         }),
-      ),
+      )) as typeof api.post)
+
+    render(
+      <WizardDePrimeiroUso
+        modelos={MODELOS}
+        referencias={referencias({ months_used: 0 })}
+        contas={CONTAS as Account[]}
+        metas={METAS as Goal[]}
+        dividirDepois={null}
+        onSalvo={vi.fn()}
+        onContaCriada={vi.fn()}
+      />,
     )
 
-    expect(await screen.findByText("Plano inicial focado em reserva de segurança")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Alterar respostas" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Usar este plano sob medida" })).toBeInTheDocument()
+    expect(await screen.findByRole("list", { name: "Modelos" })).toBeInTheDocument()
+    expect(screen.getByText("Plano sob medida · Aprendendo sua rotina")).toBeInTheDocument()
+    expect(screen.getByText("0 de 2 meses")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Prefere um modelo clássico/ })).not.toBeInTheDocument()
   })
 
   it("com divisões ativas, pede confirmação antes de substituir o plano", async () => {
