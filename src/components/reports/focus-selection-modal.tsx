@@ -14,6 +14,7 @@ import { createFocusedMonitor } from "@/services/focused-monitors"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { tratarErro } from "@/lib/erros"
+import { usePlan } from "@/hooks/use-plan"
 import { LucideIcon } from "@/components/ui/icon-picker"
 
 interface FocusSelectionModalProps {
@@ -29,20 +30,32 @@ export function FocusSelectionModal({ open, onOpenChange, onSuccess }: FocusSele
     const [isLoading, setIsLoading] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
 
+    const { podeUsar } = usePlan()
+    const podeUsarTags = podeUsar("tags") === true
+
     useEffect(() => {
         if (open) {
             loadData()
         }
-    }, [open])
+    }, [open, podeUsarTags])
 
     async function loadData() {
         setIsLoading(true)
         try {
-            const [cats, tgs] = await Promise.all([getCategories(), getTags()])
-            setCategories(cats)
-            setTags(tgs)
-        } catch (error) {
-            tratarErro(error, { mensagemPadrao: "Não foi possível carregar as categorias e os marcadores.", tentarDeNovo: loadData })
+            const [catRes, tagRes] = await Promise.allSettled([
+                getCategories(),
+                podeUsarTags ? getTags() : Promise.resolve([] as Tag[]),
+            ])
+            if (catRes.status === "fulfilled") {
+                setCategories(catRes.value)
+            } else {
+                tratarErro(catRes.reason, { mensagemPadrao: "Não foi possível carregar as categorias.", tentarDeNovo: loadData })
+            }
+            if (tagRes.status === "fulfilled") {
+                setTags(tagRes.value)
+            } else {
+                setTags([])
+            }
         } finally {
             setIsLoading(false)
         }
