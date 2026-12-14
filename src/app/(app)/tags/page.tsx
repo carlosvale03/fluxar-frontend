@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   BarChart3,
   BookOpen,
@@ -38,7 +38,7 @@ import { percentualDaMedia, SEM_HISTORICO } from "@/lib/comparacoes"
 import { formatarMoeda } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
-import { deleteTag, getTagInsights, getTags } from "@/services/tags"
+import { deleteTag, getTagInsights, getTagsPaginado } from "@/services/tags"
 import { Tag as TagType } from "@/types/categories"
 
 // Texto expansível dos exemplos de marcadores
@@ -149,46 +149,68 @@ function TelaDeTags() {
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1)
+  const [totalServerItems, setTotalServerItems] = useState<number | null>(null)
+  const [totalServerPages, setTotalServerPages] = useState<number | null>(null)
   const ITEMS_PER_PAGE = 12
 
+  const usandoPaginacaoServidor = totalServerItems !== null && totalServerPages !== null
+
   const filteredTags = useMemo(
-    () => tags.filter((tag) => tag.name.toLowerCase().includes(searchTerm.toLowerCase())),
-    [tags, searchTerm]
+    () =>
+      usandoPaginacaoServidor
+        ? tags
+        : tags.filter((tag) => tag.name.toLowerCase().includes(searchTerm.toLowerCase())),
+    [tags, searchTerm, usandoPaginacaoServidor]
   )
 
   useEffect(() => {
     setCurrentPage(1)
   }, [searchTerm])
 
-  const totalPages = Math.ceil(filteredTags.length / ITEMS_PER_PAGE)
-  const paginatedTags = filteredTags.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+  const totalItems = usandoPaginacaoServidor ? totalServerItems : filteredTags.length
+  const totalPages = usandoPaginacaoServidor
+    ? Math.max(1, totalServerPages)
+    : Math.ceil(filteredTags.length / ITEMS_PER_PAGE)
+  const paginatedTags = usandoPaginacaoServidor
+    ? tags
+    : filteredTags.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
   const hasMultiplePages = totalPages > 1
 
-  const fetchTags = async () => {
+  const carregarTags = useCallback(async (pagina = currentPage, busca = searchTerm, silencioso = false) => {
     try {
-      setIsLoading(true)
-      const data = await getTags()
-      setTags(data ?? [])
+      if (!silencioso) setIsLoading(true)
+      const data = await getTagsPaginado({
+        page: pagina,
+        page_size: ITEMS_PER_PAGE,
+        search: busca,
+      })
+      if (Array.isArray(data)) {
+        setTags(data)
+        setTotalServerItems(null)
+        setTotalServerPages(null)
+      } else {
+        setTags(data?.results ?? [])
+        setTotalServerItems(data?.count ?? 0)
+        setTotalServerPages(data?.total_pages ?? 1)
+      }
     } catch (error) {
       // CONTRATO-33: a carga que falha pode ser repetida pelo aviso
-      tratarErro(error, { mensagemPadrao: "Não foi possível carregar os marcadores.", tentarDeNovo: fetchTags })
+      tratarErro(error, {
+        mensagemPadrao: "Não foi possível carregar os marcadores.",
+        tentarDeNovo: () => carregarTags(pagina, busca, silencioso),
+      })
     } finally {
-      setIsLoading(false)
+      if (!silencioso) setIsLoading(false)
     }
-  }
+  }, [currentPage, searchTerm])
+
+  const fetchTags = () => carregarTags(currentPage, searchTerm, false)
 
   useEffect(() => {
-    void fetchTags()
-  }, [])
+    void carregarTags(currentPage, searchTerm, false)
+  }, [carregarTags])
 
-  const refreshTags = async () => {
-    try {
-      const data = await getTags()
-      setTags(data ?? [])
-    } catch (error) {
-      tratarErro(error, { mensagemPadrao: "Não foi possível carregar os marcadores.", tentarDeNovo: refreshTags })
-    }
-  }
+  const refreshTags = () => carregarTags(currentPage, searchTerm, true)
 
   // A confirmação padrão fica aberta se a exclusão falhar
   const handleDelete = async () => {
@@ -229,18 +251,19 @@ function TelaDeTags() {
     const maxUso = comContagemDeUso ? Math.max(0, ...tags.map((t) => t.usage_count ?? 0)) : 0
     const coresDistintas = new Set(tags.map((t) => (t.color || "").toUpperCase()).filter(Boolean)).size
     const limiteNumero = limiteTags?.limit ?? null
-    const disponiveis = limiteNumero !== null ? Math.max(0, limiteNumero - tags.length) : null
+    const totalGeral = totalItems
+    const disponiveis = limiteNumero !== null ? Math.max(0, limiteNumero - totalGeral) : null
 
     return {
-      total: tags.length,
-      exibidos: filteredTags.length,
+      total: totalGeral,
+      exibidos: usandoPaginacaoServidor ? totalGeral : filteredTags.length,
       emUso,
       maxUso,
       coresDistintas,
       limiteNumero,
       disponiveis,
     }
-  }, [tags, filteredTags.length, limiteTags])
+  }, [tags, totalItems, filteredTags.length, limiteTags, usandoPaginacaoServidor])
 
   const leituraZimi = useMemo((): {
     estado: ZimiEstado
@@ -248,7 +271,7 @@ function TelaDeTags() {
     fala: string
     acao: "limpar" | "exemplos" | null
   } => {
-    if (tags.length === 0) {
+    if (totalItems === 0 && !searchTerm.trim()) {
       return {
         estado: "boas-vindas",
         titulo: "Organize por contexto",
@@ -257,7 +280,7 @@ function TelaDeTags() {
       }
     }
 
-    if (filteredTags.length === 0) {
+    if (totalItems === 0) {
       return {
         estado: "analisando",
         titulo: "Nenhum marcador na busca",
@@ -270,7 +293,7 @@ function TelaDeTags() {
       return {
         estado: "desvio",
         titulo: "Limite do plano atingido",
-        fala: `Você usa ${tags.length} marcadores neste plano. Veja exemplos ou revise os existentes.`,
+        fala: `Você usa ${totalItems} marcadores neste plano. Veja exemplos ou revise os existentes.`,
         acao: "exemplos",
       }
     }
@@ -279,12 +302,12 @@ function TelaDeTags() {
       estado: "no-rumo",
       titulo: "Marcadores organizados",
       fala:
-        tags.length === 1
+        totalItems === 1
           ? "1 marcador pronto para agrupar lançamentos de diferentes categorias e contas."
-          : `${tags.length} marcadores prontos para agrupar lançamentos de diferentes categorias e contas.`,
+          : `${totalItems} marcadores prontos para agrupar lançamentos de diferentes categorias e contas.`,
       acao: "exemplos",
     }
-  }, [tags.length, filteredTags.length, tagsNoLimite])
+  }, [totalItems, searchTerm, tagsNoLimite])
 
   const situacao = insightsData
     ? SITUACAO_DO_MONITOR[insightsData.focus_monitor.status as keyof typeof SITUACAO_DO_MONITOR] ?? null
@@ -477,13 +500,13 @@ function TelaDeTags() {
           <p className="text-xs text-muted-foreground">
             Mostrando{" "}
             <span className="font-mono tabular-nums text-foreground">
-              {Math.min(filteredTags.length, (currentPage - 1) * ITEMS_PER_PAGE + 1)}
+              {Math.min(totalItems, (currentPage - 1) * ITEMS_PER_PAGE + 1)}
             </span>{" "}
             a{" "}
             <span className="font-mono tabular-nums text-foreground">
-              {Math.min(filteredTags.length, currentPage * ITEMS_PER_PAGE)}
+              {Math.min(totalItems, currentPage * ITEMS_PER_PAGE)}
             </span>{" "}
-            de <span className="font-mono tabular-nums text-foreground">{filteredTags.length}</span> marcadores
+            de <span className="font-mono tabular-nums text-foreground">{totalItems}</span> marcadores
           </p>
 
           <div className="flex items-center gap-1">

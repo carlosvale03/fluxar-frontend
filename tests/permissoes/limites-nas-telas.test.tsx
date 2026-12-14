@@ -13,7 +13,7 @@ import type { User } from "@/contexts/auth-context"
 import { api } from "@/services/apiClient"
 import { getCategories } from "@/services/categories"
 import { goalsService } from "@/services/goals"
-import { getTags } from "@/services/tags"
+import { getTags, getTagsPaginado } from "@/services/tags"
 import type { ChaveDeLimite, UsoDoLimite } from "@/types/planos"
 
 import { usuario } from "./acesso"
@@ -30,7 +30,13 @@ vi.mock("@/hooks/use-auth", () => ({ useAuth: () => estadoDoAuth() }))
 vi.mock("@/services/goals", () => ({
   goalsService: { getGoals: vi.fn(), getPiggyBanks: vi.fn().mockResolvedValue([]), deleteGoal: vi.fn() },
 }))
-vi.mock("@/services/tags", () => ({ getTags: vi.fn(), deleteTag: vi.fn(), getTagInsights: vi.fn(), createTag: vi.fn() }))
+vi.mock("@/services/tags", () => ({
+  getTags: vi.fn(),
+  getTagsPaginado: vi.fn(),
+  deleteTag: vi.fn(),
+  getTagInsights: vi.fn(),
+  createTag: vi.fn(),
+}))
 vi.mock("@/services/categories", () => ({ getCategories: vi.fn(), deleteCategory: vi.fn() }))
 vi.mock("@/services/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/apiClient")>()),
@@ -77,6 +83,7 @@ beforeEach(() => {
   get.mockResolvedValue({ data: [] })
   vi.mocked(goalsService.getGoals).mockResolvedValue([])
   vi.mocked(getTags).mockResolvedValue([])
+  vi.mocked(getTagsPaginado).mockResolvedValue([])
   vi.mocked(getCategories).mockResolvedValue([])
 })
 
