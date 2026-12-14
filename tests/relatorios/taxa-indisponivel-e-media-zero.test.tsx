@@ -91,7 +91,7 @@ describe("Taxa de poupança indisponível", () => {
   it('savings_rate null mostra "Indisponível" no Poder de Aporte, sem Infinity, NaN nem null', async () => {
     await abrirAvancados()
 
-    await vi.waitFor(() => expect(screen.getAllByText("Indisponível")).toHaveLength(2))
+    await vi.waitFor(() => expect(screen.getAllByText("Indisponível")).toHaveLength(1))
     expect(screen.queryByText(VALOR_IMPOSSIVEL)).not.toBeInTheDocument()
     expect(screen.queryByText("0%")).not.toBeInTheDocument()
   })
@@ -100,7 +100,7 @@ describe("Taxa de poupança indisponível", () => {
     r.getDashboardSummary.mockResolvedValue(resumo(14) as never)
     await abrirAvancados()
 
-    await vi.waitFor(() => expect(screen.getAllByText("14%")).toHaveLength(2))
+    await vi.waitFor(() => expect(screen.getAllByText("14%")).toHaveLength(1))
     expect(screen.queryByText("Indisponível")).not.toBeInTheDocument()
   })
 })
