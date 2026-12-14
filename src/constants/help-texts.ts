@@ -1,7 +1,7 @@
 export const HELP_CONTENTS = {
     SAVINGS_RATE: {
-        title: "Poder de aporte",
-        description: "Mostra qual parte das suas entradas ficou livre para guardar ou investir neste período. Manter esse ritmo garante folga e acelera seus Destinos."
+        title: "Sobra operacional",
+        description: "Percentual das suas entradas que sobrou após pagar todas as despesas do período. Os aportes movidos para cofrinhos e investimentos aparecem em separado como dinheiro guardado."
     },
     NET_WORTH: {
         title: "Patrimônio",
@@ -21,7 +21,7 @@ export const HELP_CONTENTS = {
     },
     LIQUIDITY_RATIO: {
         title: "Reserva em liquidez",
-        description: "Indica quantos meses de gasto o seu saldo disponível e em cofrinhos consegue cobrir hoje. Ajuda a medir segurança diante de imprevistos."
+        description: "Indica quantos meses de gasto o seu saldo disponível (contas, carteira e cofrinhos) cobre hoje com base na sua média de despesas dos últimos 3 meses completos."
     },
     DAILY_CASH_FLOW: {
         title: "Corrente · Saldo dia a dia",
@@ -45,7 +45,7 @@ export const HELP_CONTENTS = {
     },
     FINANCIAL_SCORE: {
         title: "Índice de Rumo",
-        description: "Nota de 0 a 100 calculada a partir do seu poder de aporte, liquidez e cumprimento das Rotas. Quanto maior o índice, mais estável está o mês."
+        description: "Nota de 0 a 100 dividida em 3 pilares auditáveis: Sobra operacional (até 40 pts), Reserva de liquidez até 6 meses (até 40 pts) e Rotas no limite (até 20 pts)."
     },
     NEXT_BIG_EXPENSE: {
         title: "Próximo gasto elevado",
@@ -57,7 +57,7 @@ export const HELP_CONTENTS = {
     },
     SAFE_DAILY_SPEND: {
         title: "Limite diário seguro",
-        description: "Calcula quanto pode ser gasto por dia até o fim do mês sem comprometer contas agendadas. Considera saldo atual, entradas previstas e saídas pendentes."
+        description: "Calcula quanto pode ser gasto por dia até o fim do mês corrente sem comprometer faturas do mês e contas pendentes."
     },
     FIXED_VS_VARIABLE: {
         title: "Fixos vs. variáveis",
@@ -66,6 +66,14 @@ export const HELP_CONTENTS = {
     WEEKDAY_HABITS: {
         title: "Hábitos por dia da semana",
         description: "Calcula a média gasta em cada dia da semana no período selecionado. Ajuda a localizar dias em que o desvio costuma acontecer."
+    },
+    LINKED_EXPENSES: {
+        title: "Gastos puxados",
+        description: "Mostra o efeito cascata de despesas principais que geraram gastos extras vinculados (ex.: um passeio que puxou transporte e alimentação)."
+    },
+    FUTURE_COMMITMENT: {
+        title: "Radar de comprometimento futuro",
+        description: "Soma as faturas/parcelas de cartão, despesas pendentes e recorrências já previstas para os próximos 6 meses frente à sua receita base."
     }
 } as const;
 
