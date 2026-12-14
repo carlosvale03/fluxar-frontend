@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card"
 import { Badge, type BadgeProps } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Valor } from "@/components/ui/valor"
+import { Paginacao } from "@/components/ui/paginacao"
 import {
   Table,
   TableBody,
@@ -44,15 +45,31 @@ export function InvoiceList({ cardId, onPayInvoice, onUnpayInvoice }: InvoiceLis
   const [isLoading, setIsLoading] = useState(true)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [totalCount, setTotalCount] = useState(0)
+
+  useEffect(() => {
+    setPage(1)
+  }, [cardId])
 
   const fetchInvoices = useCallback(async () => {
     setIsLoading(true)
     try {
-      const response = await api.get<Invoice[] | { results?: Invoice[] }>(
-        `/credit-cards/${cardId}/invoices/`
-      )
+      const response = await api.get<
+        Invoice[] | { count?: number; total_pages?: number; results?: Invoice[] }
+      >(`/credit-cards/${cardId}/invoices/`, { params: { page, page_size: 12 } })
       const raw = response.data
-      setInvoices(Array.isArray(raw) ? raw : (raw?.results ?? []))
+      if (Array.isArray(raw)) {
+        setInvoices(raw)
+        setTotalPages(1)
+        setTotalCount(raw.length)
+      } else {
+        const lista = raw?.results ?? []
+        setInvoices(lista)
+        setTotalPages(raw?.total_pages ?? 1)
+        setTotalCount(raw?.count ?? lista.length)
+      }
     } catch (error) {
       tratarErro(error, {
         mensagemPadrao: "Não foi possível carregar as faturas.",
@@ -61,7 +78,7 @@ export function InvoiceList({ cardId, onPayInvoice, onUnpayInvoice }: InvoiceLis
     } finally {
       setIsLoading(false)
     }
-  }, [cardId])
+  }, [cardId, page])
 
   useEffect(() => {
     void fetchInvoices()
@@ -174,6 +191,17 @@ export function InvoiceList({ cardId, onPayInvoice, onUnpayInvoice }: InvoiceLis
             )}
           </TableBody>
         </Table>
+
+      {totalPages > 1 && (
+        <Paginacao
+          pagina={page}
+          totalDePaginas={totalPages}
+          total={totalCount}
+          rotulo="faturas"
+          carregando={isLoading}
+          onMudarPagina={setPage}
+        />
+      )}
 
       <InvoiceDetailsDialog
         open={isDetailsOpen}

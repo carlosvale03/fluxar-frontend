@@ -1,9 +1,35 @@
 import { api } from "./apiClient"
 import { Tag, TagInput } from "@/types/categories"
 
+export interface RespostaPaginadaTags {
+    count: number
+    total_pages: number
+    current_page: number
+    next: string | null
+    previous: string | null
+    results: Tag[]
+}
+
 export const getTags = async (): Promise<Tag[]> => {
     // CONTRATO-01: coleção completa, como array; o erro sobe para a tela
-    const response = await api.get<Tag[]>("/tags/")
+    const response = await api.get<Tag[] | RespostaPaginadaTags>("/tags/")
+    const raw = response.data
+    return Array.isArray(raw) ? raw : (raw?.results ?? [])
+}
+
+export const getTagsPaginado = async (params: {
+    page: number
+    page_size?: number
+    search?: string
+}): Promise<Tag[] | RespostaPaginadaTags> => {
+    const query: Record<string, string | number> = {
+        page: params.page,
+        page_size: params.page_size ?? 12,
+    }
+    if (params.search?.trim()) {
+        query.search = params.search.trim()
+    }
+    const response = await api.get<Tag[] | RespostaPaginadaTags>("/tags/", { params: query })
     return response.data
 }
 
