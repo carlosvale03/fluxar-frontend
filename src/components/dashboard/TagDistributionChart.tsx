@@ -22,6 +22,7 @@ interface TagDistributionChartProps {
     title: string
     description?: string
     data: DistributionData[]
+    uniqueTotal?: string
     isLoading?: boolean
     icon?: LucideIcon
     iconColor?: string
@@ -36,6 +37,7 @@ export function TagDistributionChart({
     title,
     description,
     data,
+    uniqueTotal,
     isLoading,
     icon: Icon = TagIcon,
     iconColor = "text-muted-foreground",
@@ -46,23 +48,26 @@ export function TagDistributionChart({
     endDate
 }: TagDistributionChartProps) {
     const router = useRouter()
-    // CONTRATO-16: os valores chegam como texto; a soma é feita em centavos
-    const totalAmount = deCentavos(data.reduce((acc, curr) => acc + paraCentavos(curr.amount), 0))
+    // CONTRATO-16: os valores chegam como texto; a soma é feita em centavos.
+    // Quando há multi-tags, usa uniqueTotal para não inflar o total central.
+    const rawTotal = deCentavos(data.reduce((acc, curr) => acc + paraCentavos(curr.amount), 0))
+    const totalAmount = uniqueTotal !== undefined && paraCentavos(uniqueTotal) > 0 ? uniqueTotal : rawTotal
 
     const handleTagClick = (item: DistributionData) => {
         const params = new URLSearchParams()
-        
+
         if (item.id === 'others') {
-            params.append('has_tags', 'false')
+            params.append('without_tag', 'true')
         } else {
-            params.append('tag', item.id)
+            params.append('tagIds', item.id)
         }
-        
+
         if (month) params.append('month', month.toString())
         if (year) params.append('year', year.toString())
         if (startDate) params.append('startDate', startDate)
         if (endDate) params.append('endDate', endDate)
-        
+        params.append('date_basis', 'report_date')
+
         router.push(`/transacoes?${params.toString()}`)
     }
 

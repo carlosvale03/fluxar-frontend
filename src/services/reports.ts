@@ -90,6 +90,7 @@ export const getAdvancedCharts = async (period?: string): Promise<AdvancedCharts
         custom_monitoring: data.custom_monitoring,
         next_big_expense: data.next_big_expense,
         financial_freedom_projection: data.financial_freedom_projection || [],
+        future_commitment_radar: data.future_commitment_radar || [],
         fixed_vs_variable: data.fixed_vs_variable,
         daily_spending_report: data.daily_spending_report,
         risk_analysis: data.risk_analysis,

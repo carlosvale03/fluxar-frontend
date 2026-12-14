@@ -118,7 +118,8 @@ export function RumoScoreCard({
 
   const totalRotas = rotasOk + rotasPerto + rotasAcima
   const pctRotasOk = totalRotas > 0 ? Math.round((rotasOk / totalRotas) * 100) : 0
-  const pctLiquidez = Math.max(0, Math.min(100, Math.round(liquidez <= 1 ? liquidez * 100 : liquidez)))
+  const mesesLiquidez = Number.isFinite(liquidez) ? Math.max(0, liquidez) : 0
+  const pctLiquidez = Math.max(0, Math.min(100, Math.round((mesesLiquidez / 6) * 100)))
   const pctEconomia =
     typeof taxaEconomia === "number" && Number.isFinite(taxaEconomia)
       ? Math.max(0, Math.min(100, Math.round(taxaEconomia)))
@@ -247,7 +248,11 @@ export function RumoScoreCard({
             <LinhaDiagnostico
               icone={<Wallet className="h-3.5 w-3.5" />}
               rotulo="Liquidez"
-              valorTexto={temDadosNoMes ? `${pctLiquidez}%` : "Sem dados"}
+              valorTexto={
+                temDadosNoMes
+                  ? `${mesesLiquidez.toFixed(1).replace(".", ",")} ${mesesLiquidez === 1 ? "mês" : "meses"}`
+                  : "Sem dados"
+              }
               percentual={temDadosNoMes ? pctLiquidez : 0}
               corBarra="var(--az-info)"
             />

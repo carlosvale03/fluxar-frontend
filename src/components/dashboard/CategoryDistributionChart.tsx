@@ -54,25 +54,27 @@ export function CategoryDistributionChart({
     // CONTRATO-16: os valores chegam como texto; a soma é feita em centavos
     const totalAmount = deCentavos(data.reduce((acc, curr) => acc + paraCentavos(curr.amount), 0))
 
-    const handleCategoryClick = (item: DistributionData & { categoryId?: string; category_id?: string; name?: string; label?: string }) => {
+    const handleCategoryClick = (item: DistributionData & { categoryId?: string; category_id?: string | null; name?: string; label?: string }) => {
         const params = new URLSearchParams()
-        
+
         // Try to find a valid ID in various possible fields
         const categoryId = item.id || item.categoryId || item.category_id
         const categoryName = item.category_name || item.name || item.label
-        
+
         if (categoryId) {
             params.append('category', String(categoryId))
+        } else if (categoryName === "Sem Categoria") {
+            params.append('category', 'sem_categoria')
         } else if (categoryName) {
-            // Fallback to name search only if ID is absolutely missing
             params.append('search', categoryName)
         }
-        
+
         if (month) params.append('month', month.toString())
         if (year) params.append('year', year.toString())
         if (startDate) params.append('startDate', startDate)
         if (endDate) params.append('endDate', endDate)
-        
+        params.append('date_basis', 'report_date')
+
         router.push(`/transacoes?${params.toString()}`)
     }
 

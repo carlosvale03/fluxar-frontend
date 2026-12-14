@@ -144,11 +144,11 @@ describe("Gráfico por classe", () => {
     render(<ClassDistributionChart data={POR_CLASSE} startDate="2026-09-01" endDate="2026-09-30" />)
 
     await userEvent.click(linha("Essencial"))
-    expect(navegacao.push).toHaveBeenLastCalledWith("/transacoes?classId=ess&startDate=2026-09-01&endDate=2026-09-30")
+    expect(navegacao.push).toHaveBeenLastCalledWith("/transacoes?classId=ess&startDate=2026-09-01&endDate=2026-09-30&date_basis=report_date")
 
     await userEvent.click(linha("Sem classe"))
     expect(navegacao.push).toHaveBeenLastCalledWith(
-      "/transacoes?classId=sem_classe&startDate=2026-09-01&endDate=2026-09-30",
+      "/transacoes?classId=sem_classe&startDate=2026-09-01&endDate=2026-09-30&date_basis=report_date",
     )
   })
 
@@ -158,7 +158,7 @@ describe("Gráfico por classe", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Ver os lançamentos de Dispensável" }))
 
-    expect(navegacao.push).toHaveBeenLastCalledWith("/transacoes?classId=dis&startDate=2026-09-01&endDate=2026-09-30")
+    expect(navegacao.push).toHaveBeenLastCalledWith("/transacoes?classId=dis&startDate=2026-09-01&endDate=2026-09-30&date_basis=report_date")
     expect(r.getAdvancedCharts).not.toHaveBeenCalled()
   })
 
@@ -175,6 +175,6 @@ describe("Gráfico por classe", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Ver os lançamentos de Essencial" }))
 
     expect(screen.getByText("Saídas por classe")).toBeInTheDocument()
-    expect(navegacao.push).toHaveBeenLastCalledWith("/transacoes?classId=ess&startDate=2026-09-01&endDate=2026-09-30")
+    expect(navegacao.push).toHaveBeenLastCalledWith("/transacoes?classId=ess&startDate=2026-09-01&endDate=2026-09-30&date_basis=report_date")
   })
 })

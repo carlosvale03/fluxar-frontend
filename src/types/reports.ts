@@ -24,11 +24,25 @@ export interface DashboardReport {
         net_worth_breakdown: NetWorthBreakdown
         // null quando não há receitas no mês (REL-22)
         savings_rate: number | null
+        operational_surplus?: string
         saved_this_month: string
         total_liquid_balance: string
         total_investment_balance: string
         liquidity_ratio: number
         financial_score: number
+        health_confidence?: 'full' | 'partial'
+        score_breakdown?: {
+            savings_points: number
+            savings_max: number
+            liquidity_points: number
+            liquidity_max: number
+            budget_points: number
+            budget_max: number
+            budget_status: 'configured' | 'unconfigured'
+            over_limit_budgets: number
+            avg_monthly_expense: string
+            liquidity_basis: '3m_avg' | 'current_month'
+        }
     }
     budgets: {
         ok_count: number
@@ -89,6 +103,7 @@ export interface SimpleChartsReport {
     }[]
     expense_by_category: {
         id?: string
+        category_id?: string | null
         category_name: string
         amount: string
         color: string
@@ -96,6 +111,7 @@ export interface SimpleChartsReport {
     }[]
     income_by_category: {
         id?: string
+        category_id?: string | null
         category_name: string
         amount: string
         color: string
@@ -130,7 +146,9 @@ export interface AdvancedChartsReport {
     }[]
     investment_analysis?: {
         has_investments_account: boolean
+        active_accounts_count?: number
         total_invested: string
+        base_monthly_contribution?: string
         monthly_history: {
             month: string
             contribution: string
@@ -157,21 +175,37 @@ export interface AdvancedChartsReport {
         amount: string
         date: string
         category: string
+        source_type?: 'invoice' | 'recurring' | 'pending'
     } | null
     financial_freedom_projection?: {
         years: number
         label: string
         value: string
     }[]
+    future_commitment_radar?: {
+        month: string
+        label: string
+        invoices: string
+        recurring: string
+        pending: string
+        total_committed: string
+        expected_income: string
+        commitment_pct: number
+    }[]
     fixed_vs_variable?: {
         fixed: string
         variable: string
         total: string
+        basis?: 'expense_classes' | 'keywords'
+        is_historical_fallback?: boolean
     }
     daily_spending_report?: {
         safe_daily_spend: string
         remaining_days: number
         available_for_month: string
+        expected_income?: string
+        spent_this_month?: string
+        committed_this_month?: string
     }
     risk_analysis?: {
         level: 'Baixa' | 'Média' | 'Alta'
@@ -210,6 +244,8 @@ export interface TagDistributionReport {
         amount: string
         color: string
     }[]
+    unique_expense_total?: string
+    unique_income_total?: string
     period: {
         start_date: string
         end_date: string
@@ -230,11 +266,15 @@ export interface GrupoDeGastosPuxados {
     category_name: string
     color: string
     total: string
+    principals_total?: string
+    dependents_count?: number
     pulled: GastoPuxado[]
 }
 
 export interface GastosPuxadosReport {
     groups: GrupoDeGastosPuxados[]
+    total_pulled?: string
+    period_total_expense?: string
     period?: {
         start_date: string
         end_date: string
