@@ -142,62 +142,66 @@ export function SaudeFinanceiraHero({
 
             {/* Sobra Operacional e Liquidez (sem duplicações) */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
-              <div className="flex flex-col justify-between gap-3 rounded-lg border border-border p-4">
+              <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border p-4">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="label text-muted-foreground">Poder de aporte</span>
                       <HelpInfo topic="SAVINGS_RATE" />
                     </div>
                     {!isLoading && seloAporte && (
-                      <Badge variant={seloAporte.variante}>{seloAporte.rotulo}</Badge>
+                      <Badge variant={seloAporte.variante} className="shrink-0 whitespace-nowrap">
+                        {seloAporte.rotulo}
+                      </Badge>
                     )}
                   </div>
                   {isLoading ? (
                     <Skeleton className="h-8 w-28" />
                   ) : (
-                    <p className="value-l">{formatarTaxa(summary?.savings_rate)}</p>
+                    <p className="value-l whitespace-nowrap">{formatarTaxa(summary?.savings_rate)}</p>
                   )}
                 </div>
-                <div className="space-y-1 border-t border-border pt-2.5 text-xs text-muted-foreground">
+                <div className="space-y-1.5 border-t border-border pt-2.5 text-xs text-muted-foreground">
                   {summary?.operational_surplus !== undefined && (
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                       <span>Sobra operacional</span>
-                      <span className="font-mono font-medium text-foreground">
+                      <span className="whitespace-nowrap font-mono font-medium text-foreground">
                         {formatarMoeda(summary.operational_surplus)}
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                     <span>Guardado em reservas</span>
-                    <span className={cn("font-mono font-medium", guardadoCentavos > 0 ? "text-inflow" : "text-foreground")}>
+                    <span className={cn("whitespace-nowrap font-mono font-medium", guardadoCentavos > 0 ? "text-inflow" : "text-foreground")}>
                       {formatarMoeda(summary?.saved_this_month ?? "0")}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between gap-3 rounded-lg border border-border p-4">
+              <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border p-4">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="label text-muted-foreground">Reserva de emergência</span>
                       <HelpInfo topic="LIQUIDITY_RATIO" />
                     </div>
                     {!isLoading && seloReserva && (
-                      <Badge variant={seloReserva.variante}>{seloReserva.rotulo}</Badge>
+                      <Badge variant={seloReserva.variante} className="shrink-0 whitespace-nowrap">
+                        {seloReserva.rotulo}
+                      </Badge>
                     )}
                   </div>
                   {isLoading ? (
                     <Skeleton className="h-8 w-32" />
                   ) : (
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <p className="value-l">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <p className="value-l whitespace-nowrap">
                         {liquidezMeses.toFixed(1).replace(".", ",")} {liquidezMeses === 1 ? "mês" : "meses"}
                       </p>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
                         ({formatarMoeda(summary?.total_liquid_balance)})
                       </span>
                     </div>
@@ -212,9 +216,9 @@ export function SaudeFinanceiraHero({
                       transition={{ duration: reduced ? 0 : 0.6, ease: "easeOut" }}
                     />
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>Meta: 6,0 meses</span>
-                    <span>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                    <span className="whitespace-nowrap">Meta: 6,0 meses</span>
+                    <span className="whitespace-nowrap">
                       {breakdown?.liquidity_basis === "3m_avg"
                         ? `Média 3m: ${formatarMoeda(breakdown.avg_monthly_expense)}/mês`
                         : "Base: mês atual"}

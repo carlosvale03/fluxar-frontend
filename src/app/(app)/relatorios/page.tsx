@@ -532,7 +532,7 @@ export default function ReportsPage() {
                       <span className="text-xs text-muted-foreground">Prioridades identificadas pelo Zimi</span>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className={cn("grid grid-cols-1 gap-3", alertasZimi.length > 1 && "md:grid-cols-2")}>
                     {alertasZimi.map((alerta) => (
                       <div
                         key={alerta.titulo}
