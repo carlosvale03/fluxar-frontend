@@ -168,8 +168,8 @@ export function AplicacaoDoMes({
   onDesfazer,
 }: AplicacaoDoMesProps) {
   const previa = plano.apply_preview ?? { create: 0, update: 0 }
-  const pendentesRotas = previa.create + previa.update
-  const precisaAtualizar = plano.applied && plano.editable && pendentesRotas > 0
+  const pendentesRotas = plano.applied ? previa.create : previa.create + previa.update
+  const precisaAtualizar = plano.applied && plano.editable && previa.create > 0
   const entradas = plano.incomes ?? []
   const pendentes = entradas.filter(aDividir)
   // AD-066: a entrada que já está numa conta do pote dela aparece como "Já

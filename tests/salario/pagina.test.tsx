@@ -186,10 +186,16 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
   it('o Zimi copiloto destaca a próxima ação única em ouro e abre a revisão ao dividir', async () => {
     const { unmount } = render(<SalarioPage />)
     const quadro = await screen.findByRole("region", { name: "Quadro da partilha" })
-    expect(within(quadro).getByRole("button", { name: "Aplicar nas Rotas" })).toHaveClass("bg-gold")
+    expect(await within(quadro).findByRole("button", { name: "Aplicar nas Rotas" })).toHaveClass("bg-gold")
     unmount()
 
-    comRespostas({ mes: planoDoMes({ applied: true, applied_at: "2026-11-01T10:00:00-03:00" }) })
+    comRespostas({
+      mes: planoDoMes({
+        applied: true,
+        applied_at: "2026-11-01T10:00:00-03:00",
+        apply_preview: { create: 0, update: 3 },
+      }),
+    })
     render(<SalarioPage />)
     const quadroAplicado = await screen.findByRole("region", { name: "Quadro da partilha" })
     const dividir = await within(quadroAplicado).findByRole("button", { name: "Dividir Salário de outubro" })
@@ -200,6 +206,25 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
     await vi.waitFor(() =>
       expect(post).toHaveBeenCalledWith("/salary/divisions/preview/", { receipt: "rec-1", auto_suggest_outflows: true }),
     )
+  })
+
+  it("com valor esperado informado (sem sugestão), Zimi abre escolha manual em vez de confirmar sugeridas", async () => {
+    comRespostas({
+      mes: planoDoMes({
+        total: "3500.00",
+        total_origin: "informado",
+        incomes: [],
+        incomes_confirmed: false,
+        suggested_income_ids: [],
+      }),
+    })
+    render(<SalarioPage />)
+    const quadro = await screen.findByRole("region", { name: "Quadro da partilha" })
+    const botao = await within(quadro).findByRole("button", { name: "Escolher entradas" })
+    await userEvent.click(botao)
+
+    expect(await screen.findByRole("dialog", { name: "Entradas de novembro" })).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalledWith("/salary/month-plan/incomes/confirm-suggested/", expect.anything())
   })
 
   it("com movimento reduzido, nada é animado", async () => {

@@ -341,7 +341,11 @@ export function GestaoDoSalario() {
       const novo = await salarioService.confirmarEntradasSugeridas(mes)
       setPlanoDoMes(novo)
       setEtapaManual(null)
-      toast.success("Entradas confirmadas.")
+      if (novo.incomes_confirmed) {
+        toast.success("Entradas confirmadas.")
+      } else {
+        setEntradasAbertas(true)
+      }
     } catch (erro) {
       tratarErro(erro, { mensagemPadrao: "Não foi possível confirmar as entradas sugeridas. Tente de novo." })
     } finally {

@@ -42,7 +42,7 @@ const SAIDAS_COBRIRAM = "Nenhuma transferência a fazer: as saídas já cobriram
 // SALARIO-74: a recusa do backend quando o total da revisão mudou
 const DIVISAO_MUDOU = "A divisão mudou desde a revisão. Confira de novo antes de gerar."
 // AD-065: a recusa da repartição que passa do valor da saída
-const SOMA_ACIMA = "A soma das partes passa do valor da saída."
+const SOMA_ACIMA = "A soma dos potes passa do valor da saída."
 
 // AD-065: uma linha da repartição em edição; `amount` é o texto decimal do
 // MoneyInput ("400.00") ou vazio
@@ -361,7 +361,14 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
     setGerando(true)
     try {
       const { ajustes, escolhas: saidas } = aplicado.current
-      const divisao = await salarioService.gerar(id, chaveDaTentativa.current, ajustes, saidas, revisao?.total)
+      const divisao = await salarioService.gerar(
+        id,
+        chaveDaTentativa.current,
+        ajustes,
+        saidas,
+        revisao?.total,
+        revisao?.plan_updated_at,
+      )
       // Com outro recebimento aberto, só as listas da página são relidas
       if (recebimentoAberto.current === id) {
         setResultado(divisao)
@@ -373,11 +380,12 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
       // a divisão já gravada, sem gerar em dobro
       if (recebimentoAberto.current !== id) return
       tratarErro(erro, { mensagemPadrao: "Não foi possível gerar os lançamentos da divisão. Tente de novo." })
-      // SALARIO-74: a divisão mudou desde a revisão (uma saída nova, o plano
-      // editado em outra aba); a revisão é refeita com as mesmas escolhas e
-      // pede a marcação de novo
-      const resposta = (erro as { response?: { status?: number; data?: { detail?: unknown } } } | null)?.response
-      if (resposta?.status === 400 && resposta.data?.detail === DIVISAO_MUDOU) {
+      // SALARIO-74 e race de plano: a divisão ou o plano mudou desde a revisão;
+      // refaz a prévia com as mesmas escolhas e pede a marcação de novo
+      const resposta = (erro as { response?: { status?: number; data?: { detail?: unknown; code?: unknown } } } | null)?.response
+      const divisaoMudou = resposta?.status === 400 && resposta.data?.detail === DIVISAO_MUDOU
+      const planoMudou = resposta?.status === 409 && resposta.data?.code === "plan_changed"
+      if (divisaoMudou || planoMudou) {
         setConfirmado(false)
         void recalcular({})
       }

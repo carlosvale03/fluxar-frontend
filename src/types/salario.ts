@@ -161,6 +161,7 @@ export interface RevisaoDaDivisao {
   total: string
   free: string
   date: string
+  plan_updated_at?: string | null
 }
 
 // Ajustes da revisão: id da parte para o valor ("450.00")

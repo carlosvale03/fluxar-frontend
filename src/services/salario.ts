@@ -86,12 +86,14 @@ export const salarioService = {
     adjustments?: AjustesDaDivisao,
     outflows?: SaidasDaDivisao,
     expectedTotal?: string,
+    planUpdatedAt?: string | null,
   ) => {
     const response = await api.post<DivisaoDoSalario>("/salary/divisions/", {
       receipt,
       idempotency_key: idempotencyKey,
       ...opcionais(adjustments, outflows),
       ...(expectedTotal !== undefined ? { expected_total: expectedTotal } : {}),
+      ...(planUpdatedAt ? { plan_updated_at: planUpdatedAt } : {}),
     })
     return response.data
   },

@@ -474,7 +474,7 @@ describe("Repartição de uma saída entre potes", { timeout: 15000 }, () => {
 
     await digitar(janela, "Valor no pote 2 de Mercado", "5000")
 
-    expect(within(reparticao(janela)).getByRole("alert")).toHaveTextContent("A soma das partes passa do valor da saída.")
+    expect(within(reparticao(janela)).getByRole("alert")).toHaveTextContent("A soma dos potes passa do valor da saída.")
     expect(reparticao(janela)).toHaveTextContent("Repartido R$ 150,00 de R$ 130,00")
     expect(reparticao(janela)).not.toHaveTextContent("Não descontado")
     expect(within(janela).getByRole("textbox", { name: "Valor no pote 2 de Mercado" })).toHaveAttribute("aria-invalid", "true")

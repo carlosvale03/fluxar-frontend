@@ -60,10 +60,10 @@ export function QuadroDoMes({
 
   if (temPlano === null) {
     return (
-      <section aria-label="Quadro da partilha" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div aria-busy="true" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Skeleton className="h-44 w-full rounded-2xl lg:col-span-8" />
         <Skeleton className="h-44 w-full rounded-2xl lg:col-span-4" />
-      </section>
+      </div>
     )
   }
 
@@ -94,7 +94,13 @@ export function QuadroDoMes({
   const entradasPendentes = entradas.filter(aDividir)
   const potesAcima = potes.filter((p) => p.excess !== null && paraCentavos(p.excess) > 0)
   const confirmadas = comMes ? entradasConfirmadas(comMes) : false
-  const rotasPendentes = (comMes?.apply_preview?.create ?? 0) + (comMes?.apply_preview?.update ?? 0)
+  const temSugestaoEntradas =
+    comMes !== null && (comMes.total_origin === "sugestao" || (comMes.suggested_income_ids?.length ?? 0) > 0)
+  const rotasPendentes = comMes
+    ? comMes.applied
+      ? (comMes.apply_preview?.create ?? 0)
+      : (comMes.apply_preview?.create ?? 0) + (comMes.apply_preview?.update ?? 0)
+    : 0
   const transferidoSemVinculo = comMes?.unlinked_transferred ? paraCentavos(comMes.unlinked_transferred) : 0
 
   const leituraZimi = ((): LeituraZimiPartilha => {
@@ -134,13 +140,25 @@ export function QuadroDoMes({
     }
 
     if (!confirmadas && comMes.editable) {
+      if (temSugestaoEntradas) {
+        return {
+          estado: "analisando",
+          titulo: "Entradas encontradas",
+          fala: "Confira se essas receitas formam o seu salário deste mês.",
+          acao: {
+            rotulo: "Confirmar entradas",
+            onClick: onConfirmarSugeridas ?? onConfirmarEntradas,
+            primaria: true,
+          },
+        }
+      }
       return {
         estado: "analisando",
-        titulo: "Entradas encontradas",
-        fala: "Confira se essas receitas formam o seu salário deste mês.",
+        titulo: "Entradas pendentes",
+        fala: "Quando as receitas deste mês caírem na conta, marque quais compõem o salário.",
         acao: {
-          rotulo: "Confirmar entradas",
-          onClick: onConfirmarSugeridas ?? onConfirmarEntradas,
+          rotulo: "Escolher entradas",
+          onClick: onConfirmarEntradas,
           primaria: true,
         },
       }

@@ -84,11 +84,16 @@ describe("Aplicação do mês", () => {
     expect(toast.success).toHaveBeenCalledWith("Plano aplicado nas Rotas.")
   })
 
-  it("já aplicado com mudanças pendentes mostra Atualizar Rotas (N)", () => {
-    mostrar(planoDoMes({ applied: true, apply_preview: { create: 2, update: 1 } }))
+  it("já aplicado com update > 0 e create === 0 continua Aplicado; com create > 0 mostra Atualizar Rotas (N)", () => {
+    const { unmount } = mostrar(planoDoMes({ applied: true, apply_preview: { create: 0, update: 3 } }))
+    expect(rotas()).toHaveAttribute("data-acao-estado", "feita")
+    expect(within(rotas()).getByRole("status")).toHaveTextContent("Aplicado")
+    expect(within(rotas()).queryByRole("button", { name: /Atualizar Rotas/ })).not.toBeInTheDocument()
+    unmount()
 
+    mostrar(planoDoMes({ applied: true, apply_preview: { create: 2, update: 3 } }))
     expect(rotas()).toHaveAttribute("data-acao-estado", "a-fazer")
-    expect(within(rotas()).getByRole("button", { name: "Atualizar Rotas (3)" })).toBeInTheDocument()
+    expect(within(rotas()).getByRole("button", { name: "Atualizar Rotas (2)" })).toBeInTheDocument()
   })
 
   it("aplicado, mostra o selo com a data; o pulso só logo depois de aplicar", () => {
