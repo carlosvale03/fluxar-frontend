@@ -22,11 +22,13 @@ import { FluxoDoSalario } from "@/components/salario/FluxoDoSalario"
 import { GastoPlanejadoForm } from "@/components/salario/GastoPlanejadoForm"
 import { ETAPAS_DO_FLUXO, IndicadorDeEtapas, etapasDoFluxo } from "@/components/salario/IndicadorDeEtapas"
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
+import { PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { PotesDoMes, categoriasDoMes } from "@/components/salario/PotesDoMes"
 import { QuadroDoMes } from "@/components/salario/QuadroDoMes"
 import { ReceitasDoSalario } from "@/components/salario/ReceitasDoSalario"
 import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
 import { RevisaoDaDivisao } from "@/components/salario/RevisaoDaDivisao"
+import { SugestaoDoZimi } from "@/components/salario/SugestaoDoZimi"
 import { TotalDoMes } from "@/components/salario/TotalDoMes"
 import { WizardDePrimeiroUso } from "@/components/salario/WizardDePrimeiroUso"
 import { usePlan } from "@/hooks/use-plan"
@@ -121,6 +123,7 @@ export function GestaoDoSalario() {
   const [versaoDoEditor, setVersaoDoEditor] = useState(0)
   const [destinoEmFoco, setDestinoEmFoco] = useState<number | null>(null)
   const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null)
+  const [sobMedidaTrocaDisponivel, setSobMedidaTrocaDisponivel] = useState(false)
 
   // O plano do mês (etapas 2 a 4)
   const [planoDoMes, setPlanoDoMes] = useState<PlanoDoMes | null>(null)
@@ -206,7 +209,10 @@ export function GestaoDoSalario() {
   async function carregarMes(alvo: MesDoPlano | null) {
     const numero = ++pedido.current
     try {
-      const lido = await salarioService.getPlanoDoMes(alvo ?? undefined, { incluirDesfaziveis: true })
+      const lido = await salarioService.getPlanoDoMes(alvo ?? undefined, {
+        incluirDesfaziveis: true,
+        incluirInsights: true,
+      })
       if (numero !== pedido.current || typeof lido?.year !== "number") return
       setPlanoDoMes(lido)
       setMes({ year: lido.year, month: lido.month })
@@ -281,10 +287,14 @@ export function GestaoDoSalario() {
     void carregarRecentes()
   }
 
-  function planoSalvo(salvo: PlanoDoSalario) {
+  function planoSalvo(salvo: PlanoDoSalario, mesAtualizado?: PlanoDoMes) {
     abrirPlano(salvo)
     setEtapaManual(null)
-    recarregarMes()
+    if (mesAtualizado) {
+      setPlanoDoMes(mesAtualizado)
+    } else {
+      recarregarMes()
+    }
     if (salvo.has_plan && dividirDepois) {
       setRevisando(dividirDepois)
       setDividirDepois(null)
@@ -314,12 +324,21 @@ export function GestaoDoSalario() {
     setVersaoDoEditor((v) => v + 1)
   }
 
+  const ajustarSobMedidaNoEditor = (partesSugeridas: ParteInicial[]) => {
+    setPartesDoEditor(partesSugeridas)
+    setModeloEscolhido("sob_medida")
+    setDestinoEmFoco(null)
+    setTelaDoPlano("editor")
+    setVersaoDoEditor((v) => v + 1)
+  }
+
   const abrirGasto = (gasto: GastoPlanejado | null) => {
     setGastoEmFoco(gasto)
     setGastoAberto(true)
   }
 
   const modeloDoPlanoSalvo = plano?.has_plan ? modeloCorrespondente(plano.parts, modelos) : null
+  const codigoDoModeloAtivo = plano?.plan_origin === "SMART" ? "sob_medida" : modeloDoPlanoSalvo?.code
   const temPlano = plano ? plano.has_plan : null
   const comMes = temPlano && !travado && planoDoMes?.has_plan && mes ? planoDoMes : null
   const etapas = etapasDoFluxo(temPlano, travado ? null : planoDoMes)
@@ -462,6 +481,40 @@ export function GestaoDoSalario() {
               />
             )}
 
+            {comMes?.insights?.top_insight && mes && (
+              <SugestaoDoZimi
+                insight={comMes.insights.top_insight}
+                mes={mes}
+                editavel={comMes.editable}
+                onAplicado={(resposta) => {
+                  if (resposta.plan) abrirPlano(resposta.plan)
+                  if (resposta.month_plan) {
+                    setPlanoDoMes({
+                      ...resposta.month_plan,
+                      ...(resposta.insights ? { insights: resposta.insights } : {}),
+                    })
+                  } else {
+                    recarregarMes()
+                  }
+                }}
+                onDispensado={(resposta) => {
+                  setPlanoDoMes((atualPlano) =>
+                    atualPlano
+                      ? {
+                          ...atualPlano,
+                          insights: resposta.insights ?? {
+                            fresh_start_hint: false,
+                            count: 0,
+                            top_insight: null,
+                            items: [],
+                          },
+                        }
+                      : atualPlano,
+                  )
+                }}
+              />
+            )}
+
             <IndicadorDeEtapas
               etapas={etapas}
               etapaAtiva={etapaAtiva}
@@ -529,26 +582,43 @@ export function GestaoDoSalario() {
                 ) : telaDoPlano === "resumo" ? (
                   <ResumoDoPlano
                     partes={plano.parts}
-                    codigoDoModelo={modeloDoPlanoSalvo?.code}
+                    codigoDoModelo={codigoDoModeloAtivo}
+                    origemDoPlano={plano.plan_origin}
+                    ritmoDoPlano={plano.pace}
                     salarioDoMes={salarioDoMes}
                     mediaDoSalario={referencias?.history.salary_average}
                     onEscolherDestino={editarPlano}
                   />
                 ) : telaDoPlano === "escolha" ? (
-                  <EscolhaDoModelo
-                    modelos={modelos}
-                    referencias={referencias}
-                    onEscolher={escolherModelo}
-                    onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
-                    temPlanoSalvo={plano.has_plan}
-                    temDivisoesAtivas={comMes?.has_active_divisions}
-                  />
+                  <div className="space-y-4">
+                    <PlanoSobMedida
+                      contas={contas}
+                      mes={mes}
+                      temPlanoSalvo={plano.has_plan}
+                      temDivisoesAtivas={comMes?.has_active_divisions}
+                      onAplicado={(resposta) => planoSalvo(resposta.plan, resposta.month_plan)}
+                      onAjustarNoEditor={ajustarSobMedidaNoEditor}
+                      onDisponibilidadeChange={setSobMedidaTrocaDisponivel}
+                      onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+                    />
+                    <EscolhaDoModelo
+                      modelos={modelos}
+                      referencias={referencias}
+                      onEscolher={escolherModelo}
+                      onCancelar={
+                        plano.has_plan && !sobMedidaTrocaDisponivel ? () => abrirPlano(plano) : undefined
+                      }
+                      temPlanoSalvo={plano.has_plan}
+                      temDivisoesAtivas={comMes?.has_active_divisions}
+                      colapsavel={sobMedidaTrocaDisponivel}
+                    />
+                  </div>
                 ) : (
                   <EditorDoPlano
                     key={versaoDoEditor}
                     partesIniciais={partesDoEditor}
                     focarDestino={destinoEmFoco}
-                    codigoDoModelo={modeloEscolhido ?? modeloDoPlanoSalvo?.code}
+                    codigoDoModelo={modeloEscolhido ?? codigoDoModeloAtivo}
                     temDivisoesAtivas={comMes?.has_active_divisions}
                     contas={contas}
                     metas={metas}
@@ -642,7 +712,7 @@ export function GestaoDoSalario() {
                   plano={comMes}
                   mes={mes}
                   partesDoPlano={plano.parts}
-                  codigoDoModelo={modeloDoPlanoSalvo?.code}
+                  codigoDoModelo={codigoDoModeloAtivo}
                   contasBancarias={contas}
                   onPlano={setPlanoDoMes}
                   onMudou={recarregarMes}
