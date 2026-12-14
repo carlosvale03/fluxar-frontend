@@ -131,6 +131,7 @@ export function PlanoSobMedida({
   const idRitmo = useId()
   const pedidoRef = useRef(0)
   const montadoRef = useRef(false)
+  const ultimoSalarioEnviadoRef = useRef<string | undefined>(undefined)
   const callbackDisponibilidadeRef = useRef(onDisponibilidadeChange)
   callbackDisponibilidadeRef.current = onDisponibilidadeChange
 
@@ -146,6 +147,7 @@ export function PlanoSobMedida({
     inicial = false,
   ) => {
     const seq = ++pedidoRef.current
+    ultimoSalarioEnviadoRef.current = parametros.monthly_income
     if (inicial) setCarregandoInicial(true)
     else setAtualizando(true)
 
@@ -169,6 +171,7 @@ export function PlanoSobMedida({
       callbackDisponibilidadeRef.current?.(true)
 
       if (!usaSalarioExterno && !salarioInternoTocado && resposta.diagnosis.monthly_income) {
+        ultimoSalarioEnviadoRef.current = resposta.diagnosis.monthly_income
         setSalarioInterno(resposta.diagnosis.monthly_income)
       }
       if (parametros.cold_start && resposta.parts.length > 0) {
@@ -198,9 +201,11 @@ export function PlanoSobMedida({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Recalcula ao alterar salário (debounce 350ms)
+  // Recalcula ao alterar salário (debounce 350ms), sem repetir quando preenchido pela carga inicial
   useEffect(() => {
     if (!montadoRef.current || carregandoInicial || indisponivel || !previa) return
+    if (salarioValido === ultimoSalarioEnviadoRef.current) return
+    if (!usaSalarioExterno && !salarioInternoTocado) return
     const aguardandoColdStart = previa.needs_cold_start && !respostasCompletas(respostas)
     if (aguardandoColdStart) return
 

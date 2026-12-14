@@ -123,7 +123,7 @@ export function GestaoDoSalario() {
   const [versaoDoEditor, setVersaoDoEditor] = useState(0)
   const [destinoEmFoco, setDestinoEmFoco] = useState<number | null>(null)
   const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null)
-  const [sobMedidaTrocaDisponivel, setSobMedidaTrocaDisponivel] = useState(false)
+  const [estadoSobMedidaTroca, setEstadoSobMedidaTroca] = useState<"carregando" | "disponivel" | "indisponivel">("carregando")
 
   // O plano do mês (etapas 2 a 4)
   const [planoDoMes, setPlanoDoMes] = useState<PlanoDoMes | null>(null)
@@ -598,20 +598,26 @@ export function GestaoDoSalario() {
                       temDivisoesAtivas={comMes?.has_active_divisions}
                       onAplicado={(resposta) => planoSalvo(resposta.plan, resposta.month_plan)}
                       onAjustarNoEditor={ajustarSobMedidaNoEditor}
-                      onDisponibilidadeChange={setSobMedidaTrocaDisponivel}
+                      onDisponibilidadeChange={(disponivel) =>
+                        setEstadoSobMedidaTroca(disponivel ? "disponivel" : "indisponivel")
+                      }
                       onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
                     />
-                    <EscolhaDoModelo
-                      modelos={modelos}
-                      referencias={referencias}
-                      onEscolher={escolherModelo}
-                      onCancelar={
-                        plano.has_plan && !sobMedidaTrocaDisponivel ? () => abrirPlano(plano) : undefined
-                      }
-                      temPlanoSalvo={plano.has_plan}
-                      temDivisoesAtivas={comMes?.has_active_divisions}
-                      colapsavel={sobMedidaTrocaDisponivel}
-                    />
+                    {estadoSobMedidaTroca !== "carregando" && (
+                      <EscolhaDoModelo
+                        modelos={modelos}
+                        referencias={referencias}
+                        onEscolher={escolherModelo}
+                        onCancelar={
+                          plano.has_plan && estadoSobMedidaTroca !== "disponivel"
+                            ? () => abrirPlano(plano)
+                            : undefined
+                        }
+                        temPlanoSalvo={plano.has_plan}
+                        temDivisoesAtivas={comMes?.has_active_divisions}
+                        colapsavel={estadoSobMedidaTroca === "disponivel"}
+                      />
+                    )}
                   </div>
                 ) : (
                   <EditorDoPlano

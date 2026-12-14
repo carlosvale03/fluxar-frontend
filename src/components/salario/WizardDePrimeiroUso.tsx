@@ -63,7 +63,9 @@ export function WizardDePrimeiroUso({
   const [modeloSelecionado, setModeloSelecionado] = useState<ModeloDeDivisao | null>(null)
   const [partes, setPartes] = useState<ParteInicial[]>([])
   const [versaoEditor, setVersaoEditor] = useState(0)
-  const [sobMedidaDisponivel, setSobMedidaDisponivel] = useState(false)
+  // Inicia recolhido enquanto o PlanoSobMedida carrega para evitar salto visual
+  const [estadoSobMedida, setEstadoSobMedida] = useState<"carregando" | "disponivel" | "indisponivel">("carregando")
+  const sobMedidaVisivel = estadoSobMedida !== "indisponivel"
 
   const salarioEfetivo = salarioTocado ? salarioDigitado : salarioDigitado || sugestaoInicial
   const salarioCentavos = salarioEfetivo ? paraCentavos(salarioEfetivo) : null
@@ -129,7 +131,7 @@ export function WizardDePrimeiroUso({
           {/* Salário base opcional que alimenta tanto o Plano Sob Medida quanto os modelos clássicos */}
           <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/80 bg-card p-4 sm:flex-row sm:items-center sm:px-6 sm:py-4">
             <div className="flex items-start gap-3">
-              {!sobMedidaDisponivel && (
+              {!sobMedidaVisivel && (
                 <div className="shrink-0">
                   <Zimi estado="boas-vindas" tamanho={48} interativo ignorarPreferencia />
                 </div>
@@ -172,20 +174,23 @@ export function WizardDePrimeiroUso({
             salarioExterno={salarioEfetivo}
             onAplicado={(resposta) => onSalvo(resposta.plan, resposta.month_plan)}
             onAjustarNoEditor={ajustarSobMedida}
-            onDisponibilidadeChange={setSobMedidaDisponivel}
+            onDisponibilidadeChange={(disponivel) =>
+              setEstadoSobMedida(disponivel ? "disponivel" : "indisponivel")
+            }
           />
 
-          {modelos === null ? (
-            <Skeleton className="h-44 w-full rounded-xl" />
-          ) : (
-            <EscolhaDoModelo
-              modelos={modelos}
-              referencias={referencias}
-              onEscolher={escolherModelo}
-              salarioBaseCentavos={salarioCentavos}
-              colapsavel={sobMedidaDisponivel}
-            />
-          )}
+          {estadoSobMedida !== "carregando" &&
+            (modelos === null ? (
+              <Skeleton className="h-44 w-full rounded-xl" />
+            ) : (
+              <EscolhaDoModelo
+                modelos={modelos}
+                referencias={referencias}
+                onEscolher={escolherModelo}
+                salarioBaseCentavos={salarioCentavos}
+                colapsavel={estadoSobMedida === "disponivel"}
+              />
+            ))}
         </div>
       )}
 

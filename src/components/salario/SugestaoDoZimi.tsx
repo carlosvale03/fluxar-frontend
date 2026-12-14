@@ -233,7 +233,7 @@ export function SugestaoDoZimi({
               ))}
             </ul>
 
-            {insight.supports_scope && editavel && (
+            {insight.supports_scope && editavel ? (
               <div className="space-y-1.5">
                 <p id={idEscopo} className="text-[13px] font-medium text-fg-secondary">
                   Onde aplicar este ajuste
@@ -282,6 +282,10 @@ export function SugestaoDoZimi({
                   })}
                 </div>
               </div>
+            ) : (
+              <p className="text-[13px] text-fg-secondary">
+                Atualiza o seu plano de divisão a partir de agora, sem mexer em divisões já feitas nem em meses passados.
+              </p>
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">

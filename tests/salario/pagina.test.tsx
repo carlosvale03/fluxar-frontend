@@ -161,7 +161,7 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
     render(<SalarioPage />)
 
     expect(await screen.findByRole("region", { name: "Configuração inicial da partilha" })).toBeInTheDocument()
-    expect(screen.getByRole("region", { name: "Escolha do modelo" })).toBeInTheDocument()
+    expect(await screen.findByRole("region", { name: "Escolha do modelo" })).toBeInTheDocument()
     expect(screen.getByLabelText("Quanto você ganha (opcional)")).toBeInTheDocument()
     expect(screen.queryByRole("navigation", { name: "Etapas do mês" })).not.toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "Resumo do mês" })).not.toBeInTheDocument()

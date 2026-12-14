@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { PoteDoMes } from "@/components/salario/PoteDoMes"
 import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
+import { SobreAParte } from "@/components/salario/SobreOModelo"
 import { SugestaoDoZimi } from "@/components/salario/SugestaoDoZimi"
 import { api } from "@/services/apiClient"
 import type { Account } from "@/types/accounts"
@@ -422,6 +423,28 @@ describe("SugestaoDoZimi", () => {
     expect(lista).toHaveTextContent("Novo pote")
     expect(lista).toHaveTextContent("Meta Viagem")
     expect(screen.queryByRole("radiogroup", { name: "Onde aplicar este ajuste" })).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Atualiza o seu plano de divisão a partir de agora, sem mexer em divisões já feitas nem em meses passados.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it("não repete a chamada de prévia após preencher o salário retornado na carga inicial", async () => {
+    post.mockImplementation((() => resposta(previaHistorico())) as typeof api.post)
+
+    render(
+      <PlanoSobMedida
+        contas={CONTAS as Account[]}
+        onAplicado={vi.fn()}
+        onAjustarNoEditor={vi.fn()}
+      />,
+    )
+
+    await screen.findByRole("list", { name: "Diagnóstico do seu histórico" })
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    const chamadasPrevia = post.mock.calls.filter(([url]) => url === "/salary/smart-plan/preview/")
+    expect(chamadasPrevia).toHaveLength(1)
   })
 })
 
@@ -536,5 +559,14 @@ describe("Aderência em PoteDoMes e ResumoDoPlano sob medida", () => {
 
     expect(screen.getByText("Sob medida · Ritmo Equilibrado")).toBeInTheDocument()
     expect(screen.getByText(/Despesas recorrentes e obrigatórias do mês/)).toBeInTheDocument()
+  })
+
+  it("SobreAParte não exibe percentual vazio para potes do modelo Sob medida", async () => {
+    render(<SobreAParte nome="Contas fixas" codigoDoModelo="sob_medida" />)
+
+    await userEvent.click(screen.getByRole("button", { name: "O que é Contas fixas" }))
+    const popover = await screen.findByText("Pote do modelo Sob medida.")
+    expect(popover).toBeInTheDocument()
+    expect(popover.textContent).not.toContain("com %")
   })
 })
