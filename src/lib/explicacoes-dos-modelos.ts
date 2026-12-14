@@ -101,9 +101,19 @@ export const EXPLICACOES_DOS_MODELOS: Record<string, ExplicacaoDoModelo> = {
     descricao: "Potes montados a partir da sua rotina real de gastos, reserva e destinos ativos.",
     partes: [
       {
+        nome: "Compromissos do mês",
+        percentual: "",
+        significado: "Separa contas essenciais, faturas e despesas recorrentes com margem de segurança para não faltar no mês.",
+      },
+      {
         nome: "Contas fixas",
         percentual: "",
         significado: "Despesas recorrentes e obrigatórias do mês: moradia, contas da casa, saúde e compromissos fixos.",
+      },
+      {
+        nome: "Livre para gastar",
+        percentual: "",
+        significado: "Dinheiro livre na conta após separar contas e reservas: se está aqui, pode gastar sem culpa e fechar o mês no azul.",
       },
       {
         nome: "Dia a dia",
