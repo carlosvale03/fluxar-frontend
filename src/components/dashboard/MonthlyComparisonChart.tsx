@@ -169,7 +169,7 @@ export function MonthlyComparisonChart({
       yAxis: baseAxisY,
       series: [
         {
-          name: "Saldo",
+          name: "Saldo do mês",
           type: "line",
           smooth: 0.35,
           symbol: "circle",
@@ -214,7 +214,7 @@ export function MonthlyComparisonChart({
                 <ItemDaLegenda cor={COR_DE_SAIDA} rotulo="Saídas" />
               </>
             ) : (
-              <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo" />
+              <ItemDaLegenda cor={COR_DO_REAL} rotulo="Saldo do mês" />
             )}
           </div>
         )}

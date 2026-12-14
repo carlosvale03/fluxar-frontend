@@ -52,6 +52,7 @@ export function ClassDistributionChart({ data, isLoading, startDate, endDate, cl
     params.append("classId", item.class_id ?? VALOR_SEM_CLASSE)
     if (startDate) params.append("startDate", startDate)
     if (endDate) params.append("endDate", endDate)
+    params.append("date_basis", "report_date")
     router.push(`/transacoes?${params.toString()}`)
   }
 

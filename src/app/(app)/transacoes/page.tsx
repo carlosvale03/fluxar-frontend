@@ -253,6 +253,14 @@ export default function TransactionsPage() {
   const searchParams = useSearchParams()
   const searchParam = searchParams.get("search")
   const categoryParam = searchParams.get("category")
+  const categoryIdParams = searchParams.getAll("categoryId")
+  const tagIdParams = [...searchParams.getAll("tagIds"), ...searchParams.getAll("tag")].filter(Boolean)
+  const withoutTagParam = searchParams.get("without_tag") === "true" || searchParams.get("has_tags") === "false"
+  const linkedParam = searchParams.get("linked") === "true"
+  const dateBasisParam = searchParams.get("date_basis") === "report_date" ? "report_date" : undefined
+  const statusParam = searchParams.get("status") === "PENDING" || searchParams.get("status") === "COMPLETED"
+      ? (searchParams.get("status") as "PENDING" | "COMPLETED")
+      : undefined
   const monthParam = searchParams.get("month")
   const yearParam = searchParams.get("year")
   const startDateParam = searchParams.get("startDate")
@@ -320,15 +328,22 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState(searchParam || "")
   // CONTRATO-08: o texto que vai para a API, 300 ms depois da última tecla
   const [buscaComEspera, setBuscaComEspera] = useState(searchParam || "")
+  const initialCategories = categoryIdParams.length > 0 ? categoryIdParams : (categoryParam ? [categoryParam] : [])
+
   // Initialize filters based on default Period (Month) or URL params
   const [filters, setFilters] = useState<FilterState>({
       startDate: startDateParam ? parseISO(startDateParam) : startOfMonth(initialDate),
       endDate: endDateParam ? parseISO(endDateParam) : endOfMonth(initialDate),
       type: "ALL",
-      categoryIds: categoryParam ? [categoryParam] : [],
+      categoryIds: initialCategories,
       accountId: "ALL",
       // CLASSE-33: o clique no gráfico por classe abre a lista com classId
-      classIds: searchParams.getAll("classId")
+      classIds: searchParams.getAll("classId"),
+      tagIds: tagIdParams,
+      without_tag: withoutTagParam,
+      linked: linkedParam,
+      date_basis: dateBasisParam,
+      status: statusParam,
   })
 
   // Period View State
@@ -384,9 +399,31 @@ export default function TransactionsPage() {
   // Handle URL parameter changes after initial mount
   useEffect(() => {
       const category = searchParams.get("category")
+      const urlCategoryIds = searchParams.getAll("categoryId").filter(Boolean)
+      const urlTagIds = [...searchParams.getAll("tagIds"), ...searchParams.getAll("tag")].filter(Boolean)
+      const urlClassIds = searchParams.getAll("classId").filter(Boolean)
+      const urlWithoutTag = searchParams.get("without_tag") === "true" || searchParams.get("has_tags") === "false"
+      const urlLinked = searchParams.get("linked") === "true"
+      const urlDateBasis = searchParams.get("date_basis") === "report_date" ? "report_date" : undefined
+      const urlStatusRaw = searchParams.get("status")
+      const urlStatus = urlStatusRaw === "PENDING" || urlStatusRaw === "COMPLETED" ? urlStatusRaw : undefined
       const searchVal = searchParams.get("search")
 
-      if (category && categories.length > 0) {
+      if (urlTagIds.length > 0 || urlWithoutTag || urlLinked || urlDateBasis || urlStatus || urlCategoryIds.length > 0 || urlClassIds.length > 0) {
+          setFilters(prev => ({
+              ...prev,
+              ...(urlCategoryIds.length > 0 ? { categoryIds: urlCategoryIds } : {}),
+              ...(urlClassIds.length > 0 ? { classIds: urlClassIds } : {}),
+              ...(urlTagIds.length > 0 ? { tagIds: urlTagIds } : {}),
+              without_tag: urlWithoutTag,
+              linked: urlLinked,
+              date_basis: urlDateBasis,
+              status: urlStatus,
+          }))
+          setPage(1)
+      }
+
+      if (category && (category === "sem_categoria" || categories.length > 0)) {
           setFilters(prev => ({
               ...prev,
               categoryIds: [category]
@@ -473,6 +510,9 @@ export default function TransactionsPage() {
       if (filters.accountId && filters.accountId !== 'ALL') params.append('accountId', filters.accountId)
       // VINCULO-30: só as principais e as dependentes
       if (filters.linked) params.append('linked', 'true')
+      if (filters.without_tag) params.append('without_tag', 'true')
+      if (filters.date_basis === 'report_date') params.append('date_basis', 'report_date')
+      if (filters.status) params.append('status', filters.status)
 
       if (filters.tagIds && filters.tagIds.length > 0) {
         filters.tagIds.forEach(tagId => {
@@ -548,6 +588,7 @@ export default function TransactionsPage() {
   }
 
   const nomeDaCategoria = (id: string) => {
+      if (id === "sem_categoria") return "Sem Categoria"
       for (const cat of categories) {
           if (String(cat.id) === id) return cat.name
           const sub = cat.subcategories?.find(s => String(s.id) === id)
@@ -598,6 +639,15 @@ export default function TransactionsPage() {
   if (filters.linked) {
       chips.push({ chave: "vinculo", rotulo: "Com vínculo", remover: () => aplicarFiltros({ ...filters, linked: false }) })
   }
+  if (filters.without_tag) {
+      chips.push({ chave: "without_tag", rotulo: "Sem marcador", remover: () => aplicarFiltros({ ...filters, without_tag: false }) })
+  }
+  if (filters.date_basis === "report_date") {
+      chips.push({ chave: "date_basis", rotulo: "Por data da compra", remover: () => aplicarFiltros({ ...filters, date_basis: undefined }) })
+  }
+  if (filters.status) {
+      chips.push({ chave: "status", rotulo: filters.status === "PENDING" ? "Somente pendentes" : "Somente efetivadas", remover: () => aplicarFiltros({ ...filters, status: undefined }) })
+  }
   if (somentePendentes) {
       chips.push({ chave: "pendentes", rotulo: "Somente pendentes", remover: () => setSomentePendentes(false) })
   }
@@ -613,6 +663,9 @@ export default function TransactionsPage() {
           tagIds: [],
           classIds: [],
           linked: false,
+          without_tag: false,
+          date_basis: undefined,
+          status: undefined,
       })
   }
 

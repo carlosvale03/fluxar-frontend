@@ -62,6 +62,9 @@ export interface FilterState {
   classIds?: string[]
   // VINCULO-30 e VINCULO-33: só as principais e as dependentes (linked=true)
   linked?: boolean
+  without_tag?: boolean
+  date_basis?: "date" | "report_date"
+  status?: "PENDING" | "COMPLETED"
 }
 
 export function TransactionFilters({ onApplyFilters, currentFilters }: TransactionFiltersProps) {
