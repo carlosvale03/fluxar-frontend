@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react"
 import {
+  BarChart3,
   BookOpen,
   Calendar,
   ChevronLeft,
   ChevronRight,
   Info,
   Loader2,
+  Pencil,
   PlusCircle,
   Search,
   Tag as TagIcon,
@@ -27,16 +29,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { BlocoDeDetalhes, ModalDeDetalhes } from "@/components/ui/modal-de-detalhes"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePlan } from "@/hooks/use-plan"
 import { percentualDaMedia, SEM_HISTORICO } from "@/lib/comparacoes"
@@ -143,6 +138,7 @@ function TelaDeTags() {
   const [deletingTag, setDeletingTag] = useState<TagType | null>(null)
   const [searchTerm, setSearchTerm] = useState("")
   const [isHelpOpen, setIsHelpOpen] = useState(false)
+  const [salvandoMarcador, setSalvandoMarcador] = useState(false)
 
   // Insights State
   const [selectedInsightsTag, setSelectedInsightsTag] = useState<TagType | null>(null)
@@ -310,33 +306,10 @@ function TelaDeTags() {
               <BookOpen aria-hidden="true" />
               Exemplos de uso
             </Button>
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-              <DialogTrigger asChild>
-                <Button disabled={tagsNoLimite}>
-                  <PlusCircle aria-hidden="true" />
-                  Criar marcador
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="overflow-hidden p-0 sm:max-w-[500px]">
-                <ScrollArea className="max-h-[85vh]">
-                  <div className="p-6">
-                    <DialogHeader className="mb-6">
-                      <DialogTitle>Novo marcador</DialogTitle>
-                      <DialogDescription>
-                        Crie um marcador para identificar lançamentos de qualquer categoria ou conta.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <TagForm
-                      onSuccess={() => {
-                        setIsCreateOpen(false)
-                        void refreshTags()
-                      }}
-                      onCancel={() => setIsCreateOpen(false)}
-                    />
-                  </div>
-                </ScrollArea>
-              </DialogContent>
-            </Dialog>
+            <Button disabled={tagsNoLimite} onClick={() => setIsCreateOpen(true)}>
+              <PlusCircle aria-hidden="true" />
+              Criar marcador
+            </Button>
           </div>
         }
       />
@@ -557,31 +530,75 @@ function TelaDeTags() {
         </nav>
       )}
 
+      {/* Novo marcador */}
+      <ModalDeFormulario
+        aberto={isCreateOpen}
+        onFechar={() => setIsCreateOpen(false)}
+        titulo="Novo marcador"
+        descricao="Crie um marcador para identificar lançamentos de qualquer categoria ou conta."
+        icone={TagIcon}
+        tamanho="md"
+        acoes={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)} disabled={salvandoMarcador}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-novo-marcador" loading={salvandoMarcador}>
+              Criar marcador
+            </Button>
+          </>
+        }
+      >
+        <TagForm
+          emModal
+          formId="form-novo-marcador"
+          onLoadingChange={setSalvandoMarcador}
+          onSuccess={() => {
+            setIsCreateOpen(false)
+            void refreshTags()
+          }}
+          onCancel={() => setIsCreateOpen(false)}
+        />
+      </ModalDeFormulario>
+
       {/* Edição */}
-      <Dialog open={!!editingTag} onOpenChange={(open) => !open && setEditingTag(undefined)}>
-        <DialogContent className="overflow-hidden p-0 sm:max-w-[500px]">
-          <ScrollArea className="max-h-[85vh]">
-            <div className="p-6">
-              <DialogHeader className="mb-6">
-                <DialogTitle>Editar marcador</DialogTitle>
-                <DialogDescription>
-                  Altere o nome ou a cor do marcador. Os lançamentos marcados com ele mudam junto.
-                </DialogDescription>
-              </DialogHeader>
-              {editingTag && (
-                <TagForm
-                  tag={editingTag}
-                  onSuccess={() => {
-                    setEditingTag(undefined)
-                    void refreshTags()
-                  }}
-                  onCancel={() => setEditingTag(undefined)}
-                />
-              )}
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
+      <ModalDeFormulario
+        aberto={!!editingTag}
+        onFechar={() => setEditingTag(undefined)}
+        titulo="Editar marcador"
+        descricao="Altere o nome ou a cor do marcador. Os lançamentos marcados com ele mudam junto."
+        icone={Pencil}
+        tamanho="md"
+        acoes={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setEditingTag(undefined)}
+              disabled={salvandoMarcador}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-editar-marcador" loading={salvandoMarcador}>
+              Salvar alterações
+            </Button>
+          </>
+        }
+      >
+        {editingTag && (
+          <TagForm
+            emModal
+            formId="form-editar-marcador"
+            tag={editingTag}
+            onLoadingChange={setSalvandoMarcador}
+            onSuccess={() => {
+              setEditingTag(undefined)
+              void refreshTags()
+            }}
+            onCancel={() => setEditingTag(undefined)}
+          />
+        )}
+      </ModalDeFormulario>
 
       {/* Exclusão: confirmação padrão (AZ-15) */}
       <ConfirmacaoDestrutiva
@@ -599,200 +616,194 @@ function TelaDeTags() {
       />
 
       {/* Guia com exemplos de uso */}
-      <Dialog open={isHelpOpen} onOpenChange={setIsHelpOpen}>
-        <DialogContent className="overflow-hidden p-0 sm:max-w-[700px]">
-          <ScrollArea className="max-h-[90vh]">
-            <div className="space-y-6 p-6">
-              <DialogHeader>
-                <DialogTitle>Exemplos de marcadores</DialogTitle>
-                <DialogDescription>
-                  Sugestões de marcadores para identificar lançamentos e ver esses gastos juntos.
-                </DialogDescription>
-              </DialogHeader>
+      <ModalDeDetalhes
+        aberto={isHelpOpen}
+        onFechar={() => setIsHelpOpen(false)}
+        titulo="Exemplos de marcadores"
+        descricao="Sugestões de marcadores para identificar lançamentos e ver esses gastos juntos."
+        icone={BookOpen}
+        tamanho="lg"
+        acoes={
+          <Button variant="outline" onClick={() => setIsHelpOpen(false)}>
+            Fechar
+          </Button>
+        }
+      >
+        <BlocoDeDetalhes titulo="Sugestões de uso">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {EXEMPLOS_DE_TAGS.map((example) => (
+              <li key={example.name} className="space-y-2 rounded-xl border border-border bg-card p-4">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: example.color }}
+                  />
+                  <span className="truncate text-sm font-semibold">{example.name}</span>
+                  <Badge variant="secondary" className="ml-auto">
+                    {example.tag}
+                  </Badge>
+                </div>
+                <ExpandableText text={example.desc} />
+              </li>
+            ))}
+          </ul>
+        </BlocoDeDetalhes>
 
-              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {EXEMPLOS_DE_TAGS.map((example) => (
-                  <li key={example.name} className="space-y-2 rounded-xl border border-border bg-card p-4">
-                    <div className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: example.color }}
-                      />
-                      <span className="truncate text-sm font-semibold">{example.name}</span>
-                      <Badge variant="secondary" className="ml-auto">
-                        {example.tag}
-                      </Badge>
-                    </div>
-                    <ExpandableText text={example.desc} />
-                  </li>
-                ))}
-              </ul>
-
-              <p className="flex items-center gap-2 text-sm text-fg-secondary">
-                <Info className="h-4 w-4 shrink-0 text-info" aria-hidden="true" />
-                Um lançamento pode ter vários marcadores ao mesmo tempo.
-              </p>
-
-              <div className="flex justify-end">
-                <Button variant="outline" onClick={() => setIsHelpOpen(false)}>
-                  Fechar
-                </Button>
-              </div>
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
+        <p className="flex items-center gap-2 text-sm text-fg-secondary">
+          <Info className="h-4 w-4 shrink-0 text-info" aria-hidden="true" />
+          Um lançamento pode ter vários marcadores ao mesmo tempo.
+        </p>
+      </ModalDeDetalhes>
 
       {/* Análise do marcador */}
-      <Dialog open={isInsightsModalOpen} onOpenChange={setIsInsightsModalOpen}>
-        <DialogContent className="overflow-hidden p-0 sm:max-w-[650px]">
-          <ScrollArea className="max-h-[90vh]">
-            <div className="space-y-6 p-6">
-              <DialogHeader>
-                <div className="flex items-center gap-3">
-                  {insightsData && !isLoadingInsights && (
-                    <span
-                      aria-hidden="true"
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: insightsData.color }}
-                    />
+      <ModalDeDetalhes
+        aberto={isInsightsModalOpen}
+        onFechar={() => setIsInsightsModalOpen(false)}
+        titulo={isLoadingInsights ? "Carregando..." : insightsData?.tag_name || "Análise do marcador"}
+        descricao={
+          isLoadingInsights
+            ? "Analisando os lançamentos do marcador."
+            : `Entradas e saídas dos últimos ${insightsMonths} meses.`
+        }
+        icone={BarChart3}
+        tamanho="lg"
+        selo={
+          insightsData && !isLoadingInsights ? (
+            <Badge variant="secondary" className="gap-1.5">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: insightsData.color }}
+              />
+              {insightsMonths} meses
+            </Badge>
+          ) : undefined
+        }
+        acoes={
+          <Button variant="outline" onClick={() => setIsInsightsModalOpen(false)}>
+            Fechar análise
+          </Button>
+        }
+      >
+        {isLoadingInsights ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-16">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">Analisando os dados do marcador.</p>
+          </div>
+        ) : (
+          insightsData && (
+            <div className="space-y-6">
+              {/* Monitor de foco: o mês contra a média */}
+              <BlocoDeDetalhes titulo="Monitor de foco do marcador">
+                <div
+                  className={cn(
+                    "space-y-4 rounded-r-xl border border-border border-l-[3px] bg-card p-4",
+                    situacao?.listra ?? "border-l-border-strong"
                   )}
-                  <DialogTitle className="truncate">
-                    {isLoadingInsights ? "Carregando..." : insightsData?.tag_name || "Análise do marcador"}
-                  </DialogTitle>
-                </div>
-                <DialogDescription className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4" aria-hidden="true" />
-                  {isLoadingInsights
-                    ? "Analisando os lançamentos do marcador."
-                    : `Entradas e saídas dos últimos ${insightsMonths} meses.`}
-                </DialogDescription>
-              </DialogHeader>
+                >
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                    <div className="space-y-1">
+                      <p className="label text-muted-foreground">Gasto líquido do mês</p>
+                      <p className="value-l text-foreground">
+                        {formatarMoeda(insightsData.focus_monitor.current_month)}
+                      </p>
+                    </div>
 
-              {isLoadingInsights ? (
-                <div className="flex flex-col items-center justify-center gap-3 py-16">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
-                  <p className="text-sm text-muted-foreground">Analisando os dados do marcador.</p>
-                </div>
-              ) : (
-                insightsData && (
-                  <div className="space-y-6">
-                    {/* Monitor de foco: o mês contra a média */}
-                    <section className="space-y-2">
-                      <h3 className="label text-muted-foreground">Monitor de foco do marcador</h3>
-                      <div
-                        className={cn(
-                          "space-y-4 rounded-r-xl border border-border border-l-[3px] bg-card p-4",
-                          situacao?.listra ?? "border-l-border-strong"
-                        )}
-                      >
-                        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                          <div className="space-y-1">
-                            <p className="label text-muted-foreground">Gasto líquido do mês</p>
-                            <p className="value-l text-foreground">
-                              {formatarMoeda(insightsData.focus_monitor.current_month)}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-3">
-                            <div className="text-right">
-                              <p className="label text-muted-foreground">Média ({insightsMonths} meses)</p>
-                              <p className="value-m text-fg-secondary">
-                                {formatarMoeda(insightsData.focus_monitor.average_month)}
-                              </p>
-                            </div>
-                            {situacao && <situacao.Icone className={cn("h-5 w-5", situacao.texto)} aria-hidden="true" />}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elevated">
-                            <div
-                              className={cn(
-                                "h-full w-full origin-left rounded-full transition-transform duration-base ease-az-out",
-                                situacao?.barra ?? "bg-fg-secondary"
-                              )}
-                              style={{ transform: `scaleX(${Math.min(100, percentualDoMes ?? 0) / 100})` }}
-                            />
-                          </div>
-                          <span
-                            className={cn(
-                              "font-mono text-xs tabular-nums",
-                              situacao?.texto ?? "text-muted-foreground"
-                            )}
-                          >
-                            {percentualDoMes === null ? SEM_HISTORICO : `${Math.round(percentualDoMes)}%`}
-                          </span>
-                        </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="label text-muted-foreground">Média ({insightsMonths} meses)</p>
+                        <p className="value-m text-fg-secondary">
+                          {formatarMoeda(insightsData.focus_monitor.average_month)}
+                        </p>
                       </div>
-                    </section>
-
-                    {/* Histórico */}
-                    <section className="space-y-4 rounded-xl border border-border bg-card p-4">
-                      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-                        <h3 className="label text-muted-foreground">Histórico de movimentação · por mês</h3>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div
-                            className="inline-flex items-center rounded-lg bg-muted p-1"
-                            role="group"
-                            aria-label="Período da análise"
-                          >
-                            {[3, 6, 12].map((m) => (
-                              <button
-                                key={m}
-                                type="button"
-                                aria-pressed={insightsMonths === m}
-                                aria-label={`${m} meses`}
-                                onClick={() => selectedInsightsTag && void handleOpenInsights(selectedInsightsTag, m)}
-                                disabled={isLoadingInsights}
-                                className={cn(
-                                  "cursor-pointer rounded-sm px-3 py-1 font-mono text-xs transition-colors duration-fast ease-az-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45",
-                                  insightsMonths === m
-                                    ? "bg-card text-foreground shadow-[inset_0_-2px_0_var(--az-gold)]"
-                                    : "text-muted-foreground hover:text-foreground"
-                                )}
-                              >
-                                {m}m
-                              </button>
-                            ))}
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className="flex items-center gap-1.5">
-                              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-inflow" />
-                              <span className="label text-muted-foreground">Entradas</span>
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-outflow" />
-                              <span className="label text-muted-foreground">Saídas</span>
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="h-[240px] w-full">
-                        {isInsightsModalOpen && insightsData && (
-                          <GraficoAreaEntradasSaidas
-                            dados={insightsData.history_chart}
-                            height={240}
-                            ariaLabel={`Entradas e saídas do marcador ${insightsData.tag_name ?? ""} por mês, nos últimos ${insightsMonths} meses`}
-                          />
-                        )}
-                      </div>
-                    </section>
-
-                    <div className="flex justify-end">
-                      <Button variant="outline" onClick={() => setIsInsightsModalOpen(false)}>
-                        Fechar análise
-                      </Button>
+                      {situacao && <situacao.Icone className={cn("h-5 w-5", situacao.texto)} aria-hidden="true" />}
                     </div>
                   </div>
-                )
-              )}
+
+                  <div className="flex items-center gap-3">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-elevated">
+                      <div
+                        className={cn(
+                          "h-full w-full origin-left rounded-full transition-transform duration-base ease-az-out",
+                          situacao?.barra ?? "bg-fg-secondary"
+                        )}
+                        style={{ transform: `scaleX(${Math.min(100, percentualDoMes ?? 0) / 100})` }}
+                      />
+                    </div>
+                    <span
+                      className={cn(
+                        "font-mono text-xs tabular-nums",
+                        situacao?.texto ?? "text-muted-foreground"
+                      )}
+                    >
+                      {percentualDoMes === null ? SEM_HISTORICO : `${Math.round(percentualDoMes)}%`}
+                    </span>
+                  </div>
+                </div>
+              </BlocoDeDetalhes>
+
+              {/* Histórico */}
+              <BlocoDeDetalhes titulo="Histórico de movimentação · por mês">
+                <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+                  <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      Últimos {insightsMonths} meses
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div
+                        className="inline-flex items-center rounded-lg bg-muted p-1"
+                        role="group"
+                        aria-label="Período da análise"
+                      >
+                        {[3, 6, 12].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-pressed={insightsMonths === m}
+                            aria-label={`${m} meses`}
+                            onClick={() => selectedInsightsTag && void handleOpenInsights(selectedInsightsTag, m)}
+                            disabled={isLoadingInsights}
+                            className={cn(
+                              "cursor-pointer rounded-sm border border-transparent px-3 py-1 font-mono text-xs transition-colors duration-fast ease-az-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45",
+                              insightsMonths === m
+                                ? "border-border/60 bg-card text-foreground shadow-sm"
+                                : "text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            {m}m
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="flex items-center gap-1.5">
+                          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-inflow" />
+                          <span className="label text-muted-foreground">Entradas</span>
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-outflow" />
+                          <span className="label text-muted-foreground">Saídas</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="h-[240px] w-full">
+                    {isInsightsModalOpen && insightsData && (
+                      <GraficoAreaEntradasSaidas
+                        dados={insightsData.history_chart}
+                        height={240}
+                        ariaLabel={`Entradas e saídas do marcador ${insightsData.tag_name ?? ""} por mês, nos últimos ${insightsMonths} meses`}
+                      />
+                    )}
+                  </div>
+                </div>
+              </BlocoDeDetalhes>
             </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
+          )
+        )}
+      </ModalDeDetalhes>
     </div>
   )
 }

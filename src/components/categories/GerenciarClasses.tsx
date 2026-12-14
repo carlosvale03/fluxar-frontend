@@ -10,15 +10,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { ModalDeFormulario, SecaoDoFormulario } from "@/components/ui/modal-de-formulario"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { ExpenseClass } from "@/types/categories"
@@ -86,9 +78,11 @@ interface GerenciarClassesProps {
   // Chamado depois de criar, editar ou excluir, para a tela reler as
   // categorias e as classes
   onAlterar?: () => void
+  onCriada?: (classe: ExpenseClass) => void
+  trigger?: React.ReactNode
 }
 
-export function GerenciarClasses({ onAlterar }: GerenciarClassesProps) {
+export function GerenciarClasses({ onAlterar, onCriada, trigger }: GerenciarClassesProps) {
   const [aberto, setAberto] = useState(false)
   const [classes, setClasses] = useState<ExpenseClass[]>([])
   const [carregando, setCarregando] = useState(false)
@@ -156,8 +150,9 @@ export function GerenciarClasses({ onAlterar }: GerenciarClassesProps) {
         )
         toast.success("Classe atualizada.")
       } else {
-        await createExpenseClass({ name: valores.name, color: valores.color })
+        const criada = await createExpenseClass({ name: valores.name, color: valores.color })
         toast.success("Classe criada.")
+        onCriada?.(criada)
       }
       await depoisDeAlterar()
     } catch (error) {
@@ -172,8 +167,9 @@ export function GerenciarClasses({ onAlterar }: GerenciarClassesProps) {
   const criarSugestao = async (sugestao: (typeof SUGESTOES_DE_CLASSE)[number]) => {
     setSalvando(true)
     try {
-      await createExpenseClass({ name: sugestao.name, color: sugestao.color })
+      const criada = await createExpenseClass({ name: sugestao.name, color: sugestao.color })
       toast.success(`Classe ${sugestao.name} criada.`)
+      onCriada?.(criada)
       await depoisDeAlterar()
     } catch (error) {
       tratarErro(error, { mensagemPadrao: "Não foi possível criar a classe. Tente de novo." })
@@ -200,33 +196,34 @@ export function GerenciarClasses({ onAlterar }: GerenciarClassesProps) {
 
   return (
     <>
-      <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogTrigger asChild>
-          <Button variant="outline">
-            <Layers aria-hidden="true" />
-            Gerenciar classes
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="overflow-hidden p-0 sm:max-w-[520px]">
-          <ScrollArea className="max-h-[85vh]">
-            <div className="space-y-6 p-6">
-              <DialogHeader>
-                <DialogTitle>Gerenciar classes</DialogTitle>
-                <DialogDescription>
-                  As classes mostram quanto das saídas vai para cada tipo de gasto. São até {LIMITE_DE_CLASSES}{" "}
-                  classes, contando Essencial e Dispensável.
-                </DialogDescription>
-              </DialogHeader>
+      {trigger ? (
+        <span onClick={() => setAberto(true)} className="inline-flex">
+          {trigger}
+        </span>
+      ) : (
+        <Button type="button" variant="outline" onClick={() => setAberto(true)}>
+          <Layers aria-hidden="true" />
+          Gerenciar classes
+        </Button>
+      )}
 
-              {/* Lista das classes */}
-              <section className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="label text-muted-foreground">Suas classes</h3>
-                  <span className="label ml-auto tabular-nums text-muted-foreground">
-                    {classes.length} / {LIMITE_DE_CLASSES}
-                  </span>
-                </div>
-                <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+      <ModalDeFormulario
+        aberto={aberto}
+        onFechar={() => setAberto(false)}
+        titulo="Gerenciar classes"
+        descricao={`As classes mostram quanto das saídas vai para cada tipo de gasto. São até ${LIMITE_DE_CLASSES} classes, contando Essencial e Dispensável.`}
+        icone={Layers}
+        tamanho="md"
+        acoes={
+          <Button type="button" variant="outline" onClick={() => setAberto(false)}>
+            Fechar
+          </Button>
+        }
+      >
+        <div className="space-y-6">
+          {/* Lista das classes */}
+          <SecaoDoFormulario titulo={`Suas classes (${classes.length}/${LIMITE_DE_CLASSES})`}>
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
                   {carregando && classes.length === 0 ? (
                     <li className="flex items-center justify-center p-6">
                       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Carregando classes" />
@@ -281,13 +278,12 @@ export function GerenciarClasses({ onAlterar }: GerenciarClassesProps) {
                     ))
                   )}
                 </ul>
-              </section>
+          </SecaoDoFormulario>
 
-              {/* CLASSE-03: sugestões ainda não criadas */}
-              {sugestoes.length > 0 && (
-                <section className="space-y-2">
-                  <h3 className="label text-muted-foreground">Sugestões</h3>
-                  <div className="flex flex-wrap gap-2">
+          {/* CLASSE-03: sugestões ainda não criadas */}
+          {sugestoes.length > 0 && (
+            <SecaoDoFormulario titulo="Sugestões">
+              <div className="flex flex-wrap gap-2">
                     {sugestoes.map((sugestao) => (
                       <Button
                         key={sugestao.name}
@@ -304,12 +300,18 @@ export function GerenciarClasses({ onAlterar }: GerenciarClassesProps) {
                       </Button>
                     ))}
                   </div>
-                </section>
-              )}
+            </SecaoDoFormulario>
+          )}
 
-              {/* Criação e edição */}
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(salvar)} className="space-y-3">
+          {/* Criação e edição */}
+          <Form {...form}>
+            <form
+              onSubmit={(e) => {
+                e.stopPropagation()
+                void form.handleSubmit(salvar)(e)
+              }}
+              className="space-y-3"
+            >
                   <div className="flex items-center gap-2">
                     <h3 className="label text-muted-foreground">
                       {editando ? `Editando ${editando.name}` : "Nova classe"}
@@ -396,10 +398,8 @@ export function GerenciarClasses({ onAlterar }: GerenciarClassesProps) {
                   )}
                 </form>
               </Form>
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
+        </div>
+      </ModalDeFormulario>
 
       {/* CLASSE-09: a contagem antes da exclusão, na confirmação padrão (AZ-15) */}
       <ConfirmacaoDestrutiva

@@ -11,6 +11,7 @@ import {
   Layers,
   LayoutGrid,
   ListChecks,
+  Pencil,
   PlusCircle,
   Search,
 } from "lucide-react"
@@ -28,8 +29,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import { MonthPicker } from "@/components/ui/month-picker"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Valor } from "@/components/ui/valor"
@@ -93,6 +94,7 @@ function TelaDeOrcamentos() {
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isPlanejarLoteOpen, setIsPlanejarLoteOpen] = useState(false)
   const [rotaParaCobrir, setRotaParaCobrir] = useState<Budget | null>(null)
+  const [salvandoRota, setSalvandoRota] = useState(false)
 
   const currentDate = new Date()
   const [selectedMonth, setSelectedMonth] = useState<number>(currentDate.getMonth() + 1)
@@ -345,25 +347,10 @@ function TelaDeOrcamentos() {
               Copiar rotas
             </Button>
 
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <PlusCircle aria-hidden="true" />
-                  Nova rota
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[500px]">
-                <BudgetForm
-                  onSuccess={() => {
-                    setIsCreateOpen(false)
-                    void fetchBudgets()
-                  }}
-                  onCancel={() => setIsCreateOpen(false)}
-                  defaultMonth={selectedMonth}
-                  defaultYear={selectedYear}
-                />
-              </DialogContent>
-            </Dialog>
+            <Button onClick={() => setIsCreateOpen(true)}>
+              <PlusCircle aria-hidden="true" />
+              Nova rota
+            </Button>
           </>
         }
       />
@@ -744,21 +731,77 @@ function TelaDeOrcamentos() {
         </section>
       )}
 
-      {/* Edit Dialog */}
-      <Dialog open={!!editingBudget} onOpenChange={(open) => !open && setEditingBudget(undefined)}>
-        <DialogContent className="sm:max-w-[500px]">
-          {editingBudget && (
-            <BudgetForm
-              budget={editingBudget}
-              onSuccess={() => {
-                setEditingBudget(undefined)
-                void fetchBudgets()
-              }}
-              onCancel={() => setEditingBudget(undefined)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* Nova rota */}
+      <ModalDeFormulario
+        aberto={isCreateOpen}
+        onFechar={() => setIsCreateOpen(false)}
+        titulo="Nova rota"
+        descricao="Defina um limite de gastos para uma categoria no mês."
+        icone={PlusCircle}
+        tamanho="md"
+        acoes={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)} disabled={salvandoRota}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-nova-rota" loading={salvandoRota}>
+              Traçar rota
+            </Button>
+          </>
+        }
+      >
+        <BudgetForm
+          emModal
+          formId="form-nova-rota"
+          onLoadingChange={setSalvandoRota}
+          onSuccess={() => {
+            setIsCreateOpen(false)
+            void fetchBudgets()
+          }}
+          onCancel={() => setIsCreateOpen(false)}
+          defaultMonth={selectedMonth}
+          defaultYear={selectedYear}
+        />
+      </ModalDeFormulario>
+
+      {/* Editar rota */}
+      <ModalDeFormulario
+        aberto={!!editingBudget}
+        onFechar={() => setEditingBudget(undefined)}
+        titulo="Editar rota"
+        descricao="Ajuste o limite de gastos desta categoria."
+        icone={Pencil}
+        tamanho="md"
+        acoes={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setEditingBudget(undefined)}
+              disabled={salvandoRota}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-editar-rota" loading={salvandoRota}>
+              Salvar alterações
+            </Button>
+          </>
+        }
+      >
+        {editingBudget && (
+          <BudgetForm
+            emModal
+            formId="form-editar-rota"
+            budget={editingBudget}
+            onLoadingChange={setSalvandoRota}
+            onSuccess={() => {
+              setEditingBudget(undefined)
+              void fetchBudgets()
+            }}
+            onCancel={() => setEditingBudget(undefined)}
+          />
+        )}
+      </ModalDeFormulario>
 
       {/* AZ-26: confirmação destrutiva padrão, com o impacto */}
       <ConfirmacaoDestrutiva

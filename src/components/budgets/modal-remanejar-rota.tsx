@@ -5,15 +5,8 @@ import { ArrowRightLeft } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
+import { ModalDeFormulario, SecaoDoFormulario } from "@/components/ui/modal-de-formulario"
 import { MoneyInput } from "@/components/ui/money-input"
 import {
   Select,
@@ -96,36 +89,38 @@ export function ModalRemanejarRota({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="sm:max-w-[460px]"
-        onPointerDownOutside={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/30 bg-gold/10 text-gold-line">
-              <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="text-left">
-              <DialogTitle>Cobrir desvio · {rotaEstourada?.category_detail.name}</DialogTitle>
-              <DialogDescription className="text-xs">
-                Excesso atual de{" "}
-                <span className="font-mono font-semibold text-outflow">
-                  {formatarMoeda(deCentavos(excessoCentavos))}
-                </span>
-                . Transfira folga de outra rota sem mudar o teto total do mês.
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
-
-        {rotasComFolga.length === 0 ? (
-          <p className="rounded-lg border border-border-subtle bg-surface p-4 text-sm text-fg-secondary">
-            Nenhuma outra rota deste mês tem saldo livre para cobrir o desvio agora.
-          </p>
-        ) : (
-          <div className="space-y-4 py-2">
+    <ModalDeFormulario
+      aberto={open}
+      onFechar={() => onOpenChange(false)}
+      titulo={`Cobrir desvio · ${rotaEstourada?.category_detail.name ?? ""}`}
+      descricao={`Excesso atual de ${formatarMoeda(deCentavos(excessoCentavos))}. Transfira folga de outra rota sem mudar o teto total do mês.`}
+      icone={ArrowRightLeft}
+      tamanho="md"
+      acoes={
+        <>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={salvando}>
+            Cancelar
+          </Button>
+          {rotasComFolga.length > 0 && (
+            <Button
+              type="button"
+              onClick={() => void confirmar()}
+              loading={salvando}
+              disabled={salvando || !sourceId || !maiorQueZero(valor)}
+            >
+              Cobrir desvio
+            </Button>
+          )}
+        </>
+      }
+    >
+      {rotasComFolga.length === 0 ? (
+        <p className="rounded-lg border border-border-subtle bg-surface p-4 text-sm text-fg-secondary">
+          Nenhuma outra rota deste mês tem saldo livre para cobrir o desvio agora.
+        </p>
+      ) : (
+        <SecaoDoFormulario titulo="Transferência de folga">
+          <div className="space-y-4">
             <div className="space-y-1.5">
               <Label>Retirar folga de</Label>
               <Select
@@ -166,24 +161,8 @@ export function ModalRemanejarRota({
               )}
             </div>
           </div>
-        )}
-
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={salvando}>
-            Cancelar
-          </Button>
-          {rotasComFolga.length > 0 && (
-            <Button
-              type="button"
-              onClick={() => void confirmar()}
-              loading={salvando}
-              disabled={salvando || !sourceId || !maiorQueZero(valor)}
-            >
-              Cobrir desvio
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SecaoDoFormulario>
+      )}
+    </ModalDeFormulario>
   )
 }

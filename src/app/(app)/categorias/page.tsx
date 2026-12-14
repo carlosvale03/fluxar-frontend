@@ -30,14 +30,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { ModalDeFormulario } from "@/components/ui/modal-de-formulario"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,7 +38,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -122,6 +114,7 @@ export default function CategoriesPage() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null)
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null)
   const [creatingSubcategoryFor, setCreatingSubcategoryFor] = useState<Category | null>(null)
+  const [salvandoModal, setSalvandoModal] = useState(false)
   const [classes, setClasses] = useState<ExpenseClass[]>([])
 
   const { limite, limiteAtingido, atualizarUso } = usePlan()
@@ -630,37 +623,48 @@ export default function CategoriesPage() {
               }}
             />
 
-            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-              <DialogTrigger asChild>
-                <Button disabled={criacaoBloqueada}>
-                  <PlusCircle aria-hidden="true" />
-                  Criar categoria
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="overflow-hidden p-0 sm:max-w-[480px]">
-                <ScrollArea className="max-h-[85vh]">
-                  <div className="p-6">
-                    <DialogHeader className="mb-6">
-                      <DialogTitle>Nova categoria</DialogTitle>
-                      <DialogDescription>
-                        Crie uma categoria para organizar entradas ou saídas.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <CategoryForm
-                      classes={classes}
-                      onSuccess={() => {
-                        setIsCreateOpen(false)
-                        void refreshCategories()
-                      }}
-                      onCancel={() => setIsCreateOpen(false)}
-                    />
-                  </div>
-                </ScrollArea>
-              </DialogContent>
-            </Dialog>
+            <Button disabled={criacaoBloqueada} onClick={() => setIsCreateOpen(true)}>
+              <PlusCircle aria-hidden="true" />
+              Criar categoria
+            </Button>
           </div>
         }
       />
+
+      <ModalDeFormulario
+        aberto={isCreateOpen}
+        onFechar={() => setIsCreateOpen(false)}
+        titulo="Nova categoria"
+        descricao="Crie uma categoria para organizar entradas ou saídas."
+        icone={Tag}
+        tamanho="md"
+        acoes={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)} disabled={salvandoModal}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-nova-categoria" loading={salvandoModal}>
+              Criar categoria
+            </Button>
+          </>
+        }
+      >
+        <CategoryForm
+          emModal
+          formId="form-nova-categoria"
+          classes={classes}
+          onLoadingChange={setSalvandoModal}
+          onClassesChanged={() => {
+            void refreshCategories()
+            void fetchClasses()
+          }}
+          onSuccess={() => {
+            setIsCreateOpen(false)
+            void refreshCategories()
+          }}
+          onCancel={() => setIsCreateOpen(false)}
+        />
+      </ModalDeFormulario>
 
       {/* PERM-20: uso e limite de categorias principais do plano */}
       <div className="mb-6">
@@ -978,67 +982,99 @@ export default function CategoriesPage() {
       )}
 
       {/* Nova subcategoria */}
-      <Dialog
-        open={!!creatingSubcategoryFor}
-        onOpenChange={(open) => !open && setCreatingSubcategoryFor(null)}
+      <ModalDeFormulario
+        aberto={!!creatingSubcategoryFor}
+        onFechar={() => setCreatingSubcategoryFor(null)}
+        titulo="Nova subcategoria"
+        descricao={creatingSubcategoryFor ? `Subcategoria de ${creatingSubcategoryFor.name}.` : undefined}
+        icone={Tag}
+        tamanho="md"
+        acoes={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setCreatingSubcategoryFor(null)}
+              disabled={salvandoModal}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="form-nova-subcategoria"
+              loading={salvandoModal}
+              disabled={!!creatingSubcategoryFor && subcategoriasNoLimite(creatingSubcategoryFor)}
+            >
+              Criar categoria
+            </Button>
+          </>
+        }
       >
-        <DialogContent className="overflow-hidden p-0 sm:max-w-[480px]">
-          <ScrollArea className="max-h-[85vh]">
-            <div className="p-6">
-              <DialogHeader className="mb-6">
-                <DialogTitle>Nova subcategoria</DialogTitle>
-                <DialogDescription>
-                  Subcategoria de{" "}
-                  <strong className="font-semibold text-foreground">
-                    {creatingSubcategoryFor?.name}
-                  </strong>
-                  .
-                </DialogDescription>
-              </DialogHeader>
-              {creatingSubcategoryFor && (
-                <CategoryForm
-                  parentCategory={creatingSubcategoryFor}
-                  classes={classes}
-                  currentSubcategoryCount={subcategoriasAtivas(creatingSubcategoryFor)}
-                  onSuccess={() => {
-                    setCreatingSubcategoryFor(null)
-                    void refreshCategories()
-                  }}
-                  onCancel={() => setCreatingSubcategoryFor(null)}
-                />
-              )}
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
+        {creatingSubcategoryFor && (
+          <CategoryForm
+            emModal
+            formId="form-nova-subcategoria"
+            parentCategory={creatingSubcategoryFor}
+            classes={classes}
+            currentSubcategoryCount={subcategoriasAtivas(creatingSubcategoryFor)}
+            onLoadingChange={setSalvandoModal}
+            onClassesChanged={() => {
+              void refreshCategories()
+              void fetchClasses()
+            }}
+            onSuccess={() => {
+              setCreatingSubcategoryFor(null)
+              void refreshCategories()
+            }}
+            onCancel={() => setCreatingSubcategoryFor(null)}
+          />
+        )}
+      </ModalDeFormulario>
 
       {/* Edição */}
-      <Dialog open={!!editingCategory} onOpenChange={(open) => !open && setEditingCategory(null)}>
-        <DialogContent className="overflow-hidden p-0 sm:max-w-[480px]">
-          <ScrollArea className="max-h-[85vh]">
-            <div className="p-6">
-              <DialogHeader className="mb-6">
-                <DialogTitle>Editar categoria</DialogTitle>
-                <DialogDescription>
-                  Altere o nome, a classe ou a identidade visual da categoria.
-                </DialogDescription>
-              </DialogHeader>
-              {editingCategory && (
-                <CategoryForm
-                  category={editingCategory}
-                  categoriaMae={categories.find((c) => c.id === editingCategory.parent)}
-                  classes={classes}
-                  onSuccess={() => {
-                    setEditingCategory(null)
-                    void refreshCategories()
-                  }}
-                  onCancel={() => setEditingCategory(null)}
-                />
-              )}
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
+      <ModalDeFormulario
+        aberto={!!editingCategory}
+        onFechar={() => setEditingCategory(null)}
+        titulo="Editar categoria"
+        descricao="Altere o nome, a classe ou a identidade visual da categoria."
+        icone={Pencil}
+        tamanho="md"
+        acoes={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setEditingCategory(null)}
+              disabled={salvandoModal}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-editar-categoria" loading={salvandoModal}>
+              Salvar alterações
+            </Button>
+          </>
+        }
+      >
+        {editingCategory && (
+          <CategoryForm
+            emModal
+            formId="form-editar-categoria"
+            category={editingCategory}
+            categoriaMae={categories.find((c) => c.id === editingCategory.parent)}
+            classes={classes}
+            onLoadingChange={setSalvandoModal}
+            onClassesChanged={() => {
+              void refreshCategories()
+              void fetchClasses()
+            }}
+            onSuccess={() => {
+              setEditingCategory(null)
+              void refreshCategories()
+            }}
+            onCancel={() => setEditingCategory(null)}
+          />
+        )}
+      </ModalDeFormulario>
 
       {/* Exclusão: confirmação padrão (AZ-15) */}
       <ConfirmacaoDestrutiva

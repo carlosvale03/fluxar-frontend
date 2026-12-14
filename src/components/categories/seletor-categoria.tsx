@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import * as LucideIcons from "lucide-react"
-import { Check, ChevronsUpDown, Search, Tag } from "lucide-react"
+import { Check, ChevronsUpDown, Plus, Search, Tag } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -111,6 +111,8 @@ export interface SeletorCategoriaProps
   placeholder?: string
   emptyMessage?: string
   fallbackCategory?: Partial<Category> | null
+  onCriarNova?: () => void
+  rotuloCriarNova?: string
 }
 
 export const SeletorCategoria = React.forwardRef<
@@ -124,6 +126,8 @@ export const SeletorCategoria = React.forwardRef<
     placeholder = "Escolha uma categoria",
     emptyMessage = "Nenhuma categoria encontrada.",
     fallbackCategory,
+    onCriarNova,
+    rotuloCriarNova = "Nova categoria",
     disabled,
     className,
     ...triggerProps
@@ -318,6 +322,24 @@ export const SeletorCategoria = React.forwardRef<
             })
           )}
         </div>
+
+        {onCriarNova && (
+          <div className="border-t border-border p-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-full justify-start gap-2 text-xs font-medium text-gold-line hover:bg-elevated hover:text-foreground"
+              onClick={() => {
+                setAberto(false)
+                onCriarNova()
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {rotuloCriarNova}
+            </Button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   )

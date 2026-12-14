@@ -16,6 +16,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { SecaoDoFormulario } from "@/components/ui/modal-de-formulario"
 import { Tag as TagType, TagInput } from "@/types/categories"
 import { createTag, updateTag } from "@/services/tags"
 import { toast } from "sonner"
@@ -52,12 +53,27 @@ interface TagFormProps {
   tag?: TagType
   onSuccess: () => void
   onCancel: () => void
+  emModal?: boolean
+  formId?: string
+  onLoadingChange?: (loading: boolean) => void
 }
 
-export function TagForm({ tag, onSuccess, onCancel }: TagFormProps) {
+export function TagForm({
+  tag,
+  onSuccess,
+  onCancel,
+  emModal = false,
+  formId,
+  onLoadingChange,
+}: TagFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   // PERM-20: criar ou excluir muda o uso dos limites do /auth/me
   const { atualizarUso } = usePlan()
+
+  const atualizarCarregando = (valor: boolean) => {
+    setIsLoading(valor)
+    onLoadingChange?.(valor)
+  }
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -70,7 +86,7 @@ export function TagForm({ tag, onSuccess, onCancel }: TagFormProps) {
   const watchColor = form.watch("color")
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsLoading(true)
+    atualizarCarregando(true)
     try {
       if (tag) {
         await updateTag(tag.id, values as TagInput)
@@ -89,13 +105,13 @@ export function TagForm({ tag, onSuccess, onCancel }: TagFormProps) {
         mensagemPadrao: "Não foi possível salvar o marcador. Tente de novo.",
       })
     } finally {
-      setIsLoading(false)
+      atualizarCarregando(false)
     }
   }
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form id={formId} onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         {/* Prévia: o marcador como aparece nos lançamentos */}
         <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-card p-6">
             <p className="label text-muted-foreground">Prévia</p>
@@ -106,8 +122,7 @@ export function TagForm({ tag, onSuccess, onCancel }: TagFormProps) {
         </div>
 
         {/* Seção 1: Dados gerais */}
-        <section className="space-y-4">
-            <h3 className="label text-muted-foreground">Dados gerais</h3>
+        <SecaoDoFormulario titulo="Dados gerais">
 
             <FormField
                 control={form.control}
@@ -129,11 +144,10 @@ export function TagForm({ tag, onSuccess, onCancel }: TagFormProps) {
                     </FormItem>
                 )}
             />
-        </section>
+        </SecaoDoFormulario>
 
         {/* Seção 2: Identidade visual */}
-        <section className="space-y-4">
-            <h3 className="label text-muted-foreground">Identidade visual</h3>
+        <SecaoDoFormulario titulo="Identidade visual">
 
             <FormField
                 control={form.control}
@@ -187,17 +201,19 @@ export function TagForm({ tag, onSuccess, onCancel }: TagFormProps) {
                     </FormItem>
                 )}
             />
-        </section>
+        </SecaoDoFormulario>
 
-        {/* Ações: secundária à esquerda, primária à direita */}
-        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
-            Cancelar
-          </Button>
-          <Button type="submit" loading={isLoading}>
-            {tag ? "Salvar alterações" : "Criar marcador"}
-          </Button>
-        </div>
+        {/* Ações: secundária à esquerda, primária à direita (quando usado fora de ModalDeFormulario) */}
+        {!emModal && (
+          <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+            <Button type="button" variant="ghost" onClick={onCancel} disabled={isLoading}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={isLoading}>
+              {tag ? "Salvar alterações" : "Criar marcador"}
+            </Button>
+          </div>
+        )}
       </form>
     </Form>
   )
