@@ -134,7 +134,7 @@ function IndicadorDeEtapas({ atual }: { atual: Etapa }) {
 export function AssistenteDePlanilha({ open, onOpenChange, arquivoInicial }: AssistenteDePlanilhaProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[95vh] overflow-hidden p-0 sm:max-w-[960px]">
+      <DialogContent size="xl" layout="formulario" className="bg-card p-0 text-card-foreground">
         <ConteudoDoAssistente onFechar={() => onOpenChange(false)} arquivoInicial={arquivoInicial} />
       </DialogContent>
     </Dialog>
@@ -284,7 +284,7 @@ function ConteudoDoAssistente({
   const emRevisao = !!arquivo && !!analise && !resultado
   const etapa: Etapa = resultado ? "resultado" : emRevisao ? "revisao" : "arquivo"
   return (
-    <div className="custom-scrollbar max-h-[95vh] space-y-5 overflow-y-auto p-6">
+    <div className="space-y-5 p-6">
       <DialogHeader className="space-y-1 pr-8">
         <DialogTitle>
           {resultado ? "Importação concluída" : "Importar planilha"}

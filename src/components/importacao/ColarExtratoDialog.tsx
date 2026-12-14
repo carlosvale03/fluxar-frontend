@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LucideIcon } from "@/components/ui/icon-picker"
 import { MoneyInput } from "@/components/ui/money-input"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Select,
   SelectContent,
@@ -196,12 +195,14 @@ export function ColarExtratoDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[92vh] overflow-hidden p-0 sm:max-w-[860px]"
+        size="lg"
+        layout="formulario"
+        className="bg-card p-0 text-card-foreground"
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
       >
-        <div className="flex max-h-[92vh] flex-col">
-          <DialogHeader className="border-b border-border-subtle bg-surface px-6 py-4">
+        <div className="flex flex-col">
+          <DialogHeader className="border-b border-border bg-gradient-to-b from-elevated/70 to-card pb-5 pl-6 pr-14 pt-6 sm:rounded-t-2xl">
             <div className="flex items-center gap-3 pr-6">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/30 bg-gold/10 text-gold-line">
                 <ClipboardPaste className="h-4 w-4" aria-hidden="true" />
@@ -300,7 +301,7 @@ export function ColarExtratoDialog({
             </div>
           ) : (
             <>
-              <ScrollArea className="flex-1 px-6 py-3">
+              <div className="px-6 py-3">
                 <div className="divide-y divide-border-subtle">
                   {linhas.map((linha) => {
                     const cats = linha.type === "INCOME" ? categoriasReceita : categoriasDespesa
@@ -370,7 +371,7 @@ export function ColarExtratoDialog({
                     )
                   })}
                 </div>
-              </ScrollArea>
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-surface px-6 py-3.5">
                 <div className="flex items-center gap-3">

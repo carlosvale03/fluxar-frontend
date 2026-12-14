@@ -152,7 +152,7 @@ export function RecorrenteCard({
         </div>
 
         {/* Recorte superior direito (notch) com ações rápidas */}
-        <div className="flex shrink-0 items-center gap-0.5 self-start rounded-bl-2xl border-b border-l border-border/80 bg-surface/95 px-2 py-1 text-fg-secondary shadow-[inset_0_-1px_0_rgba(0,0,0,0.02)]">
+        <div className="flex shrink-0 items-center gap-0.5 self-start rounded-bl-2xl border-b border-l border-border/80 bg-surface/95 px-2 py-1 text-fg-secondary">
           {ehPendente && onEfetivar && (
             <Button
               type="button"

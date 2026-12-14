@@ -176,71 +176,73 @@ function BuscaDoGasto({ transacao, onOpenChange, onVinculada }: VincularTransaca
   }
 
   return (
-      <DialogContent className="sm:max-w-[560px]">
-        <DialogHeader>
+      <DialogContent size="md" layout="formulario" className="bg-card p-0 text-card-foreground">
+        <DialogHeader className="border-b border-border bg-gradient-to-b from-elevated/70 to-card pb-5 pl-6 pr-14 pt-6 sm:rounded-t-2xl">
           <DialogTitle>Vincular a um gasto</DialogTitle>
           <DialogDescription>
             Escolha o gasto que puxou &ldquo;{transacao.description}&rdquo;.
           </DialogDescription>
         </DialogHeader>
 
-        <form
-          role="search"
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void buscar()
-          }}
-        >
-          <div className="space-y-1.5 sm:col-span-3">
-            <Label htmlFor="busca-descricao">Descrição</Label>
-            <Input id="busca-descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex.: Cinema" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="busca-data">Data</Label>
-            <Input id="busca-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="busca-valor">Valor</Label>
-            <MoneyInput id="busca-valor" variante="compacto" value={valor} onValueChange={(v) => setValor(v ?? "")} />
-          </div>
-          <div className="flex items-end">
-            <Button type="submit" loading={buscando} className="w-full">
-              <Search aria-hidden="true" />
-              Buscar
-            </Button>
-          </div>
-        </form>
+        <div className="space-y-4 p-6">
+          <form
+            role="search"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void buscar()
+            }}
+          >
+            <div className="space-y-1.5 sm:col-span-3">
+              <Label htmlFor="busca-descricao">Descrição</Label>
+              <Input id="busca-descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Ex.: Cinema" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="busca-data">Data</Label>
+              <Input id="busca-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="busca-valor">Valor</Label>
+              <MoneyInput id="busca-valor" variante="compacto" value={valor} onValueChange={(v) => setValor(v ?? "")} />
+            </div>
+            <div className="flex items-end">
+              <Button type="submit" loading={buscando} className="w-full">
+                <Search aria-hidden="true" />
+                Buscar
+              </Button>
+            </div>
+          </form>
 
-        {resultados !== null && (
-          resultados.length === 0 ? (
-            <p role="status" className="py-6 text-center text-sm text-fg-secondary">Nenhum gasto encontrado. Mude a descrição, a data ou o valor e busque de novo.</p>
-          ) : (
-            <ul aria-label="Gastos encontrados" className="max-h-[320px] divide-y divide-border overflow-y-auto rounded-md border border-border">
-              {resultados.map((gasto) => (
-                <li key={gasto.id} className="flex items-center gap-3 px-3 py-2">
-                  <div className="flex-1 min-w-0">
-                    <p className="truncate text-sm font-medium">{gasto.description}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {format(lerData(gasto.purchase_date || gasto.date), "dd/MM/yyyy")}
-                      {gasto.category_detail ? ` · ${gasto.category_detail.name}` : ""}
-                    </p>
-                  </div>
-                  <Valor valor={gasto.amount} direcao="saida" />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={ligando !== null}
-                    onClick={() => ligar(gasto)}
-                    aria-label={`Vincular a ${gasto.description}`}
-                  >
-                    {ligando === gasto.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : "Vincular"}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )
-        )}
+          {resultados !== null && (
+            resultados.length === 0 ? (
+              <p role="status" className="py-6 text-center text-sm text-fg-secondary">Nenhum gasto encontrado. Mude a descrição, a data ou o valor e busque de novo.</p>
+            ) : (
+              <ul aria-label="Gastos encontrados" className="divide-y divide-border rounded-md border border-border">
+                {resultados.map((gasto) => (
+                  <li key={gasto.id} className="flex items-center gap-3 px-3 py-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="truncate text-sm font-medium">{gasto.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {format(lerData(gasto.purchase_date || gasto.date), "dd/MM/yyyy")}
+                        {gasto.category_detail ? ` · ${gasto.category_detail.name}` : ""}
+                      </p>
+                    </div>
+                    <Valor valor={gasto.amount} direcao="saida" />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={ligando !== null}
+                      onClick={() => ligar(gasto)}
+                      aria-label={`Vincular a ${gasto.description}`}
+                    >
+                      {ligando === gasto.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : "Vincular"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+        </div>
       </DialogContent>
   )
 }

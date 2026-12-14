@@ -37,7 +37,7 @@ import { TransactionFilters, FilterState } from "@/components/transactions/trans
 import { startOfMonth, endOfMonth } from "date-fns"
 import { importExportService } from "@/services/import-export"
 import { toast } from "sonner"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ModalDeDetalhes } from "@/components/ui/modal-de-detalhes"
 
 type Formato = "PDF" | "XLS"
 
@@ -213,8 +213,7 @@ export default function ImportExportPage() {
       link.remove()
 
       toast.success(`Exportação ${format} iniciada.`)
-    } catch (error) {
-      console.error(`Export ${format} failed`, error)
+    } catch {
       toast.error("Não foi possível exportar. Confira se há lançamentos no período escolhido e tente de novo.")
     } finally {
       setExportando(null)
@@ -245,17 +244,20 @@ export default function ImportExportPage() {
 
       <ColarExtratoDialog open={isColarOpen} onOpenChange={setIsColarOpen} />
 
-      {/* Dialog para Guia de Formatos */}
-      <Dialog open={isGuideOpen} onOpenChange={setIsGuideOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[680px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <HelpCircle className="h-5 w-5 text-fg-secondary" aria-hidden="true" />
-              Guia de formatos suportados
-            </DialogTitle>
-          </DialogHeader>
-
-          <Tabs value={guideActiveTab} onValueChange={setGuideActiveTab} className="mt-4">
+      {/* Modal para Guia de Formatos */}
+      <ModalDeDetalhes
+        aberto={isGuideOpen}
+        onFechar={() => setIsGuideOpen(false)}
+        titulo="Guia de formatos suportados"
+        icone={HelpCircle}
+        tamanho="md"
+        acoes={
+          <Button type="button" variant="outline" onClick={() => setIsGuideOpen(false)}>
+            Fechar
+          </Button>
+        }
+      >
+          <Tabs value={guideActiveTab} onValueChange={setGuideActiveTab}>
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="ofx">Padrão OFX</TabsTrigger>
               <TabsTrigger value="spreadsheet">Planilhas (CSV/XLSX)</TabsTrigger>
@@ -331,8 +333,7 @@ export default function ImportExportPage() {
               </div>
             </TabsContent>
           </Tabs>
-        </DialogContent>
-      </Dialog>
+      </ModalDeDetalhes>
 
       <CabecalhoDePagina
         titulo="Importar"

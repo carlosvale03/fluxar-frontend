@@ -271,7 +271,7 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[550px] overflow-hidden p-0">
+      <DialogContent size="md" layout="formulario" className="bg-card p-0 text-card-foreground">
         <div className="p-6">
           <DialogHeader className="mb-6">
             <div className="flex items-center gap-3">
@@ -292,7 +292,7 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
             </div>
           </DialogHeader>
 
-        <div className="max-h-[70vh] overflow-y-auto pr-2 custom-scrollbar space-y-6 py-2">
+        <div className="space-y-6 py-2">
           
           {/* STEP 1: CONFIG */}
           {step === "CONFIG" && (
@@ -468,7 +468,7 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
                     </div>
                 </div>
 
-                <div className="space-y-4 max-h-[300px] overflow-y-auto px-1 custom-scrollbar">
+                <div className="space-y-4">
                     {uniqueSpreadsheetAccounts.map((accName, indice) => (
                         <div key={accName} className="p-3 rounded-lg border border-border flex flex-col gap-2">
                             <Label htmlFor={`conta-da-planilha-${indice}`}>{accName}</Label>
@@ -549,7 +549,7 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
                 {summary.rejected_rows.length > 0 && (
                   <div className="space-y-2 rounded-sm border border-l-[3px] border-border border-l-outflow bg-card p-4">
                     <h3 className="label text-outflow">Linhas rejeitadas</h3>
-                    <div className="max-h-[150px] overflow-y-auto pr-2 custom-scrollbar">
+                    <div>
                         <ul className="space-y-1">
                             {summary.rejected_rows.map((linha) => (
                                 <li key={linha.line} className="flex gap-2 text-sm text-fg-secondary">

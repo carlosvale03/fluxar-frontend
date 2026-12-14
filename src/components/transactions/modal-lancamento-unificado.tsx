@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner"
 
 import { AccountFormDialog } from "@/components/accounts/account-form-dialog"
+import { CreditCardFormDialog } from "@/components/cards/credit-card-form-dialog"
 import { CategoryForm } from "@/components/categories/CategoryForm"
 import { AvisoCompacto } from "@/components/planos/recurso-bloqueado"
 import { TagSelector } from "@/components/tags/TagSelector"
@@ -39,7 +40,6 @@ import { Label } from "@/components/ui/label"
 import { LucideIcon } from "@/components/ui/icon-picker"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Select,
   SelectContent,
@@ -154,12 +154,13 @@ export function ModalLancamentoUnificado({
   onRecarregarDependencias,
   onCriado,
 }: ModalLancamentoUnificadoProps) {
-  const { podeUsar, limite, atualizarUso } = usePlan()
+  const { podeUsar, limite, limiteAtingido, atualizarUso } = usePlan()
   const cartoesLiberados = podeUsar("cartoes") !== false
   const parceladasLiberadas = podeUsar("compras_parceladas") === true
   const recorrentesLiberadas = podeUsar("transacoes_recorrentes") === true
   const tagsLiberadas = podeUsar("tags") === true
   const maxParcelas = limite("limite_parcelas")?.limit ?? 99
+  const limiteCartoesAtingido = limiteAtingido("limite_cartoes")
 
   const contasAtivas = useMemo(() => contas.filter((c) => c.is_active !== false), [contas])
 
@@ -183,6 +184,8 @@ export function ModalLancamentoUnificado({
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const [mostrarSugestoes, setMostrarSugestoes] = useState(false)
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false)
+  const [isAccountDialogOpen, setIsAccountDialogOpen] = useState(false)
+  const [isCardDialogOpen, setIsCardDialogOpen] = useState(false)
 
   const descricaoInputRef = useRef<HTMLInputElement | null>(null)
   const entradaRapidaInputRef = useRef<HTMLInputElement | null>(null)
@@ -525,30 +528,33 @@ export function ModalLancamentoUnificado({
     )
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-h-[92vh] overflow-hidden p-0 sm:max-w-[560px]"
-        onPointerDownOutside={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
-      >
-        <ScrollArea className="max-h-[92vh]">
-          <div className="p-6">
-            <DialogHeader className="mb-4">
-              <div className="flex items-center gap-3">
-                <div
-                  aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-elevated"
-                >
-                  {iconeAba}
-                </div>
-                <div className="flex flex-col gap-0.5 text-left">
-                  <DialogTitle>Registrar lançamento</DialogTitle>
-                  <DialogDescription>
-                    Troque o tipo sem perder o que você já preencheu.
-                  </DialogDescription>
-                </div>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent
+          size="md"
+          layout="formulario"
+          className="bg-card p-0 text-card-foreground"
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+        >
+          <DialogHeader className="border-b border-border bg-gradient-to-b from-elevated/70 to-card pb-5 pl-6 pr-14 pt-6 sm:rounded-t-2xl">
+            <div className="flex items-center gap-3">
+              <div
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-elevated"
+              >
+                {iconeAba}
               </div>
-            </DialogHeader>
+              <div className="flex flex-col gap-0.5 text-left">
+                <DialogTitle>Registrar lançamento</DialogTitle>
+                <DialogDescription>
+                  Troque o tipo sem perder o que você já preencheu.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="p-6">
 
             {/* Abas rápidas de tipo */}
             <Tabs value={aba} onValueChange={trocarAba} className="mb-4">
@@ -707,55 +713,54 @@ export function ModalLancamentoUnificado({
                   {erros.description && <p className="text-xs text-outflow">{erros.description}</p>}
                 </div>
 
-                {/* Valor e Data */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="lancamento-valor">
-                      {aba === "CARD" ? "Valor total" : "Valor"}
-                    </Label>
-                    <MoneyInput
-                      id="lancamento-valor"
-                      variante="destaque"
-                      value={amount}
-                      onValueChange={(v) => {
-                        setAmount(v ?? "")
-                        if (erros.amount) setErros((prev) => ({ ...prev, amount: undefined }))
-                      }}
-                    />
-                    {erros.amount && <p className="text-xs text-outflow">{erros.amount}</p>}
-                  </div>
+                {/* Valor em linha própria (destaque) */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="lancamento-valor">
+                    {aba === "CARD" ? "Valor total" : "Valor"}
+                  </Label>
+                  <MoneyInput
+                    id="lancamento-valor"
+                    variante="destaque"
+                    value={amount}
+                    onValueChange={(v) => {
+                      setAmount(v ?? "")
+                      if (erros.amount) setErros((prev) => ({ ...prev, amount: undefined }))
+                    }}
+                  />
+                  {erros.amount && <p className="text-xs text-outflow">{erros.amount}</p>}
+                </div>
 
-                  <div className="space-y-1.5">
-                    <Label>{aba === "CARD" ? "Data da compra" : "Data"}</Label>
-                    <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={cn("w-full justify-start font-normal", !date && "text-muted-foreground")}
-                        >
-                          {format(date, "dd 'de' MMM, yyyy", { locale: ptBR })}
-                          <CalendarIcon className="ml-auto h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={date}
-                          onSelect={(d) => {
-                            if (d) setDate(d)
-                            setIsCalendarOpen(false)
-                          }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                    {previsaoFatura && (
-                      <p className="text-xs text-fg-secondary">
-                        Entra na fatura de <span className="font-medium text-foreground">{previsaoFatura.label}</span>
-                      </p>
-                    )}
-                  </div>
+                {/* Data */}
+                <div className="space-y-1.5">
+                  <Label>{aba === "CARD" ? "Data da compra" : "Data"}</Label>
+                  <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={cn("w-full justify-start font-normal", !date && "text-muted-foreground")}
+                      >
+                        {format(date, "dd 'de' MMM, yyyy", { locale: ptBR })}
+                        <CalendarIcon className="ml-auto h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={date}
+                        onSelect={(d) => {
+                          if (d) setDate(d)
+                          setIsCalendarOpen(false)
+                        }}
+                        initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {previsaoFatura && (
+                    <p className="text-xs text-fg-secondary">
+                      Entra na fatura de <span className="font-medium text-foreground">{previsaoFatura.label}</span>
+                    </p>
+                  )}
                 </div>
 
                 {/* Campos específicos de Conta / Cartão / Transferência */}
@@ -764,18 +769,22 @@ export function ModalLancamentoUnificado({
                     <div className="space-y-1.5">
                       <Label>Conta de origem</Label>
                       {semContas ? (
-                        <AccountFormDialog
-                          onSuccess={() => onRecarregarDependencias?.()}
-                          trigger={
-                            <Button type="button" variant="outline" className="w-full">
-                              <PlusCircle className="mr-2 h-4 w-4" /> Criar conta
-                            </Button>
-                          }
-                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => setIsAccountDialogOpen(true)}
+                        >
+                          <PlusCircle className="mr-2 h-4 w-4" aria-hidden="true" /> Criar conta
+                        </Button>
                       ) : (
                         <Select
                           value={sourceAccountId}
                           onValueChange={(v) => {
+                            if (v === "__new_account__") {
+                              setIsAccountDialogOpen(true)
+                              return
+                            }
                             setSourceAccountId(v)
                             setErros((prev) => ({ ...prev, source_account_id: undefined }))
                           }}
@@ -792,6 +801,12 @@ export function ModalLancamentoUnificado({
                                 </div>
                               </SelectItem>
                             ))}
+                            <SelectItem value="__new_account__" className="font-medium text-gold-line">
+                              <div className="flex items-center gap-2">
+                                <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Nova conta</span>
+                              </div>
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       )}
@@ -805,6 +820,10 @@ export function ModalLancamentoUnificado({
                       <Select
                         value={targetAccountId}
                         onValueChange={(v) => {
+                          if (v === "__new_account__") {
+                            setIsAccountDialogOpen(true)
+                            return
+                          }
                           setTargetAccountId(v)
                           setErros((prev) => ({ ...prev, target_account_id: undefined }))
                         }}
@@ -823,6 +842,12 @@ export function ModalLancamentoUnificado({
                                 </div>
                               </SelectItem>
                             ))}
+                          <SelectItem value="__new_account__" className="font-medium text-gold-line">
+                            <div className="flex items-center gap-2">
+                              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Nova conta</span>
+                            </div>
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                       {erros.target_account_id && (
@@ -885,13 +910,24 @@ export function ModalLancamentoUnificado({
                       <div className="space-y-1.5">
                         <Label>Cartão</Label>
                         {semCartoes ? (
-                          <Button type="button" variant="outline" className="w-full" asChild>
-                            <a href="/cartoes">Cadastrar cartão</a>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => setIsCardDialogOpen(true)}
+                            disabled={limiteCartoesAtingido}
+                          >
+                            <PlusCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                            {limiteCartoesAtingido ? "Limite de cartões atingido" : "Novo cartão"}
                           </Button>
                         ) : (
                           <Select
                             value={cardId}
                             onValueChange={(v) => {
+                              if (v === "__new_card__") {
+                                setIsCardDialogOpen(true)
+                                return
+                              }
                               setCardId(v)
                               setErros((prev) => ({ ...prev, card_id: undefined }))
                             }}
@@ -912,6 +948,14 @@ export function ModalLancamentoUnificado({
                                   </div>
                                 </SelectItem>
                               ))}
+                              {!limiteCartoesAtingido && (
+                                <SelectItem value="__new_card__" className="font-medium text-gold-line">
+                                  <div className="flex items-center gap-2">
+                                    <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Novo cartão</span>
+                                  </div>
+                                </SelectItem>
+                              )}
                             </SelectContent>
                           </Select>
                         )}
@@ -921,18 +965,22 @@ export function ModalLancamentoUnificado({
                       <div className="space-y-1.5">
                         <Label>Conta</Label>
                         {semContas ? (
-                          <AccountFormDialog
-                            onSuccess={() => onRecarregarDependencias?.()}
-                            trigger={
-                              <Button type="button" variant="outline" className="w-full">
-                                <PlusCircle className="mr-2 h-4 w-4" /> Criar conta
-                              </Button>
-                            }
-                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => setIsAccountDialogOpen(true)}
+                          >
+                            <PlusCircle className="mr-2 h-4 w-4" aria-hidden="true" /> Criar conta
+                          </Button>
                         ) : (
                           <Select
                             value={accountId}
                             onValueChange={(v) => {
+                              if (v === "__new_account__") {
+                                setIsAccountDialogOpen(true)
+                                return
+                              }
                               setAccountId(v)
                               setErros((prev) => ({ ...prev, account_id: undefined }))
                             }}
@@ -964,6 +1012,12 @@ export function ModalLancamentoUnificado({
                                   )
                                 }
                               )}
+                              <SelectItem value="__new_account__" className="font-medium text-gold-line">
+                                <div className="flex items-center gap-2">
+                                  <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Nova conta</span>
+                                </div>
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         )}
@@ -1053,7 +1107,7 @@ export function ModalLancamentoUnificado({
                   </div>
                 )}
 
-                <DialogFooter className="flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+                <DialogFooter className="flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
                   <Button
                     type="button"
                     variant="ghost"
@@ -1083,25 +1137,56 @@ export function ModalLancamentoUnificado({
               </form>
             )}
           </div>
-        </ScrollArea>
+        </DialogContent>
+      </Dialog>
 
-        {/* Sub-diálogo de criação rápida de categoria */}
-        <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
-          <DialogContent className="sm:max-w-[440px]">
-            <DialogHeader>
-              <DialogTitle>Nova categoria</DialogTitle>
-            </DialogHeader>
-            <CategoryForm
-              defaultType={tipoCategoriaAtual}
-              onSuccess={() => {
-                setIsCategoryDialogOpen(false)
-                onRecarregarDependencias?.()
-              }}
-              onCancel={() => setIsCategoryDialogOpen(false)}
-            />
-          </DialogContent>
-        </Dialog>
-      </DialogContent>
-    </Dialog>
+      {/* Sub-diálogo de criação rápida de categoria */}
+      <Dialog open={isCategoryDialogOpen} onOpenChange={setIsCategoryDialogOpen}>
+        <DialogContent size="sm" layout="formulario" className="bg-card text-card-foreground">
+          <DialogHeader>
+            <DialogTitle>Nova categoria</DialogTitle>
+          </DialogHeader>
+          <CategoryForm
+            defaultType={tipoCategoriaAtual}
+            onSuccess={(categoriaCriada) => {
+              setIsCategoryDialogOpen(false)
+              onRecarregarDependencias?.()
+              if (categoriaCriada?.id) {
+                setCategoryId(categoriaCriada.id)
+                setErros((prev) => ({ ...prev, category_id: undefined }))
+              }
+            }}
+            onCancel={() => setIsCategoryDialogOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <AccountFormDialog
+        open={isAccountDialogOpen}
+        onOpenChange={setIsAccountDialogOpen}
+        onSuccess={(conta) => {
+          onRecarregarDependencias?.()
+          if (!conta?.id) return
+          if (aba === "TRANSFER") {
+            if (!sourceAccountId) {
+              setSourceAccountId(conta.id)
+              setErros((prev) => ({ ...prev, source_account_id: undefined }))
+            } else {
+              setTargetAccountId(conta.id)
+              setErros((prev) => ({ ...prev, target_account_id: undefined }))
+            }
+          } else {
+            setAccountId(conta.id)
+            setErros((prev) => ({ ...prev, account_id: undefined }))
+          }
+        }}
+      />
+
+      <CreditCardFormDialog
+        open={isCardDialogOpen}
+        onOpenChange={setIsCardDialogOpen}
+        onSuccess={() => onRecarregarDependencias?.()}
+      />
+    </>
   )
 }
