@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { AxiosError, CanceledError, type AxiosResponse } from "axios"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"

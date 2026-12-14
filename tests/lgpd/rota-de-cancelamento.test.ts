@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios"
 import { afterEach, describe, expect, it } from "vitest"
 
