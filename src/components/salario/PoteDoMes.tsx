@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
-import { AlertTriangle, ArrowRightLeft, ChevronDown, Landmark, Plus } from "lucide-react"
+import { AlertTriangle, ArrowRightLeft, ChevronDown, Landmark, Plus, TrendingDown, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
@@ -449,6 +449,13 @@ function PoteComCategorias({
   const rotulo = `${parte.name}: previsto ${formatarMoeda(parte.forecast_total)} de ${
     parte.amount === null ? "—" : formatarMoeda(parte.amount)
   }, ${situacao}`
+  const mediaHistorica =
+    parte.historical_average && paraCentavos(parte.historical_average) > 0 ? parte.historical_average : null
+  const aderencia = mediaHistorica ? (parte.adherence_status ?? null) : null
+  const diferencaAderencia =
+    parte.adherence_delta !== null && parte.adherence_delta !== undefined
+      ? Math.abs(paraCentavos(parte.adherence_delta))
+      : null
 
   return (
     <section
@@ -472,11 +479,23 @@ function PoteComCategorias({
             <NivelDoPote indice={indice} nivel={nivel} passa={passa} />
 
             <span className="flex min-w-0 flex-col gap-2">
-              <span className="flex flex-wrap items-baseline gap-x-2.5">
+              <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <span className="text-[16px] font-semibold leading-[22px]">{parte.name}</span>
                 {regra && (
                   <span className="rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[13px] text-fg-secondary tabular-nums">
                     {regra}
+                  </span>
+                )}
+                {aderencia === "tight" && (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-medium text-warn">
+                    <TrendingUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Média acima do pote
+                  </span>
+                )}
+                {aderencia === "slack" && (
+                  <span className="inline-flex items-center gap-1 text-[12px] font-medium text-info">
+                    <TrendingDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Costuma sobrar
                   </span>
                 )}
               </span>
@@ -579,6 +598,23 @@ function PoteComCategorias({
         )}
         <JaTransferido parte={parte} comDivisao={comDivisao} />
         <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
+        {mediaHistorica && aderencia && (
+          <p className="text-[13px] text-fg-secondary tabular-nums">
+            Média de 3 meses:{" "}
+            <span className="font-mono font-medium text-fg">{formatarMoeda(mediaHistorica)}</span>{" "}
+            {aderencia === "aligned" && "(dentro do pote)"}
+            {aderencia === "tight" && diferencaAderencia !== null && diferencaAderencia > 0 && (
+              <span className="font-medium text-warn">
+                ({formatarMoeda(deCentavos(diferencaAderencia))} acima deste pote)
+              </span>
+            )}
+            {aderencia === "slack" && diferencaAderencia !== null && diferencaAderencia > 0 && (
+              <span className="font-medium text-info">
+                (costuma sobrar {formatarMoeda(deCentavos(diferencaAderencia))})
+              </span>
+            )}
+          </p>
+        )}
         {comGasto && previsto > 0 && (
           <BarraDeRota nome="Já saiu do previsto" gasto={parte.spent!} limite={parte.forecast_total} className="max-w-md" />
         )}

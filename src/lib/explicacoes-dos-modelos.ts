@@ -94,6 +94,54 @@ export const EXPLICACOES_DOS_MODELOS: Record<string, ExplicacaoDoModelo> = {
     descricao: "Monte os potes do seu jeito. Comece pelo que precisa pagar e pelo que quer guardar.",
     partes: [],
   },
+  sob_medida: {
+    codigo: "sob_medida",
+    nome: "Sob medida",
+    fonte: null,
+    descricao: "Potes montados a partir da sua rotina real de gastos, reserva e destinos ativos.",
+    partes: [
+      {
+        nome: "Contas fixas",
+        percentual: "",
+        significado: "Despesas recorrentes e obrigatórias do mês: moradia, contas da casa, saúde e compromissos fixos.",
+      },
+      {
+        nome: "Dia a dia",
+        percentual: "",
+        significado: "Gastos flexíveis da semana, lazer, restaurantes e pequenas escolhas do mês sem culpa.",
+      },
+      {
+        nome: "Reserva de emergência",
+        percentual: "",
+        significado: "Dinheiro líquido guardado para imprevistos e segurança, com meta de 3 a 6 meses do seu custo de vida.",
+      },
+      {
+        nome: "Colchão de renda",
+        percentual: "",
+        significado: "Folga separada para cobrir meses de receita mais baixa sem precisar mexer na reserva de emergência.",
+      },
+      {
+        nome: "Quitar dívidas",
+        percentual: "",
+        significado: "Valor dedicado a reduzir juros, parcelas atrasadas e acelerar a saída do aperto.",
+      },
+      {
+        nome: "Fôlego inicial",
+        percentual: "",
+        significado: "Primeira margem de segurança equivalente a 1 mês de gastos para evitar voltar ao cartão em imprevistos.",
+      },
+      {
+        nome: "Destinos",
+        percentual: "",
+        significado: "Dinheiro separado para realizar as metas e planos ativos que você cadastrou.",
+      },
+      {
+        nome: "Investimentos",
+        percentual: "",
+        significado: "Aportes para construir patrimônio e fazer o dinheiro render no médio e longo prazo.",
+      },
+    ],
+  },
 }
 
 // "George S. Clason, O Homem Mais Rico da Babilônia (1926)"
@@ -111,7 +159,7 @@ export function normalizarNome(nome: string): string {
 }
 
 // Sem um modelo de preferência, "Guardar" fica com o sentido do 50/30/20
-const ORDEM_DE_BUSCA = ["50_30_20", "seis_potes", "pague_se_primeiro"]
+const ORDEM_DE_BUSCA = ["50_30_20", "seis_potes", "pague_se_primeiro", "sob_medida"]
 
 // A explicação de uma parte pelo nome, com o modelo de onde ela vem. Com o
 // código do modelo do plano, a parte desse modelo vem primeiro.

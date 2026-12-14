@@ -11,12 +11,15 @@ import { lerData } from "@/lib/datas"
 import { EXPLICACOES_DOS_MODELOS, textoDaFonte } from "@/lib/explicacoes-dos-modelos"
 import { formatarMoeda } from "@/lib/dinheiro"
 import { baseDaPrevia, montarBarra, percentualParaCampo, textoDaBase } from "@/lib/salario"
-import type { ParteDoPlano } from "@/types/salario"
+import type { OrigemDoPlano, ParteDoPlano, RitmoDoPlano } from "@/types/salario"
 
 interface ResumoDoPlanoProps {
   partes: ParteDoPlano[]
   // O modelo que o plano segue, para o nome e para explicar os potes
   codigoDoModelo?: string | null
+  // Partilha Inteligente: origem do plano salvo e ritmo escolhido
+  origemDoPlano?: OrigemDoPlano
+  ritmoDoPlano?: RitmoDoPlano | ""
   // O salário do mês na tela, base da barra quando há potes em R$
   salarioDoMes?: { month: number; amount: string } | null
   // A média do salário, base da barra sem o salário do mês
@@ -25,11 +28,26 @@ interface ResumoDoPlanoProps {
   onEscolherDestino: (indice: number) => void
 }
 
+const ROTULO_DO_RITMO: Record<RitmoDoPlano, string> = {
+  confortavel: "Confortável",
+  equilibrado: "Equilibrado",
+  acelerado: "Acelerado",
+}
+
 export const regraDaParte = (parte: ParteDoPlano) =>
   parte.rule_type === "PERCENT" ? `${percentualParaCampo(parte.value)}%` : formatarMoeda(parte.value)
 
 // O nome do plano: o modelo que ele segue, ou quantos potes tem
-export function nomeDoPlano(partes: ParteDoPlano[], codigoDoModelo?: string | null): string {
+export function nomeDoPlano(
+  partes: ParteDoPlano[],
+  codigoDoModelo?: string | null,
+  origemDoPlano?: OrigemDoPlano,
+  ritmoDoPlano?: RitmoDoPlano | "",
+): string {
+  if (origemDoPlano === "SMART") {
+    const ritmo = ritmoDoPlano ? ROTULO_DO_RITMO[ritmoDoPlano] : null
+    return ritmo ? `Sob medida · Ritmo ${ritmo}` : "Sob medida"
+  }
   const modelo = codigoDoModelo ? EXPLICACOES_DOS_MODELOS[codigoDoModelo] : null
   if (modelo && modelo.codigo !== "personalizado") return modelo.nome
   return `Personalizado, com ${partes.length} ${partes.length === 1 ? "pote" : "potes"}`
@@ -38,8 +56,17 @@ export function nomeDoPlano(partes: ParteDoPlano[], codigoDoModelo?: string | nu
 // Fluxo da Partilha, etapa 1: o modelo, a barra de 100% da divisão e os potes
 // numa grade de blocos da mesma altura, cada um com a cor, o nome, a regra,
 // as contas (AD-066) e a explicação. O valor de cada pote no mês fica na etapa 3.
-export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSalario, onEscolherDestino }: ResumoDoPlanoProps) {
-  const modelo = codigoDoModelo ? EXPLICACOES_DOS_MODELOS[codigoDoModelo] : null
+export function ResumoDoPlano({
+  partes,
+  codigoDoModelo,
+  origemDoPlano,
+  ritmoDoPlano,
+  salarioDoMes,
+  mediaDoSalario,
+  onEscolherDestino,
+}: ResumoDoPlanoProps) {
+  const codigoEfetivo = origemDoPlano === "SMART" ? "sob_medida" : codigoDoModelo
+  const modelo = codigoEfetivo ? EXPLICACOES_DOS_MODELOS[codigoEfetivo] : null
   const base = baseDaPrevia(null, salarioDoMes?.amount, mediaDoSalario)
   const barra = montarBarra(
     partes.map((p) => ({ nome: p.name, regra: p.rule_type, valor: p.value })),
@@ -52,7 +79,7 @@ export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSal
       <div className="space-y-1">
         <p className="text-[15px]">
           <span className="text-fg-secondary">Modelo </span>
-          <span className="font-semibold">{nomeDoPlano(partes, codigoDoModelo)}</span>
+          <span className="font-semibold">{nomeDoPlano(partes, codigoDoModelo, origemDoPlano, ritmoDoPlano)}</span>
         </p>
         {modelo?.fonte && <p className="text-[13px] text-fg-secondary">{textoDaFonte(modelo.fonte)}</p>}
       </div>
@@ -85,7 +112,7 @@ export function ResumoDoPlano({ partes, codigoDoModelo, salarioDoMes, mediaDoSal
                 <span className="shrink-0 font-mono text-[15px] font-medium tabular-nums">{regraDaParte(parte)}</span>
               </div>
 
-              <ExplicacaoDoPote nome={parte.name} codigoDoModelo={codigoDoModelo} />
+              <ExplicacaoDoPote nome={parte.name} codigoDoModelo={codigoEfetivo} />
 
               <div className="mt-auto space-y-1 border-t border-border-subtle pt-3">
                 {temDestino ? (
