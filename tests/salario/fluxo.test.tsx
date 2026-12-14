@@ -245,7 +245,7 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
 
     expect(await screen.findByText("Dezembro de 2026")).toBeInTheDocument()
     expect(get).toHaveBeenLastCalledWith("/salary/month-plan/", {
-      params: { year: 2026, month: 12, include: "undoable_divisions" },
+      params: { year: 2026, month: 12, include: "undoable_divisions,insights" },
     })
     expect(screen.getByRole("button", { name: "Próximo mês" })).toBeDisabled()
 
@@ -269,7 +269,7 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
 
     expect(await screen.findByText("Outubro de 2026")).toBeInTheDocument()
     expect(get).toHaveBeenLastCalledWith("/salary/month-plan/", {
-      params: { year: 2026, month: 10, include: "undoable_divisions" },
+      params: { year: 2026, month: 10, include: "undoable_divisions,insights" },
     })
     expect(screen.getAllByText("Mês passado: só leitura.").length).toBeGreaterThanOrEqual(1)
     expect(within(etapa("Aplicação")).queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
