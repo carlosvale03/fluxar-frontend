@@ -445,7 +445,7 @@ export function RevisaoDaDivisao({ recebimentoId, onOpenChange, onGerada, onDesf
                 {format(lerData(saida.date), "dd/MM")} · {tipoDaSaida(saida, revisao?.items ?? [])}
               </p>
             </div>
-            <p className="value-m">{formatarMoeda(saida.amount)}</p>
+            <p className="value-m shrink-0">{formatarMoeda(saida.amount)}</p>
           </div>
           {linhas ? (
             <Button
