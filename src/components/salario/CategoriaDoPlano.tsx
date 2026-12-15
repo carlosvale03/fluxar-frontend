@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { format } from "date-fns"
 import { motion } from "framer-motion"
 import { ArrowRightLeft, Check, ChevronRight, History, Info, Landmark, MoreHorizontal } from "lucide-react"
@@ -125,8 +125,16 @@ export function CategoriaDoPlano({
   const [previstoRecebido, setPrevistoRecebido] = useState(categoria.forecast)
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [statusSalvo, setStatusSalvo] = useState<"idle" | "salvando" | "salvo">("idle")
+  const salvoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const idDoErro = useId()
   const idDosDetalhes = useId()
+
+  useEffect(() => {
+    return () => {
+      if (salvoTimerRef.current) clearTimeout(salvoTimerRef.current)
+    }
+  }, [])
 
   // O previsto que vem da API depois de um ajuste ou de uma releitura
   if (categoria.forecast !== previstoRecebido) {
@@ -135,11 +143,16 @@ export function CategoriaDoPlano({
   }
 
   const ajustar = async (valor: string) => {
+    if (salvoTimerRef.current) clearTimeout(salvoTimerRef.current)
+    setStatusSalvo("salvando")
     try {
       const plano = await salarioService.ajustarPrevisto(mes, categoria.category, valor)
       setErro(null)
+      setStatusSalvo("salvo")
+      salvoTimerRef.current = setTimeout(() => setStatusSalvo("idle"), 1800)
       onPlano(plano)
     } catch (e) {
+      setStatusSalvo("idle")
       const doValor = erroDoValor(e)
       setErro(doValor)
       if (!doValor) tratarErro(e, { mensagemPadrao: "Não foi possível ajustar o previsto. Tente de novo." })
@@ -235,7 +248,7 @@ export function CategoriaDoPlano({
             >
               {nome}
             </button>
-            {contas.length > 1 && contaAtualNome && (
+            {contas.length > 1 && contaAtualNome && contaAtualId !== primeiraConta?.id && (
               <span className="truncate text-[12px] text-fg-secondary">· {contaAtualNome}</span>
             )}
           </div>
@@ -251,17 +264,31 @@ export function CategoriaDoPlano({
 
         <div className="flex items-center gap-2 sm:ml-auto">
           {editavel ? (
-            <MoneyInput
-              variante="compacto"
-              aria-label={`Previsto de ${nome}`}
-              aria-invalid={erro ? true : undefined}
-              aria-describedby={erro ? idDoErro : undefined}
-              value={previsto}
-              onValueChange={(valor) => setPrevisto(valor ?? "")}
-              onBlur={ajustarDigitado}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-              className="h-10 w-32 rounded-md tabular-nums"
-            />
+            <div className="flex flex-col items-end gap-0.5">
+              <MoneyInput
+                variante="compacto"
+                aria-label={`Previsto de ${nome}`}
+                aria-invalid={erro ? true : undefined}
+                aria-describedby={erro ? idDoErro : undefined}
+                value={previsto}
+                onValueChange={(valor) => setPrevisto(valor ?? "")}
+                onBlur={ajustarDigitado}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                className="h-10 w-32 rounded-md tabular-nums"
+              />
+              {statusSalvo !== "idle" && (
+                <span aria-live="polite" className="text-[11px] font-medium tabular-nums">
+                  {statusSalvo === "salvando" ? (
+                    <span className="text-muted-foreground">Salvando...</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-0.5 text-inflow">
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      Salvo
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
           ) : (
             <span className="value-m">{formatarMoeda(categoria.forecast)}</span>
           )}
