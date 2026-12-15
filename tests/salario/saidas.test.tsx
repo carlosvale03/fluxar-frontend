@@ -141,7 +141,13 @@ async function escolher(janela: HTMLElement, descricao: string, opcao: string) {
 
 async function abrirRevisao() {
   render(<SalarioPage />)
-  await screen.findByRole("region", { name: "Dinheiro nos potes" })
+  if (!screen.queryByRole("region", { name: "Dinheiro nos potes" })) {
+    const nav = await screen.findByRole("navigation", { name: "Etapas do mês" })
+    await userEvent.click(within(nav).getByRole("link", { name: /^Transações/ }))
+  }
+  const regiao = await screen.findByRole("region", { name: "Dinheiro nos potes" })
+  await vi.waitFor(() => expect(regiao.querySelector('[aria-busy="true"]')).toBeNull())
+  post.mockClear()
   await dividirPelaPagina()
   const janela = await dialogo()
   await within(janela).findAllByRole("list", { name: /Transações que serão criadas|Potes que ficam/ })

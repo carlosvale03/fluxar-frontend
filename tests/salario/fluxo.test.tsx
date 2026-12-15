@@ -20,6 +20,7 @@ import {
   planoDoMes,
   referencias,
   resposta,
+  revisao,
 } from "./dados"
 
 // Fluxo da Partilha nas etapas 2 a 4, pela página: navegação por etapa,
@@ -272,6 +273,7 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
       params: { year: 2026, month: 10, include: "undoable_divisions,insights" },
     })
     expect(screen.getAllByText("Mês passado: só leitura.").length).toBeGreaterThanOrEqual(1)
+    await irPara("Aplicação")
     expect(within(etapa("Aplicação")).queryByRole("button", { name: "Aplicar nas Rotas" })).not.toBeInTheDocument()
 
     await irPara("Potes")
@@ -286,9 +288,16 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     expect(within(etapa("Entradas")).getByRole("button", { name: "Ver entradas" })).toBeInTheDocument()
   })
 
-  it('"Aplicar nas Rotas" da etapa 4 mostra a prévia, aplica e conclui a ação dos limites', async () => {
-    post.mockImplementation((() =>
-      resposta(novembro({ applied: true, applied_at: "2026-11-02T10:00:00-03:00", apply_preview: { create: 0, update: 0 } }))) as typeof api.post)
+  it('"Aplicar nas Rotas" da etapa 4 aplica os limites e avança para a nova aba Transações sem criar transações', async () => {
+    post.mockImplementation(((url: string) => {
+      if (url === "/salary/month-plan/apply/") {
+        return resposta(novembro({ applied: true, applied_at: "2026-11-02T10:00:00-03:00", apply_preview: { create: 0, update: 0 } }))
+      }
+      if (url === "/salary/divisions/preview/") {
+        return resposta(revisao())
+      }
+      return resposta({})
+    }) as typeof api.post)
     render(<SalarioPage />)
 
     const rotas = await screen.findByRole("region", { name: "Limites nas Rotas" })
@@ -298,16 +307,13 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     await userEvent.click(within(previa).getByRole("button", { name: "Confirmar" }))
 
     await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/salary/month-plan/apply/", { year: 2026, month: 11 }))
-    expect(
-      await within(rotas).findByText("Aplicado nas Rotas em 02/11/2026. As mudanças vão direto para as Rotas."),
-    ).toBeInTheDocument()
-    expect(within(rotas).getByRole("status")).toHaveClass("animate-az-done")
     expect(toast.success).toHaveBeenCalledWith("Plano aplicado nas Rotas.")
+    expect(await screen.findByRole("region", { name: "Transações" })).toBeInTheDocument()
+    expect(await screen.findByText(/Rotas criadas! Revise as transações sugeridas abaixo/)).toBeInTheDocument()
+    expect(post.mock.calls.filter(([url]) => url === "/salary/divisions/")).toHaveLength(0)
     expect(
       within(screen.getByRole("region", { name: "Quadro da partilha" })).getByRole("button", { name: "Dividir Bolsa IC" }),
     ).toBeInTheDocument()
-    expect(within(screen.getByRole("region", { name: "Dinheiro nos potes" })).getByText("1 entrada a dividir")).toBeInTheDocument()
-    expect(etapa("Aplicação")).toHaveAttribute("data-estado", "da-vez")
   })
 
   it("com as Rotas travadas no plano de assinatura, as etapas 2 a 4 dizem o recurso que falta e não chamam a API", async () => {

@@ -109,19 +109,18 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
     expect(secoes).toEqual(["etapa-aplicacao"])
     expect(screen.getByRole("region", { name: "Quadro da partilha" })).toBeInTheDocument()
     expect(within(etapa("Aplicação")).getByRole("region", { name: "Limites nas Rotas" })).toBeInTheDocument()
-    expect(within(etapa("Aplicação")).getByRole("region", { name: "Dinheiro nos potes" })).toBeInTheDocument()
     expect(screen.getByText("Novembro de 2026")).toBeInTheDocument()
   })
 
-  it('o indicador mostra "Passo N de 4", o estado de cada etapa e aria-current="step" na da vez', async () => {
+  it('o indicador mostra "Passo N de 5", o estado de cada etapa e aria-current="step" na da vez', async () => {
     render(<SalarioPage />)
     await screen.findByRole("region", { name: "Limites nas Rotas" })
 
-    expect(indicador()).toHaveTextContent("Passo 4 de 4")
+    expect(indicador()).toHaveTextContent("Passo 4 de 5")
     const estados = within(indicador())
       .getAllByRole("listitem")
       .map((li) => li.getAttribute("data-estado"))
-    expect(estados).toEqual(["concluida", "concluida", "concluida", "da-vez"])
+    expect(estados).toEqual(["concluida", "concluida", "concluida", "da-vez", "pendente"])
     expect(linkDaEtapa("Aplicação")).toHaveAttribute("aria-current", "step")
     expect(linkDaEtapa("Plano")).not.toHaveAttribute("aria-current")
     expect(linkDaEtapa("Plano")).toHaveTextContent("Concluída")
@@ -133,6 +132,10 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
   it("clicar em qualquer etapa no indicador troca a etapa aberta", async () => {
     render(<SalarioPage />)
     await screen.findByRole("region", { name: "Limites nas Rotas" })
+
+    await userEvent.click(linkDaEtapa("Transações"))
+    expect(await screen.findByRole("region", { name: "Dinheiro nos potes" })).toBeInTheDocument()
+    expect(linkDaEtapa("Transações")).toHaveAttribute("aria-current", "step")
 
     await userEvent.click(linkDaEtapa("Potes"))
     expect(await screen.findByRole("group", { name: "Potes do mês" })).toBeInTheDocument()
@@ -150,7 +153,7 @@ describe("Página da Partilha", { timeout: 15000 }, () => {
     render(<SalarioPage />)
     await screen.findByRole("region", { name: "Salário de novembro" })
 
-    expect(indicador()).toHaveTextContent("Passo 2 de 4")
+    expect(indicador()).toHaveTextContent("Passo 2 de 5")
     expect(linkDaEtapa("Entradas")).toHaveAttribute("aria-current", "step")
     expect(within(etapa("Entradas")).getByText("Confirme as entradas")).toBeInTheDocument()
     expect(within(screen.getByRole("region", { name: "Quadro da partilha" })).getByRole("button", { name: "Confirmar entradas" })).toBeInTheDocument()

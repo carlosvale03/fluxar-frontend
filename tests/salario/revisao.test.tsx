@@ -93,10 +93,9 @@ const botaoGerar = () => screen.getByRole("button", { name: /^Gerar/ })
 const chaveDaGeracao = (n: number) =>
   (post.mock.calls.filter(([url]) => url === "/salary/divisions/")[n][1] as { idempotency_key: string }).idempotency_key
 
-// Fluxo da Partilha, etapa 4: "Dividir" na entrada do mês abre a revisão
+// Fluxo da Partilha, etapa 5 (Transações): "Dividir" na entrada do mês abre a revisão
 async function abrirRevisao() {
   render(<SalarioPage />)
-  await screen.findByRole("region", { name: "Dinheiro nos potes" })
   await dividirPelaPagina()
   return dialogo()
 }
