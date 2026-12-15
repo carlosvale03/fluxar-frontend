@@ -4,16 +4,17 @@ import { useId, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
+import { CategoriaDoPlano, type OpcaoDePote } from "@/components/salario/CategoriaDoPlano"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
+import type { Account } from "@/types/accounts"
 import type { CategoriaDoPlanoDoMes, GastoPlanejado, MesDoPlano, PlanoDoMes, SemParteDoMes } from "@/types/salario"
 
 interface ForaDosPotesProps {
   grupo: SemParteDoMes
   // Os potes do plano, na ordem, para "Mudar de pote"
-  potes: { id: string; name: string }[]
+  potes: OpcaoDePote[]
   mes: MesDoPlano
   // PLANO-25: falso nos meses passados
   editavel: boolean
@@ -21,6 +22,7 @@ interface ForaDosPotesProps {
   // Uma categoria mudou de pote: o plano do mês é relido
   onMovida: () => void
   onAbrirGasto?: (gasto: GastoPlanejado) => void
+  contasBancarias?: Account[]
   classesVigiadas?: string[]
 }
 
@@ -37,6 +39,7 @@ export function ForaDosPotes({
   onPlano,
   onMovida,
   onAbrirGasto,
+  contasBancarias,
   classesVigiadas = [],
 }: ForaDosPotesProps) {
   const reduzido = useMovimentoReduzido()
@@ -62,6 +65,7 @@ export function ForaDosPotes({
           onPlano={onPlano}
           onMovida={onMovida}
           onAbrirGasto={onAbrirGasto}
+          contasBancarias={contasBancarias}
           classesVigiadas={classesVigiadas}
         />
       ))}

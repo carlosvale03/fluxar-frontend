@@ -10,7 +10,7 @@ import { Zimi } from "@/components/brand/zimi"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
-import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
+import { CategoriaDoPlano, type OpcaoDePote } from "@/components/salario/CategoriaDoPlano"
 import { ContasDoPote, FICA_NA_CONTA_DA_ENTRADA, contasDoPote, ondeOPoteGuarda, type DestinoDoPote } from "@/components/salario/ContasDoPote"
 import { LinhaDaExplicacao, SobreAParte } from "@/components/salario/SobreOModelo"
 import { idDaClasseDaCategoria } from "@/components/salario/VigiaDeClasses"
@@ -40,7 +40,7 @@ interface PoteDoMesProps {
   // O modelo do plano, para a explicação do pote (a mesma da etapa 1)
   codigoDoModelo?: string | null
   // Os potes do plano, na ordem, para "Mudar de pote"
-  potes: { id: string; name: string }[]
+  potes: OpcaoDePote[]
   // PMES-21: todas as categorias do plano; as que já estão no pote ficam fora
   categorias: CategoriaParaOPote[]
   mes: MesDoPlano
@@ -767,6 +767,7 @@ function PoteComCategorias({
                   onMovida={onMovida}
                   onAbrirGasto={onAbrirGasto}
                   contas={parte.accounts}
+                  contasBancarias={contasBancarias}
                   classesVigiadas={classesVigiadas}
                 />
               ))}

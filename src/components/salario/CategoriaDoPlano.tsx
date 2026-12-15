@@ -3,20 +3,24 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { format } from "date-fns"
 import { motion } from "framer-motion"
-import { ArrowRightLeft, Check, ChevronRight, History, Info, Landmark, MoreHorizontal } from "lucide-react"
+import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, CircleOff, History, Info, Landmark, MoreHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
+import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { Button } from "@/components/ui/button"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { corDaParte } from "@/components/salario/BarraDaDivisao"
 import { FORA_DOS_POTES } from "@/components/salario/EscolhaDoPote"
 import { QuadradoDaCategoria } from "@/components/salario/QuadradoDaCategoria"
 import { infoDaClasseDaCategoria } from "@/components/salario/VigiaDeClasses"
 import { lerData, nomeDoMes } from "@/lib/datas"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
+import { resolverInstituicao } from "@/lib/instituicoes"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
+import type { Account } from "@/types/accounts"
 import type {
   CategoriaDoPlanoDoMes,
   ContaDoPote,
@@ -35,10 +39,18 @@ const ORIGENS: { origem: OrigemDoCerto; rotulo: string }[] = [
   { origem: "repeat", rotulo: "Repete todo mês" },
 ]
 
+export interface OpcaoDePote {
+  id: string
+  name: string
+  indice?: number
+  free?: string | null
+  excess?: string | null
+}
+
 interface CategoriaDoPlanoProps {
   categoria: CategoriaDoPlanoDoMes
   // Os potes do plano, na ordem, para "Mudar de pote"
-  potes: { id: string; name: string }[]
+  potes: OpcaoDePote[]
   mes: MesDoPlano
   // PLANO-25: falso nos meses passados, que ficam só para leitura
   editavel: boolean
@@ -51,6 +63,7 @@ interface CategoriaDoPlanoProps {
   // AD-068: as contas do pote da categoria; com mais de uma, a linha escolhe
   // a conta de onde a categoria é paga
   contas?: ContaDoPote[]
+  contasBancarias?: Account[]
   classesVigiadas?: string[]
 }
 
@@ -118,6 +131,7 @@ export function CategoriaDoPlano({
   onMovida,
   onAbrirGasto,
   contas = [],
+  contasBancarias,
   classesVigiadas = [],
 }: CategoriaDoPlanoProps) {
   const nome = categoria.category_name
@@ -226,7 +240,16 @@ export function CategoriaDoPlano({
   const certosAcima = paraCentavos(categoria.certain_total) - paraCentavos(categoria.forecast)
   const mesPassado = categoria.last_month
   const gastoInfo = comGasto && categoria.spent ? resumoDoGasto(categoria.spent, categoria.forecast) : null
-  const escolhasDePote: { id: string | null; name: string }[] = [...potes, { id: null, name: FORA_DOS_POTES }]
+  const escolhasDePote: (Omit<OpcaoDePote, "id"> & { id: string | null })[] = [
+    ...potes,
+    { id: null, name: FORA_DOS_POTES },
+  ]
+  const nomeDoPoteAtual = categoria.part
+    ? (potes.find((p) => p.id === categoria.part)?.name ?? "Pote atual")
+    : FORA_DOS_POTES
+  const textoMesPassado = mesPassado
+    ? `Usar ${formatarMoeda(mesPassado.amount)} de ${nomeDoMes(mesPassado.month)}`
+    : null
   const infoClasse = infoDaClasseDaCategoria(categoria)
   const estaVigiada = Boolean(infoClasse && classesVigiadas.includes(infoClasse.id))
 
@@ -323,97 +346,214 @@ export function CategoriaDoPlano({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 shrink-0 text-fg-secondary hover:text-fg"
+                className="h-9 w-9 shrink-0 rounded-lg border border-transparent text-fg-secondary transition-colors hover:border-border hover:bg-elevated hover:text-fg data-[state=open]:border-border data-[state=open]:bg-elevated"
                 aria-label={`Ações de ${nome}`}
               >
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 p-1.5">
+            <PopoverContent align="end" className="w-72 overflow-hidden rounded-xl border-border p-0 shadow-lg">
               {subMenu === "raiz" && (
-                <div className="space-y-0.5 text-[14px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAberta((a) => !a)
-                      setMenuAberto(false)
-                    }}
-                    className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Info className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                    <span>{aberta ? "Ocultar detalhes" : "Ver gastos certos e média"}</span>
-                  </button>
+                <div>
+                  <div className="flex items-center gap-2.5 border-b border-border-subtle bg-surface/60 px-3.5 py-2.5">
+                    <QuadradoDaCategoria
+                      nome={nome}
+                      icone={categoria.category_icon}
+                      cor={categoria.category_color}
+                      pequeno
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-semibold text-foreground">{nome}</p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-fg-secondary">
+                        <span className="tabular-nums">Previsto {formatarMoeda(categoria.forecast)}</span>
+                        {infoClasse && (
+                          <span className="inline-flex items-center gap-1">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: infoClasse.color }}
+                            />
+                            {infoClasse.name}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-                  {editavel && mesPassado && (
+                  <div className="space-y-0.5 p-1.5">
                     <button
                       type="button"
-                      disabled={ocupado}
-                      onClick={usarMesPassado}
-                      className="flex min-h-9 w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={aberta ? "Ocultar detalhes" : "Ver gastos certos e média"}
+                      onClick={() => {
+                        setAberta((a) => !a)
+                        setMenuAberto(false)
+                      }}
+                      className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <History className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                      <span className="truncate">
-                        Usar {formatarMoeda(mesPassado.amount)} de {nomeDoMes(mesPassado.month)}
+                      <span
+                        aria-hidden="true"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-fg-secondary"
+                      >
+                        <Info className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-medium text-foreground">
+                          {aberta ? "Ocultar detalhes" : "Ver gastos certos e média"}
+                        </span>
+                        <span className="block truncate text-[11.5px] text-fg-muted">
+                          Histórico e gastos previstos
+                        </span>
                       </span>
                     </button>
-                  )}
 
-                  {editavel && (
-                    <button
-                      type="button"
-                      onClick={() => setSubMenu("pote")}
-                      className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <ArrowRightLeft className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                        <span>Mudar de pote</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-fg-muted" aria-hidden="true" />
-                    </button>
-                  )}
+                    {editavel && mesPassado && textoMesPassado && (
+                      <button
+                        type="button"
+                        disabled={ocupado}
+                        aria-label={textoMesPassado}
+                        onClick={usarMesPassado}
+                        className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-fg-secondary"
+                        >
+                          <History className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13.5px] font-medium text-foreground">
+                            {textoMesPassado}
+                          </span>
+                          <span className="block truncate text-[11.5px] text-fg-muted">
+                            Aplicar valor do último mês
+                          </span>
+                        </span>
+                      </button>
+                    )}
 
-                  {editavel && contas.length > 1 && categoria.part && (
-                    <button
-                      type="button"
-                      onClick={() => setSubMenu("conta")}
-                      className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Landmark className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                        <span>Trocar conta</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-fg-muted" aria-hidden="true" />
-                    </button>
-                  )}
+                    {editavel && (
+                      <button
+                        type="button"
+                        onClick={() => setSubMenu("pote")}
+                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-fg-secondary"
+                          >
+                            <ArrowRightLeft className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13.5px] font-medium text-foreground">
+                              Mudar de pote
+                            </span>
+                            <span className="block truncate text-[11.5px] text-fg-muted">
+                              Atual: {nomeDoPoteAtual}
+                            </span>
+                          </span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                      </button>
+                    )}
+
+                    {editavel && contas.length > 1 && categoria.part && (
+                      <button
+                        type="button"
+                        onClick={() => setSubMenu("conta")}
+                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-fg-secondary"
+                          >
+                            <Landmark className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13.5px] font-medium text-foreground">
+                              Trocar conta
+                            </span>
+                            {contaAtualNome && (
+                              <span className="block truncate text-[11.5px] text-fg-muted">
+                                Atual: {contaAtualNome}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
               {subMenu === "pote" && (
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => setSubMenu("raiz")}
-                    className="w-full rounded-md px-2.5 py-1 text-left text-[12px] font-medium text-fg-muted hover:bg-elevated"
-                  >
-                    ← Voltar · Pote de {nome}
-                  </button>
-                  <ul role="listbox" aria-label={`Pote de ${nome}`} className="space-y-0.5">
-                    {escolhasDePote.map((escolha) => {
+                <div>
+                  <div className="flex items-center gap-2 border-b border-border-subtle bg-surface/60 px-2.5 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setSubMenu("raiz")}
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Voltar</span>
+                    </button>
+                    <span className="min-w-0 flex-1 truncate text-right text-[12px] font-medium text-fg-muted">
+                      Pote de {nome}
+                    </span>
+                  </div>
+                  <ul role="listbox" aria-label={`Pote de ${nome}`} className="max-h-64 space-y-0.5 overflow-y-auto p-1.5">
+                    {escolhasDePote.map((escolha, idx) => {
                       const marcada = escolha.id === categoria.part
+                      const estourado = Boolean(escolha.excess && paraCentavos(escolha.excess) > 0)
+                      const folgaTexto = estourado
+                        ? `Passou ${formatarMoeda(escolha.excess)}`
+                        : escolha.free !== null && escolha.free !== undefined
+                          ? `Sobrou ${formatarMoeda(escolha.free)}`
+                          : null
+
                       return (
                         <li key={escolha.id ?? "fora"}>
                           <button
                             type="button"
                             disabled={ocupado}
+                            aria-label={escolha.name}
                             onClick={() => void moverPote(escolha.id)}
                             className={cn(
-                              "flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[14px] hover:bg-elevated",
-                              marcada && "font-semibold",
-                              escolha.id === null && "mt-1 border-t border-border-subtle pt-2 text-fg-secondary",
+                              "flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              marcada && "bg-elevated/80 font-semibold",
+                              escolha.id === null && "mt-1.5 border-t border-border-subtle pt-2 text-fg-secondary",
                             )}
                           >
-                            <span>{escolha.name}</span>
-                            {marcada && <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />}
+                            <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                              {escolha.id !== null ? (
+                                <span
+                                  aria-hidden="true"
+                                  className={cn("h-2.5 w-2.5 shrink-0 rounded-full", corDaParte(escolha.indice ?? idx))}
+                                />
+                              ) : (
+                                <CircleOff className="h-3.5 w-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+                              )}
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-foreground">{escolha.name}</span>
+                                {folgaTexto && (
+                                  <span
+                                    className={cn(
+                                      "block font-mono text-[11.5px] font-normal tabular-nums",
+                                      estourado
+                                        ? "text-warn"
+                                        : escolha.free && paraCentavos(escolha.free) < 0
+                                          ? "text-outflow"
+                                          : "text-inflow",
+                                    )}
+                                  >
+                                    {folgaTexto}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                            {marcada && <Check className="h-4 w-4 shrink-0 text-gold-line" aria-hidden="true" />}
                           </button>
                         </li>
                       )
@@ -423,30 +563,52 @@ export function CategoriaDoPlano({
               )}
 
               {subMenu === "conta" && (
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => setSubMenu("raiz")}
-                    className="w-full rounded-md px-2.5 py-1 text-left text-[12px] font-medium text-fg-muted hover:bg-elevated"
-                  >
-                    ← Voltar · Conta de {nome}
-                  </button>
-                  <ul role="listbox" aria-label={`Conta de ${nome}`} className="space-y-0.5">
+                <div>
+                  <div className="flex items-center gap-2 border-b border-border-subtle bg-surface/60 px-2.5 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setSubMenu("raiz")}
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Voltar</span>
+                    </button>
+                    <span className="min-w-0 flex-1 truncate text-right text-[12px] font-medium text-fg-muted">
+                      Conta de {nome}
+                    </span>
+                  </div>
+                  <ul role="listbox" aria-label={`Conta de ${nome}`} className="max-h-64 space-y-0.5 overflow-y-auto p-1.5">
                     {contas.map((conta) => {
                       const marcada = conta.id === contaAtualId
+                      const completa = contasBancarias?.find((c) => c.id === conta.id)
+                      const inst = resolverInstituicao(completa?.institution, conta.name)
                       return (
                         <li key={conta.id}>
                           <button
                             type="button"
                             disabled={ocupado}
+                            aria-label={conta.name}
                             onClick={() => void trocarConta(conta.id)}
                             className={cn(
-                              "flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[14px] hover:bg-elevated",
-                              marcada && "font-semibold",
+                              "flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              marcada && "bg-elevated/80 font-semibold",
                             )}
                           >
-                            <span>{conta.name}</span>
-                            {marcada && <Check className="h-4 w-4 text-gold-line" aria-hidden="true" />}
+                            <span className="flex min-w-0 flex-1 items-center gap-2">
+                              <LogoInstituicao
+                                instituicao={inst}
+                                corFallback={completa?.color ?? undefined}
+                                tipoConta={completa?.type}
+                                tamanho="xs"
+                              />
+                              <span className="min-w-0 flex-1 truncate text-foreground">{conta.name}</span>
+                              {conta.primary && (
+                                <span className="shrink-0 rounded-full border border-border-subtle bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-fg-muted">
+                                  Principal
+                                </span>
+                              )}
+                            </span>
+                            {marcada && <Check className="h-4 w-4 shrink-0 text-gold-line" aria-hidden="true" />}
                           </button>
                         </li>
                       )

@@ -88,7 +88,16 @@ export function PotesDoMes({
 
   const editavel = plano.editable
   const partes = plano.parts ?? []
-  const potes = partes.map((p) => ({ id: p.id, name: p.name }))
+  const potes = partes.map((p, indice) => {
+    const posicao = partesDoPlano.findIndex((planoItem) => planoItem.id === p.id)
+    return {
+      id: p.id,
+      name: p.name,
+      indice: posicao >= 0 ? posicao : indice,
+      free: p.free,
+      excess: p.excess,
+    }
+  })
   const categorias = categoriasDoMes(plano)
   const aDistribuir = plano.to_distribute ?? []
   const fora = plano.unassigned
@@ -200,6 +209,7 @@ export function PotesDoMes({
                 onPlano={onPlano}
                 onMovida={onMudou}
                 onAbrirGasto={onAbrirGasto}
+                contasBancarias={contasBancarias}
                 classesVigiadas={classesVigiadas}
               />
             </div>
