@@ -69,10 +69,10 @@ describe("Conta da categoria no pote", () => {
     expect(within(linha).queryByRole("combobox", { name: "Conta de Supermercado" })).not.toBeInTheDocument()
   })
 
-  it("com mais de uma conta, mostra a primeira por padrão na linha", () => {
+  it("com mais de uma conta, não repete a primeira conta na linha", () => {
     const linha = mostrarCategoria(SUPERMERCADO, [INTER, VALE])
 
-    expect(linha).toHaveTextContent("· Banco Inter")
+    expect(linha).not.toHaveTextContent("· Banco Inter")
   })
 
   it("mostra a conta escolhida que vem do plano", () => {
@@ -198,11 +198,11 @@ describe("Quanto cabe em cada conta do pote", () => {
     expect(within(regiao).queryByRole("list", { name: /Quanto cabe em cada conta/ })).not.toBeInTheDocument()
   })
 
-  it("as categorias do pote mostram a conta selecionada e permitem trocar pelo menu", async () => {
+  it("as categorias do pote ocultam a conta principal e permitem trocar pelo menu", async () => {
     const regiao = mostrarPote(pote())
     const linha = within(regiao).getByRole("listitem", { name: "Supermercado" })
 
-    expect(linha).toHaveTextContent("· Banco Inter")
+    expect(linha).not.toHaveTextContent("· Banco Inter")
     await userEvent.click(within(linha).getByRole("button", { name: "Ações de Supermercado" }))
     expect(await screen.findByRole("button", { name: /Trocar conta/ })).toBeInTheDocument()
   })

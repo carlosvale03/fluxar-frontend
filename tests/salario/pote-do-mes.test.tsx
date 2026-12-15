@@ -95,7 +95,7 @@ const nivel = (nome: string) => regiao(nome).querySelector<HTMLElement>("[data-n
 beforeEach(() => vi.clearAllMocks())
 
 describe("Pote do mês", () => {
-  it("mostra o nome, a regra, o valor, o previsto e o livre, fechado sem excesso", () => {
+  it("mostra o nome, a regra, o valor, o previsto e o livre, fechado sem excesso nem detalhes", () => {
     render(<PoteDoMes parte={pote()} {...props} />)
 
     const linha = resumo("Necessidades")
@@ -108,6 +108,7 @@ describe("Pote do mês", () => {
     expect(nomeAcessivel(linha)).toBe("Necessidades: previsto R$ 500,00 de R$ 2.000,00, sobrou R$ 1.500,00")
     expect(linha).toHaveAttribute("aria-expanded", "false")
     expect(regiao("Necessidades")).not.toHaveTextContent("Passa")
+    expect(regiao("Necessidades")).not.toHaveTextContent("Saídas do dia a dia: moradia, alimentação, contas e transporte.")
   })
 
   it("o nível do pote tem a altura da razão previsto sobre valor, na cor do pote", () => {
@@ -161,30 +162,33 @@ describe("Pote do mês", () => {
     )
   })
 
-  it("mostra a linha curta da explicação do pote, e o botão de informação abre o texto inteiro", async () => {
+  it("ao abrir o pote, mostra a linha curta da explicação do pote, e o botão de informação abre o texto inteiro", async () => {
     render(<PoteDoMes parte={pote()} {...props} />)
 
+    await userEvent.click(resumo("Necessidades"))
     expect(regiao("Necessidades")).toHaveTextContent("Saídas do dia a dia: moradia, alimentação, contas e transporte.")
     await userEvent.click(within(regiao("Necessidades")).getByRole("button", { name: "O que é Necessidades" }))
     const sobre = await screen.findByRole("dialog", { name: "Sobre Necessidades" })
     expect(sobre).toHaveTextContent("Pote do modelo Seis potes, com 55% do salário.")
   })
 
-  it("sem gasto no mês, não mostra o que já saiu nem a barra", () => {
+  it("sem gasto no mês, não mostra o que já saiu nem a barra", async () => {
     render(<PoteDoMes parte={pote({ spent: "0.00" })} {...props} />)
 
+    await userEvent.click(resumo("Necessidades"))
     expect(regiao("Necessidades")).not.toHaveTextContent("Já saiu")
     expect(within(regiao("Necessidades")).queryByRole("img")).not.toBeInTheDocument()
   })
 
-  it('com gasto no mês, mostra "Já saiu R$ X" e a barra de previsto × já saiu', () => {
+  it('com gasto no mês, mostra "Já saiu R$ X" e a barra humana de previsto × já saiu ao abrir', async () => {
     render(<PoteDoMes parte={pote({ forecast_total: "400.00", spent: "460.00", deviation: 15 })} {...props} />)
 
     expect(resumo("Necessidades")).toHaveTextContent("Já saiu R$ 460,00")
+    await userEvent.click(resumo("Necessidades"))
     expect(nomeAcessivel(within(regiao("Necessidades")).getByRole("img"))).toBe(
       "Já saiu do previsto: R$ 460,00 de R$ 400,00, 15% acima do limite",
     )
-    expect(regiao("Necessidades")).toHaveTextContent("R$ 460,00 / R$ 400,00")
+    expect(semNbsp(regiao("Necessidades").textContent)).toContain("R$ 460,00 de R$ 400,00 previsto (15% acima)")
   })
 
   it("com previsto zero, mostra o que já saiu sem percentual de desvio", () => {
@@ -247,13 +251,14 @@ describe("Pote do mês", () => {
     expect(regiao("Guardar")).toHaveTextContent("Fica na conta onde a entrada caiu")
   })
 
-  it("mostra as contas do pote, a primeira recebe as transferências e as outras também guardam", () => {
+  it("mostra as contas do pote ao abrir, a primeira recebe as transferências e as outras também guardam", async () => {
     const contas = [
       { id: "c-inter", name: "Banco Inter", primary: true },
       { id: "c-va", name: "Conta do vale alimentação", primary: false },
     ]
     render(<PoteDoMes parte={pote({ accounts: contas })} {...props} />)
 
+    await userEvent.click(resumo("Necessidades"))
     const lista = within(regiao("Necessidades")).getByRole("list", { name: "Contas de Necessidades" })
     expect(within(lista).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Banco Interrecebe as transferências",
@@ -261,21 +266,54 @@ describe("Pote do mês", () => {
     ])
   })
 
-  it('com alguma divisão no mês, mostra "R$ X já transferidos de R$ Y"; sem divisão, não', () => {
+  it('com alguma divisão no mês, mostra "R$ X já transferidos de R$ Y" ao abrir; sem divisão, não', async () => {
     const { unmount } = render(<PoteDoMes parte={pote({ transferred: "1200.00" })} {...props} comDivisao />)
+    await userEvent.click(resumo("Necessidades"))
     expect(semNbsp(regiao("Necessidades").textContent)).toContain("R$ 1.200,00 já transferidos de R$ 2.000,00")
     unmount()
 
     render(<PoteDoMes parte={pote({ transferred: "0.00" })} {...props} />)
+    await userEvent.click(resumo("Necessidades"))
     expect(regiao("Necessidades")).not.toHaveTextContent("já transferidos")
   })
 
   // AD-065: o que saiu do pote antes da divisão aparece junto do transferido
-  it('com saídas descontadas do pote, mostra "transferidos + já gastos = total de R$ Y"', () => {
+  it('com saídas descontadas do pote, mostra "transferidos + já gastos = total de R$ Y" ao abrir', async () => {
     render(<PoteDoMes parte={pote({ transferred: "1666.00", already_spent: "534.00" })} {...props} comDivisao />)
 
+    await userEvent.click(resumo("Necessidades"))
     expect(semNbsp(regiao("Necessidades").textContent)).toContain(
       "R$ 1.666,00 transferidos + R$ 534,00 já gastos = R$ 2.200,00 de R$ 2.000,00",
     )
+  })
+
+  it("recolhe categorias sem limite definido quando existem categorias com valor e exibe cabeçalho Limite do mês", async () => {
+    const casa = categoriaDoMes({ category: "cat-casa", category_name: "Casa", part: "p-nec", forecast: "500.00" })
+    const educacao = categoriaDoMes({ category: "cat-edu", category_name: "Educação", part: "p-nec", forecast: "0.00", spent: null })
+    render(<PoteDoMes parte={pote({ categories: [casa, educacao] })} {...props} />)
+
+    await userEvent.click(resumo("Necessidades"))
+    const area = regiao("Necessidades")
+    expect(within(area).getByText("Limite do mês")).toBeInTheDocument()
+    expect(within(area).getByRole("listitem", { name: "Casa" })).toBeInTheDocument()
+    expect(within(area).queryByRole("listitem", { name: "Educação" })).not.toBeInTheDocument()
+
+    await userEvent.click(within(area).getByRole("button", { name: /Mostrar 1 sem limite definido/ }))
+    expect(within(area).getByRole("listitem", { name: "Educação" })).toBeInTheDocument()
+  })
+
+  it("no pote estourado, Zimi sugere reduzir a maior categoria ou mover para o pote com maior folga", () => {
+    render(
+      <PoteDoMes
+        parte={DIVERSAO}
+        {...props}
+        indice={4}
+        poteComMaiorFolga={{ id: "p-nec", name: "Necessidades", free: "1500.00" }}
+      />,
+    )
+
+    const area = regiao("Diversão")
+    expect(semNbsp(area.textContent)).toContain("Passou R$ 163,54 aqui. Tente baixar o limite de Lazer")
+    expect(semNbsp(area.textContent)).toContain("ou mova uma categoria para Necessidades (folga de R$ 1.500,00).")
   })
 })

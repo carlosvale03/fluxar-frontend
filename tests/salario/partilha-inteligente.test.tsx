@@ -560,7 +560,7 @@ describe("Aderência em PoteDoMes e ResumoDoPlano sob medida", () => {
     ...trocas,
   })
 
-  it("mostra indicador discreto apenas para tight e slack, e média de 3 meses nos detalhes", () => {
+  it("mostra indicador discreto apenas para tight no cabeçalho, e média de 3 meses nos detalhes ao abrir", async () => {
     const { rerender } = render(
       <PoteDoMes
         parte={basePote({
@@ -580,6 +580,7 @@ describe("Aderência em PoteDoMes e ResumoDoPlano sob medida", () => {
       />,
     )
 
+    await userEvent.click(screen.getByRole("button", { name: /^Contas fixas:/ }))
     expect(screen.queryByText("Média acima do pote")).not.toBeInTheDocument()
     expect(screen.queryByText("Costuma sobrar")).not.toBeInTheDocument()
     expect(screen.getByText(/Média de 3 meses:/)).toHaveTextContent("(dentro do pote)")
@@ -625,7 +626,7 @@ describe("Aderência em PoteDoMes e ResumoDoPlano sob medida", () => {
       />,
     )
 
-    expect(screen.getByText("Costuma sobrar")).toBeInTheDocument()
+    expect(screen.queryByText("Costuma sobrar")).not.toBeInTheDocument()
     expect(screen.getByText(/costuma sobrar/)).toBeInTheDocument()
   })
 
