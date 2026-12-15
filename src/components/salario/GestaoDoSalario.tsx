@@ -31,6 +31,7 @@ import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
 import { RevisaoDaDivisao } from "@/components/salario/RevisaoDaDivisao"
 import { SugestaoDoZimi } from "@/components/salario/SugestaoDoZimi"
 import { TotalDoMes } from "@/components/salario/TotalDoMes"
+import { TransacoesDaPartilha } from "@/components/salario/TransacoesDaPartilha"
 import { WizardDePrimeiroUso } from "@/components/salario/WizardDePrimeiroUso"
 import { usePlan } from "@/hooks/use-plan"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
@@ -403,7 +404,7 @@ export function GestaoDoSalario() {
       const novo = await salarioService.aplicar(mes)
       setAcabouDeAplicar(true)
       setPlanoDoMes(novo)
-      setEtapaManual(3)
+      setEtapaManual(4)
       toast.success("Plano aplicado nas Rotas.")
     } catch (erro) {
       tratarErro(erro, { mensagemPadrao: "Não foi possível aplicar o plano nas Rotas. Tente de novo." })
@@ -753,7 +754,7 @@ export function GestaoDoSalario() {
               id={ETAPAS_DO_FLUXO[3].id}
               numero={4}
               titulo="Aplicação"
-              explicacao="Leve o previsto para as Rotas e o dinheiro de cada entrada para as contas dos potes."
+              explicacao="Leve o previsto de cada categoria para virar limite mensal nas Rotas."
               estado={etapas[3].estado}
               situacao={etapas[3].texto}
               ordem={ordem(1)}
@@ -762,16 +763,45 @@ export function GestaoDoSalario() {
                 <AplicacaoDoMes
                   plano={comMes}
                   mes={mes}
-                  onPlano={setPlanoDoMes}
+                  onPlano={(novo) => {
+                    setPlanoDoMes(novo)
+                    setEtapaManual(4)
+                  }}
                   acabouDeAplicar={acabouDeAplicar}
                   reduzido={reduzido}
                   onAplicado={() => setAcabouDeAplicar(true)}
-                  onDividir={dividir}
-                  divisoes={recentes}
-                  onDesfazer={setParaDesfazer}
+                  onIrParaTransacoes={() => setEtapaManual(4)}
                 />
               ) : (
-                esperando("Com o plano salvo, aqui você aplica os limites nas Rotas e divide o dinheiro nos potes.")
+                esperando("Com o plano salvo, aqui você aplica os limites nas Rotas.")
+              )}
+            </Etapa>
+          )}
+
+          {etapaAtiva === 4 && (
+            <Etapa
+              id={ETAPAS_DO_FLUXO[4].id}
+              numero={5}
+              titulo="Transações"
+              explicacao="Revise todas as transferências sugeridas para os potes. Nenhuma transação é criada até você confirmar."
+              estado={etapas[4].estado}
+              situacao={etapas[4].texto}
+              ordem={ordem(1)}
+            >
+              {comMes && mes ? (
+                <TransacoesDaPartilha
+                  plano={comMes}
+                  contasBancarias={contas}
+                  acabouDeAplicar={acabouDeAplicar}
+                  divisoes={recentes}
+                  onDividir={dividir}
+                  onDivisoesGeradas={divisoesMudaram}
+                  onDesfazer={setParaDesfazer}
+                  onIrParaPlano={() => setEtapaManual(0)}
+                  onIrParaEntradas={() => setEtapaManual(1)}
+                />
+              ) : (
+                esperando("Com o plano salvo, aqui você revisa e confirma as transações do salário para os potes.")
               )}
             </Etapa>
           )}
