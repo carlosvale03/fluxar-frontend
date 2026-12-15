@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { LayoutGroup } from "framer-motion"
 
 import { ADistribuir } from "@/components/salario/ADistribuir"
@@ -8,6 +9,7 @@ import { GuiaDoZimiNosPotes } from "@/components/salario/GuiaDoZimiNosPotes"
 import { ID_DE_A_DISTRIBUIR } from "@/components/salario/IndicadorDeEtapas"
 import { PoteDoMes, type CategoriaParaOPote } from "@/components/salario/PoteDoMes"
 import { regraDaParte } from "@/components/salario/ResumoDoPlano"
+import { VigiaDeClasses } from "@/components/salario/VigiaDeClasses"
 import { paraCentavos } from "@/lib/dinheiro"
 import type { Account } from "@/types/accounts"
 import type { GastoPlanejado, MesDoPlano, ParteDoPlano, PlanoDoMes } from "@/types/salario"
@@ -40,6 +42,8 @@ interface PotesDoMesProps {
   onAvancarParaAplicacao?: () => void
 }
 
+const CHAVE_VIGIA_CLASSES = "azimute:partilha:vigia-classes"
+
 // Fluxo da Partilha, etapa 3: guia do Zimi no topo, "A distribuir" quando
 // houver pendências, os potes em cards escaneáveis e "Fora dos potes" por último.
 export function PotesDoMes({
@@ -53,6 +57,33 @@ export function PotesDoMes({
   onAbrirGasto,
   onAvancarParaAplicacao,
 }: PotesDoMesProps) {
+  const [classesVigiadas, setClassesVigiadas] = useState<string[]>(() => {
+    try {
+      const salvo = typeof window !== "undefined" ? window.localStorage.getItem(CHAVE_VIGIA_CLASSES) : null
+      if (!salvo) return []
+      const lido = JSON.parse(salvo)
+      return Array.isArray(lido) ? lido.filter((item): item is string => typeof item === "string") : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAVE_VIGIA_CLASSES, JSON.stringify(classesVigiadas))
+    } catch {
+      // Ignora ambientes sem storage persistente
+    }
+  }, [classesVigiadas])
+
+  const alternarClasseVigiada = (classeId: string) => {
+    setClassesVigiadas((atual) =>
+      atual.includes(classeId) ? atual.filter((id) => id !== classeId) : [...atual, classeId],
+    )
+  }
+
+  const limparClassesVigiadas = () => setClassesVigiadas([])
+
   const editavel = plano.editable
   const partes = plano.parts ?? []
   const potes = partes.map((p) => ({ id: p.id, name: p.name }))
@@ -111,6 +142,14 @@ export function PotesDoMes({
           onAvancarParaAplicacao={onAvancarParaAplicacao}
         />
 
+        <VigiaDeClasses
+          plano={plano}
+          classesVigiadas={classesVigiadas}
+          onAlternarClasse={alternarClasseVigiada}
+          onLimpar={limparClassesVigiadas}
+          onIrParaPote={irParaPote}
+        />
+
         {aDistribuir.length > 0 && (
           // A próxima ação "Distribuir N categorias" rola até aqui e põe o foco na faixa
           <div id={ID_DE_A_DISTRIBUIR} tabIndex={-1} className="scroll-mt-24 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -143,6 +182,7 @@ export function PotesDoMes({
                   contasBancarias={contasBancarias}
                   totalDoMesCentavos={totalDoMesCentavos}
                   poteComMaiorFolga={poteComMaiorFolga}
+                  classesVigiadas={classesVigiadas}
                 />
               </div>
             )
@@ -157,6 +197,7 @@ export function PotesDoMes({
                 onPlano={onPlano}
                 onMovida={onMudou}
                 onAbrirGasto={onAbrirGasto}
+                classesVigiadas={classesVigiadas}
               />
             </div>
           )}

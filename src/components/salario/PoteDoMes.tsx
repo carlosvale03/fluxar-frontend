@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
-import { AlertTriangle, ArrowRightLeft, ChevronDown, Landmark, Plus, TrendingUp } from "lucide-react"
+import { AlertTriangle, ArrowRightLeft, ChevronDown, Eye, Landmark, Plus, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
@@ -13,6 +13,7 @@ import { corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
 import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
 import { ContasDoPote, FICA_NA_CONTA_DA_ENTRADA, contasDoPote, ondeOPoteGuarda, type DestinoDoPote } from "@/components/salario/ContasDoPote"
 import { LinhaDaExplicacao, SobreAParte } from "@/components/salario/SobreOModelo"
+import { idDaClasseDaCategoria } from "@/components/salario/VigiaDeClasses"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
@@ -63,6 +64,8 @@ interface PoteDoMesProps {
   totalDoMesCentavos?: number | null
   // Pote com maior folga positiva para sugestão contextual quando um pote passa do teto
   poteComMaiorFolga?: { id: string; name: string; free: string } | null
+  // Classes de saída marcadas no Vigia para destacar o pote e suas categorias
+  classesVigiadas?: string[]
 }
 
 function LogosDasContas({
@@ -423,6 +426,7 @@ function PoteComCategorias({
   comDivisao = false,
   contasBancarias,
   poteComMaiorFolga,
+  classesVigiadas = [],
 }: PoteDoMesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
@@ -478,6 +482,13 @@ function PoteComCategorias({
   const percentualUsado = previsto > 0 ? Math.round((gastoCentavos / previsto) * 100) : 0
   const acimaDoPrevisto = previsto > 0 && gastoCentavos > previsto
   const larguraGastoBarra = previsto > 0 ? Math.min(100, Math.round((gastoCentavos / previsto) * 100)) : 0
+  const vigiadasNoPote = classesVigiadas.length
+    ? parte.categories.filter((c) => {
+        const classeId = idDaClasseDaCategoria(c)
+        return Boolean(classeId && classesVigiadas.includes(classeId))
+      })
+    : []
+  const totalVigiadoCentavos = vigiadasNoPote.reduce((soma, c) => soma + paraCentavos(c.forecast), 0)
 
   return (
     <section
@@ -512,6 +523,12 @@ function PoteComCategorias({
                   <span className="inline-flex items-center gap-1 text-[12px] font-medium text-warn">
                     <TrendingUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     Média acima do pote
+                  </span>
+                )}
+                {vigiadasNoPote.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-gold/12 px-1.5 py-0.5 text-[12px] font-medium text-fg tabular-nums">
+                    <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    {formatarMoeda(deCentavos(totalVigiadoCentavos))} vigiado
                   </span>
                 )}
               </span>
@@ -718,6 +735,7 @@ function PoteComCategorias({
                   onMovida={onMovida}
                   onAbrirGasto={onAbrirGasto}
                   contas={parte.accounts}
+                  classesVigiadas={classesVigiadas}
                 />
               ))}
             </ul>

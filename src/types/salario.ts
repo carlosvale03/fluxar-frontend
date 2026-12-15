@@ -419,6 +419,7 @@ export interface CategoriaDoPlanoDoMes {
   // PMES-59: o ícone (nome do lucide) e a cor cadastrados na categoria
   category_icon: string | null
   category_color: string | null
+  expense_class?: { id: string; name: string; color: string } | null
   part: string | null
   // AD-068: a conta da categoria no pote (a escolhida ou a primeira); null
   // fora dos potes ou num pote sem contas

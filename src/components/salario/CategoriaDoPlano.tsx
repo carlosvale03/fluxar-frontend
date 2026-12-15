@@ -11,6 +11,7 @@ import { MoneyInput } from "@/components/ui/money-input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { FORA_DOS_POTES } from "@/components/salario/EscolhaDoPote"
 import { QuadradoDaCategoria } from "@/components/salario/QuadradoDaCategoria"
+import { infoDaClasseDaCategoria } from "@/components/salario/VigiaDeClasses"
 import { lerData, nomeDoMes } from "@/lib/datas"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
@@ -50,6 +51,7 @@ interface CategoriaDoPlanoProps {
   // AD-068: as contas do pote da categoria; com mais de uma, a linha escolhe
   // a conta de onde a categoria é paga
   contas?: ContaDoPote[]
+  classesVigiadas?: string[]
 }
 
 // O erro de valor do backend, ou null quando o erro é outro
@@ -116,6 +118,7 @@ export function CategoriaDoPlano({
   onMovida,
   onAbrirGasto,
   contas = [],
+  classesVigiadas = [],
 }: CategoriaDoPlanoProps) {
   const nome = categoria.category_name
   const [aberta, setAberta] = useState(false)
@@ -224,13 +227,15 @@ export function CategoriaDoPlano({
   const mesPassado = categoria.last_month
   const gastoInfo = comGasto && categoria.spent ? resumoDoGasto(categoria.spent, categoria.forecast) : null
   const escolhasDePote: { id: string | null; name: string }[] = [...potes, { id: null, name: FORA_DOS_POTES }]
+  const infoClasse = infoDaClasseDaCategoria(categoria)
+  const estaVigiada = Boolean(infoClasse && classesVigiadas.includes(infoClasse.id))
 
   return (
     <motion.li
       layout="position"
       layoutId={`categoria-${categoria.category}`}
       aria-label={nome}
-      className="min-h-14 py-2.5"
+      className={cn("min-h-14 py-2.5", estaVigiada && "-mx-2.5 rounded-lg bg-surface/70 px-2.5")}
     >
       {/* 3 colunas limpas: Identificação | Previsto | Menu de ações */}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 sm:flex-nowrap">
@@ -250,6 +255,19 @@ export function CategoriaDoPlano({
             </button>
             {contas.length > 1 && contaAtualNome && contaAtualId !== primeiraConta?.id && (
               <span className="truncate text-[12px] text-fg-secondary">· {contaAtualNome}</span>
+            )}
+            {estaVigiada && infoClasse && (
+              <span
+                data-vigia-badge=""
+                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-card px-2 py-0.5 text-[11.5px] font-medium text-foreground"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: infoClasse.color }}
+                />
+                {infoClasse.name}
+              </span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-fg-secondary">

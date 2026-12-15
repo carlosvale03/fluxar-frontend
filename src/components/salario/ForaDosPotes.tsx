@@ -21,6 +21,7 @@ interface ForaDosPotesProps {
   // Uma categoria mudou de pote: o plano do mês é relido
   onMovida: () => void
   onAbrirGasto?: (gasto: GastoPlanejado) => void
+  classesVigiadas?: string[]
 }
 
 const quantidadeDeCategorias = (n: number) => `${n} ${n === 1 ? "categoria" : "categorias"}`
@@ -28,7 +29,16 @@ const quantidadeDeCategorias = (n: number) => `${n} ${n === 1 ? "categoria" : "c
 // PMES-32 (com PLANO-23): as categorias "Fora dos potes" com previsto num
 // grupo recolhido depois dos potes, com o total. As sem previsto ficam à
 // mão dentro do grupo, para ganhar um pote quando o usuário quiser.
-export function ForaDosPotes({ grupo, potes, mes, editavel, onPlano, onMovida, onAbrirGasto }: ForaDosPotesProps) {
+export function ForaDosPotes({
+  grupo,
+  potes,
+  mes,
+  editavel,
+  onPlano,
+  onMovida,
+  onAbrirGasto,
+  classesVigiadas = [],
+}: ForaDosPotesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
   const [aberto, setAberto] = useState(false)
@@ -52,6 +62,7 @@ export function ForaDosPotes({ grupo, potes, mes, editavel, onPlano, onMovida, o
           onPlano={onPlano}
           onMovida={onMovida}
           onAbrirGasto={onAbrirGasto}
+          classesVigiadas={classesVigiadas}
         />
       ))}
     </ul>
