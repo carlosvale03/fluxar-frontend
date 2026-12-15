@@ -54,6 +54,8 @@ import { TransactionFilters, FilterState, FiltrosAtivos, ChipDeFiltro } from "@/
 import { DiarioResumo } from "@/components/transactions/diario-resumo"
 import { ContaDoLancamento } from "@/components/transactions/conta-do-lancamento"
 import { SeloDeSugerida } from "@/components/transactions/selo-de-sugerida"
+import { MarcadorTag } from "@/components/tags/marcador-tag"
+import { getTags } from "@/services/tags"
 import { useAvisoDoSalario } from "@/components/salario/AvisoDoSalario"
 import { MarcaDoVinculo } from "@/components/transactions/marca-do-vinculo"
 import { AcoesDoVinculo, TipoDoGastoRelacionado, VincularTransacaoDialog } from "@/components/transactions/vincular-transacao"
@@ -184,7 +186,7 @@ export default function TransactionsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [executandoLote, setExecutandoLote] = useState(false)
   const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
-  const [somentePendentes, setSomentePendentes] = useState(false)
+  const [tagsFiltro, setTagsFiltro] = useState<{ id: string; name: string }[]>([])
 
   const handleOpenForm = (type: "INCOME" | "EXPENSE") => {
       setFormType(type)
@@ -293,6 +295,7 @@ export default function TransactionsPage() {
   }, [principalParam])
 
   const { podeUsar, atualizarUso } = usePlan()
+  const tagsLiberadas = podeUsar("tags") === true
   // VINCULO-20: com o recurso travado, o filtro da principal não abre
   const vinculosLiberados = podeUsar("vinculos") === true
   const abrirPrincipal = (id: string) => router.push(urlDaPrincipal(id))
@@ -559,6 +562,41 @@ export default function TransactionsPage() {
     fetchAccounts()
   }, [])
 
+  const tagIdsChave = (filters.tagIds ?? []).join(",")
+  useEffect(() => {
+    if (!tagsLiberadas || !tagIdsChave) return
+    let ativo = true
+    void getTags()
+      .then((lista) => {
+        if (ativo) setTagsFiltro(lista.map((t) => ({ id: t.id, name: t.name })))
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [tagsLiberadas, tagIdsChave])
+
+  const mapaDeCategorias = useMemo(() => {
+    const mapa = new Map<string, { nome: string; paiNome?: string; cor?: string }>()
+    const percorrer = (lista: Category[], paiNome?: string) => {
+      for (const cat of lista) {
+        mapa.set(String(cat.id), { nome: cat.name, paiNome, cor: cat.color })
+        if (cat.subcategories?.length) percorrer(cat.subcategories, cat.name)
+      }
+    }
+    percorrer(categories)
+    return mapa
+  }, [categories])
+
+  const estiloPilulaCategoria = (cor?: string | null) =>
+    cor
+      ? {
+          backgroundColor: `color-mix(in srgb, ${cor} 12%, transparent)`,
+          borderColor: `color-mix(in srgb, ${cor} 28%, transparent)`,
+          color: `color-mix(in srgb, ${cor} 76%, var(--az-text-primary, currentColor))`,
+        }
+      : undefined
+
   // CONTRATO-06 e CONTRATO-08: a busca vai 300 ms depois da última tecla,
   // já na página 1
   useEffect(() => {
@@ -622,7 +660,19 @@ export default function TransactionsPage() {
       chips.push({ chave: "periodo", rotulo: textoDoPeriodo(), remover: () => aplicarFiltros({ ...filters, startDate: periodoDasAbas.inicio, endDate: periodoDasAbas.fim }) })
   }
   if (filters.type !== "ALL") {
-      chips.push({ chave: "tipo", rotulo: filters.type === "INCOME" ? "Entradas" : filters.type === "EXPENSE" ? "Saídas" : configuracaoDoTipo(filters.type as TransactionType).rotulo, remover: () => aplicarFiltros({ ...filters, type: "ALL" }) })
+      const rotuloTipo =
+          filters.type === "INCOME"
+              ? "Entradas"
+              : filters.type === "EXPENSE"
+                ? "Saídas"
+                : filters.type === "TRANSFER"
+                  ? "Transferências"
+                  : filters.type === "CREDIT_CARD"
+                    ? "Compras no cartão"
+                    : filters.type === "INVOICE_PAYMENT"
+                      ? "Pagamentos de fatura"
+                      : configuracaoDoTipo(filters.type as TransactionType).rotulo
+      chips.push({ chave: "tipo", rotulo: rotuloTipo, remover: () => aplicarFiltros({ ...filters, type: "ALL" }) })
   }
   for (const id of filters.categoryIds) {
       chips.push({ chave: `categoria-${id}`, rotulo: nomeDaCategoria(id), remover: () => aplicarFiltros({ ...filters, categoryIds: filters.categoryIds.filter(c => c !== id) }) })
@@ -640,7 +690,19 @@ export default function TransactionsPage() {
   }
   const tags = filters.tagIds ?? []
   if (tags.length > 0) {
-      chips.push({ chave: "tags", rotulo: tags.length === 1 ? "1 marcador" : `${tags.length} marcadores`, remover: () => aplicarFiltros({ ...filters, tagIds: [] }) })
+      const mapaTags = new Map(tagsFiltro.map((t) => [t.id, t.name]))
+      const todasResolvidas = tags.every((id) => mapaTags.has(id))
+      if (todasResolvidas) {
+          for (const id of tags) {
+              chips.push({
+                  chave: `tag-${id}`,
+                  rotulo: `Marcador: ${mapaTags.get(id)}`,
+                  remover: () => aplicarFiltros({ ...filters, tagIds: (filters.tagIds ?? []).filter((t) => t !== id) }),
+              })
+          }
+      } else {
+          chips.push({ chave: "tags", rotulo: tags.length === 1 ? "1 marcador" : `${tags.length} marcadores`, remover: () => aplicarFiltros({ ...filters, tagIds: [] }) })
+      }
   }
   if (filters.linked) {
       chips.push({ chave: "vinculo", rotulo: "Com vínculo", remover: () => aplicarFiltros({ ...filters, linked: false }) })
@@ -654,12 +716,8 @@ export default function TransactionsPage() {
   if (filters.status) {
       chips.push({ chave: "status", rotulo: filters.status === "PENDING" ? "Somente pendentes" : "Somente efetivadas", remover: () => aplicarFiltros({ ...filters, status: undefined }) })
   }
-  if (somentePendentes) {
-      chips.push({ chave: "pendentes", rotulo: "Somente pendentes", remover: () => setSomentePendentes(false) })
-  }
 
   const limparFiltros = () => {
-      setSomentePendentes(false)
       aplicarFiltros({
           startDate: periodoDasAbas.inicio,
           endDate: periodoDasAbas.fim,
@@ -680,9 +738,8 @@ export default function TransactionsPage() {
   }
 
   const limparTipoEStatusResumo = () => {
-      setSomentePendentes(false)
-      if (filters.type !== "ALL") {
-          aplicarFiltros({ ...filters, type: "ALL" })
+      if (filters.type !== "ALL" || filters.status !== undefined) {
+          aplicarFiltros({ ...filters, type: "ALL", status: undefined })
       }
   }
 
@@ -724,10 +781,8 @@ export default function TransactionsPage() {
       }
   }, [data])
 
-  const transacoesVisiveis = useMemo(
-      () => (somentePendentes ? data.filter((t) => t.status === "PENDING") : data),
-      [data, somentePendentes]
-  )
+  const somentePendentes = filters.status === "PENDING"
+  const transacoesVisiveis = data
 
   // Lançamentos agrupados por dia, do mais recente para o mais antigo
   const dias = (() => {
@@ -962,7 +1017,7 @@ export default function TransactionsPage() {
     <div className="container mx-auto max-w-7xl px-4 py-6 md:px-6 md:py-8">
       <CabecalhoDePagina
         titulo="Diário de Bordo"
-        apoio="Entradas e saídas"
+        apoio="Todas as suas movimentações: entradas, saídas, transferências e pendências"
         periodo={seletorDePeriodo}
         acoes={acoes}
       />
@@ -983,7 +1038,7 @@ export default function TransactionsPage() {
         filtrosAtivos={filtrosAtivos}
         carregando={isLoading}
         onAlternarTipo={alternarTipoResumo}
-        onAlternarPendentes={() => setSomentePendentes((prev) => !prev)}
+        onAlternarPendentes={() => aplicarFiltros({ ...filters, status: filters.status === "PENDING" ? undefined : "PENDING" })}
         onLimparTipoEStatus={limparTipoEStatusResumo}
         onNovoLancamento={() => abrirRegistro({ aba: "EXPENSE" })}
         onLimparFiltros={limparFiltrosEBusca}
@@ -1161,17 +1216,28 @@ export default function TransactionsPage() {
                                             handleEdit(transaction)
                                         }}
                                         aria-label={`Editar ${transaction.description}`}
+                                        title={transaction.description}
                                         className={cn("block max-w-full cursor-pointer truncate rounded-sm text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", isPending && "text-fg-secondary")}
                                     >
                                         {transaction.description}
                                     </button>
 
-                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                                         <ContaDoLancamento
                                             transaction={transaction}
                                             accounts={accounts}
                                             maxWidthClassName="max-w-[120px]"
                                         />
+
+                                        {transaction.category_detail && (
+                                            <span
+                                                className="inline-flex max-w-[120px] items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium"
+                                                style={estiloPilulaCategoria(transaction.category_detail.color)}
+                                            >
+                                                <PontoDeCor cor={transaction.category_detail.color} />
+                                                <span className="truncate">{transaction.category_detail.name}</span>
+                                            </span>
+                                        )}
 
                                         {/* FATURA-16: a linha fica no vencimento; a data da compra aparece aqui */}
                                         {transaction.type === 'CREDIT_CARD' && transaction.purchase_date && (
@@ -1182,15 +1248,14 @@ export default function TransactionsPage() {
 
                                         {/* Tags */}
                                         {transaction.tags_detail && transaction.tags_detail.length > 0 && (
-                                            <span className="inline-flex items-center gap-1">
-                                                {transaction.tags_detail.slice(0, 1).map(tag => (
-                                                    <span key={tag.id} className="inline-flex items-center gap-1">
-                                                        <PontoDeCor cor={tag.color} />
-                                                        {tag.name}
-                                                    </span>
+                                            <span className="inline-flex max-w-full flex-wrap items-center gap-1">
+                                                {transaction.tags_detail.slice(0, 2).map(tag => (
+                                                    <MarcadorTag key={tag.id} nome={tag.name} cor={tag.color} tamanho="xs" />
                                                 ))}
-                                                {transaction.tags_detail.length > 1 && (
-                                                    <span>+{transaction.tags_detail.length - 1}</span>
+                                                {transaction.tags_detail.length > 2 && (
+                                                    <span className="rounded-full border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                        +{transaction.tags_detail.length - 2}
+                                                    </span>
                                                 )}
                                             </span>
                                         )}
@@ -1339,6 +1404,10 @@ export default function TransactionsPage() {
                                 (typeof transaction.category === "object"
                                     ? (transaction.category as { id?: string })?.id
                                     : transaction.category) || transaction.category_detail?.id
+                            const infoCat = catIdAtual ? mapaDeCategorias.get(String(catIdAtual)) : undefined
+                            const tituloCat = transaction.category_detail
+                                ? (infoCat?.paiNome ? `${infoCat.paiNome} › ${transaction.category_detail.name}` : transaction.category_detail.name)
+                                : undefined
 
                             return (
                                 <TableRow key={transaction.id} className={cn("group", selecionada && "bg-gold/5")}>
@@ -1357,12 +1426,15 @@ export default function TransactionsPage() {
                                             {isPending && <Badge variant="warning">Pendente</Badge>}
                                         </div>
                                     </TableCell>
-                                    <TableCell>
-                                        <div className="flex items-center gap-3">
+                                    <TableCell className="max-w-[240px] lg:max-w-[320px] xl:max-w-[380px]">
+                                        <div className="flex min-w-0 items-center gap-3">
                                             <IconeDoLancamento transaction={transaction} tamanho="sm" />
-                                            <div className="flex min-w-0 flex-col gap-1">
-                                                <div className="flex items-center gap-2">
-                                                    <span className={cn("text-sm font-medium", isPending && "text-fg-secondary")}>
+                                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                                <div className="flex min-w-0 items-center gap-1.5">
+                                                    <span
+                                                        title={transaction.description}
+                                                        className={cn("min-w-0 truncate text-sm font-medium", isPending && "text-fg-secondary")}
+                                                    >
                                                         {transaction.description}
                                                     </span>
                                                     {(transaction.is_recurring || transaction.recurring_source) && (
@@ -1376,12 +1448,9 @@ export default function TransactionsPage() {
                                                     </span>
                                                 )}
                                                 {transaction.tags_detail && transaction.tags_detail.length > 0 && (
-                                                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                                                    <div className="flex flex-wrap gap-1.5">
                                                         {transaction.tags_detail.map(tag => (
-                                                            <span key={tag.id} className="inline-flex items-center gap-1">
-                                                                <PontoDeCor cor={tag.color} />
-                                                                {tag.name}
-                                                            </span>
+                                                            <MarcadorTag key={tag.id} nome={tag.name} cor={tag.color} tamanho="xs" />
                                                         ))}
                                                     </div>
                                                 )}
@@ -1407,27 +1476,34 @@ export default function TransactionsPage() {
                                                     trigger={
                                                         <button
                                                             type="button"
-                                                            title="Trocar categoria"
-                                                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sm text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                            title={transaction.category_detail ? `${tituloCat} · Trocar categoria` : "Definir categoria"}
+                                                            className="inline-flex max-w-[148px] cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-fg-secondary transition-colors hover:border-border-strong hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                            style={transaction.category_detail ? estiloPilulaCategoria(transaction.category_detail.color) : undefined}
                                                         >
                                                             {transaction.category_detail ? (
                                                                 <>
                                                                     <PontoDeCor cor={transaction.category_detail.color} />
-                                                                    {transaction.category_detail.name}
+                                                                    <span className="truncate">{transaction.category_detail.name}</span>
                                                                 </>
                                                             ) : (
-                                                                <span className="text-muted-foreground">Geral</span>
+                                                                <span className="truncate text-muted-foreground">Sem categoria</span>
                                                             )}
                                                         </button>
                                                     }
                                                 />
                                             ) : transaction.category_detail ? (
-                                                <span className="inline-flex items-center gap-1.5 text-sm text-fg-secondary">
+                                                <span
+                                                    title={tituloCat}
+                                                    className="inline-flex max-w-[148px] items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-fg-secondary"
+                                                    style={estiloPilulaCategoria(transaction.category_detail.color)}
+                                                >
                                                     <PontoDeCor cor={transaction.category_detail.color} />
-                                                    {transaction.category_detail.name}
+                                                    <span className="truncate">{transaction.category_detail.name}</span>
                                                 </span>
                                             ) : (
-                                                <span className="text-sm text-muted-foreground">Geral</span>
+                                                <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-xs text-muted-foreground">
+                                                    Geral
+                                                </span>
                                             )}
                                             {/* IMPORT-46 */}
                                             {transaction.category_suggested && <SeloDeSugerida />}

@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import TransactionsPage from "@/app/(app)/transacoes/page"
 import { TransactionFilters, type FilterState } from "@/components/transactions/transaction-filters"
 import type { User } from "@/contexts/auth-context"
 import { api } from "@/services/apiClient"
@@ -9,6 +10,7 @@ import { paramsDaExportacao } from "@/services/import-export"
 
 import { usuario } from "../permissoes/acesso"
 
+const url = vi.hoisted(() => ({ parametros: new URLSearchParams() }))
 const auth = vi.hoisted(() => ({ user: null as User | null }))
 const estadoDoAuth = () => ({ user: auth.user, isLoading: false, refreshUser: vi.fn() })
 
@@ -19,6 +21,11 @@ vi.mock("@/services/apiClient", async (importOriginal) => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
 }))
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => url.parametros,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/transacoes",
+}))
 
 Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
@@ -195,5 +202,49 @@ describe("Filtros do Diário de Bordo", () => {
     const tagEl = removerLav.parentElement
     expect(tagEl).toHaveTextContent("lav")
     expect(tagEl?.style.backgroundColor).toMatch(/ec4899|236,\s*72,\s*153/i)
+  })
+
+  it("exibe subtítulo completo, descrição truncada, categoria sucinta e tags coloridas na lista do Diário de Bordo", async () => {
+    const descLonga = "Pix enviado - Fundacao Universidade Federal Do Piaui - 06517387000134"
+    get.mockImplementation(((endpoint: string) => {
+      if (endpoint.startsWith("/transactions/")) {
+        return Promise.resolve({
+          data: {
+            count: 1,
+            total_pages: 1,
+            current_page: 1,
+            next: null,
+            previous: null,
+            results: [
+              {
+                id: "tx-1",
+                description: descLonga,
+                amount: "180.00",
+                date: "2026-12-10",
+                type: "EXPENSE",
+                status: "COMPLETED",
+                account: "acc-mp",
+                account_detail: CONTAS[0],
+                category: "energia",
+                category_detail: { id: "energia", name: "Energia", color: "#6366f1", icon: "Zap" },
+                tags_detail: [{ id: "tag-lav", name: "lav", color: "#ec4899" }],
+              },
+            ],
+            day_totals: { "2026-12-10": "-180.00" },
+          },
+        })
+      }
+      return servidor(endpoint)
+    }) as typeof api.get)
+
+    render(<TransactionsPage />)
+
+    expect(screen.getByText("Todas as suas movimentações: entradas, saídas, transferências e pendências")).toBeInTheDocument()
+    const descricoes = await screen.findAllByText(descLonga)
+    expect(descricoes.some((el) => el.classList.contains("truncate") && el.getAttribute("title") === descLonga)).toBe(true)
+
+    const tagsRenderizadas = screen.getAllByText("lav")
+    expect(tagsRenderizadas.some((el) => el.parentElement?.style.backgroundColor.match(/ec4899|236,\s*72,\s*153/i))).toBe(true)
+    expect(screen.getAllByText("Energia").length).toBeGreaterThan(0)
   })
 })
