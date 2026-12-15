@@ -41,6 +41,7 @@ interface DetalheDoLancamentoProps {
   onVincular: (transacao: Transaction) => void
   onAbrirPrincipal?: (id: string) => void
   onAlterado: () => void
+  id?: string
   className?: string
 }
 
@@ -64,6 +65,7 @@ export function DetalheDoLancamento({
   onVincular,
   onAbrirPrincipal,
   onAlterado,
+  id,
   className,
 }: DetalheDoLancamentoProps) {
   const isPending = transaction.status === "PENDING"
@@ -83,7 +85,7 @@ export function DetalheDoLancamento({
 
   return (
     <div
-      id={`detalhe-lancamento-${transaction.id}`}
+      id={id ?? `detalhe-lancamento-${transaction.id}`}
       role="region"
       aria-label={`Detalhes de ${transaction.description}`}
       onClick={(e) => e.stopPropagation()}
