@@ -135,6 +135,7 @@ describe("Explicações na página", { timeout: 15000 }, () => {
     const potes = await screen.findByRole("group", { name: "Potes do mês" })
     const dispensaveis = within(potes).getByRole("region", { name: "Dispensáveis" })
 
+    await userEvent.click(within(dispensaveis).getByRole("button", { name: /^Dispensáveis/ }))
     expect(dispensaveis).toHaveTextContent("O que deixa a vida melhor mas pode ser cortado")
     await userEvent.click(within(dispensaveis).getByRole("button", { name: "O que é Dispensáveis" }))
 

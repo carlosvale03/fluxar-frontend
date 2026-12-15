@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
+import { CategoriaDoPlano, type OpcaoDePote } from "@/components/salario/CategoriaDoPlano"
 import { api } from "@/services/apiClient"
 import type { CategoriaDoPlanoDoMes } from "@/types/salario"
 
@@ -23,9 +23,9 @@ vi.mock("@/services/apiClient", async (importOriginal) => ({
 
 const put = vi.mocked(api.put)
 
-const POTES = [
-  { id: "p-ess", name: "Necessidades" },
-  { id: "p-div", name: "Diversão" },
+const POTES: OpcaoDePote[] = [
+  { id: "p-ess", name: "Necessidades", indice: 0, free: "320.00", excess: "0.00" },
+  { id: "p-div", name: "Diversão", indice: 1, free: "-50.00", excess: "50.00" },
 ]
 const NOVEMBRO = { year: 2026, month: 11 }
 const PLANO_RELIDO = {
@@ -299,5 +299,29 @@ describe("Linha da categoria no plano do mês", () => {
     expect(within(linha).queryByRole("textbox")).not.toBeInTheDocument()
     expect(within(linha).queryByRole("button", { name: "Mudar de pote" })).not.toBeInTheDocument()
     expect(within(linha).queryByRole("button", { name: /^Usar / })).not.toBeInTheDocument()
+  })
+
+  it("o menu de ações exibe cabeçalho contextual, subtítulo Atual, folga dos potes e botão voltar", async () => {
+    const linha = mostrar(
+      categoriaDoMes({
+        part: "p-ess",
+        forecast: "400.00",
+        expense_class: { id: "cls-ess", name: "Essencial", color: "#22C55E" },
+      }),
+    )
+
+    await userEvent.click(within(linha).getByRole("button", { name: "Ações de Mercado" }))
+
+    expect(await screen.findByText(/Previsto R\$\s400,00/)).toBeInTheDocument()
+    expect(screen.getByText("Essencial")).toBeInTheDocument()
+    expect(screen.getByText("Atual: Necessidades")).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: /Mudar de pote/ }))
+    const lista = await screen.findByRole("listbox", { name: "Pote de Mercado" })
+    expect(lista).toHaveTextContent(/Sobrou R\$\s320,00/)
+    expect(lista).toHaveTextContent(/Passou R\$\s50,00/)
+
+    await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
+    expect(await screen.findByText("Atual: Necessidades")).toBeInTheDocument()
   })
 })
