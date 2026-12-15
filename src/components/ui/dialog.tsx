@@ -43,8 +43,8 @@ export type DialogSize = keyof typeof DIALOG_SIZES
 export type DialogLayout = "auto" | "formulario"
 
 const DIALOG_LAYOUTS: Record<DialogLayout, string> = {
-  auto: "grid gap-4 overflow-y-auto",
-  formulario: "grid gap-0 max-sm:min-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none",
+  auto: "grid grid-cols-1 gap-4 overflow-y-auto overflow-x-hidden",
+  formulario: "grid grid-cols-1 gap-0 overflow-x-clip max-sm:min-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none",
 }
 
 const DIALOG_POSICOES: Record<DialogLayout, string> = {
@@ -74,7 +74,7 @@ const DialogContent = React.forwardRef<
         onPointerDownOutside?.(evento)
       }}
       className={cn(
-        "z-50 overflow-x-hidden border border-border-strong bg-popover p-6 text-popover-foreground shadow-[var(--shadow-card)] duration-slow data-[state=closed]:duration-exit data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-2xl",
+        "z-50 min-w-0 border border-border-strong bg-popover p-6 text-popover-foreground shadow-[var(--shadow-card)] duration-slow data-[state=closed]:duration-exit data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-2xl",
         DIALOG_POSICOES[layout],
         DIALOG_LAYOUTS[layout],
         DIALOG_SIZES[size],
@@ -104,7 +104,7 @@ const DialogContent = React.forwardRef<
   return (
     <DialogPortal>
       <DialogOverlay ref={overlayRef} className="overflow-y-auto">
-        <div className="flex min-h-full items-start justify-center px-4 py-6 sm:items-center sm:py-10 max-sm:p-0">
+        <div className="flex min-h-full w-full items-start justify-center px-4 py-6 sm:items-center sm:py-10 max-sm:p-0">
           {painel}
         </div>
       </DialogOverlay>
@@ -119,7 +119,7 @@ const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col space-y-1.5 pr-10 text-center sm:text-left",
+      "flex min-w-0 flex-col space-y-1.5 pr-10 text-center sm:text-left",
       className
     )}
     {...props}
@@ -133,7 +133,7 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+      "flex min-w-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end",
       className
     )}
     {...props}

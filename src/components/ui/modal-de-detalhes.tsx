@@ -81,7 +81,7 @@ export function ModalDeDetalhes({
           </div>
         </DialogHeader>
 
-        <div className="space-y-6 p-6">{children}</div>
+        <div className="min-w-0 space-y-6 p-6">{children}</div>
 
         <DialogFooter className="gap-2 border-t border-border bg-elevated/40 px-6 py-4 sm:rounded-b-2xl">
           {acoes}
@@ -105,7 +105,7 @@ export function SecaoDeDetalhes({
   const id = React.useId()
 
   return (
-    <section aria-labelledby={id} className={cn("@container space-y-3", className)}>
+    <section aria-labelledby={id} className={cn("@container min-w-0 space-y-3", className)}>
       <div className="border-b border-border-subtle pb-2">
         <h3
           id={id}
@@ -138,7 +138,7 @@ export function BlocoDeDetalhes({
   const id = React.useId()
 
   return (
-    <section aria-labelledby={id} className={cn("@container space-y-3", className)}>
+    <section aria-labelledby={id} className={cn("@container min-w-0 space-y-3", className)}>
       <div className="border-b border-border-subtle pb-2">
         <h3
           id={id}
