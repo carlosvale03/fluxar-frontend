@@ -4,6 +4,7 @@ import { LayoutGroup } from "framer-motion"
 
 import { ADistribuir } from "@/components/salario/ADistribuir"
 import { ForaDosPotes } from "@/components/salario/ForaDosPotes"
+import { GuiaDoZimiNosPotes } from "@/components/salario/GuiaDoZimiNosPotes"
 import { ID_DE_A_DISTRIBUIR } from "@/components/salario/IndicadorDeEtapas"
 import { PoteDoMes, type CategoriaParaOPote } from "@/components/salario/PoteDoMes"
 import { regraDaParte } from "@/components/salario/ResumoDoPlano"
@@ -36,11 +37,11 @@ interface PotesDoMesProps {
   // Uma categoria mudou de pote: o plano do mês é relido
   onMudou: () => void
   onAbrirGasto: (gasto: GastoPlanejado) => void
+  onAvancarParaAplicacao?: () => void
 }
 
-// Fluxo da Partilha, etapa 3: "A distribuir" no topo, num bloco tingido, os
-// potes numa lista em cards e "Fora dos potes" por último. A
-// transição de layout leva a categoria de "A distribuir" até o pote.
+// Fluxo da Partilha, etapa 3: guia do Zimi no topo, "A distribuir" quando
+// houver pendências, os potes em cards escaneáveis e "Fora dos potes" por último.
 export function PotesDoMes({
   plano,
   mes,
@@ -50,6 +51,7 @@ export function PotesDoMes({
   onPlano,
   onMudou,
   onAbrirGasto,
+  onAvancarParaAplicacao,
 }: PotesDoMesProps) {
   const editavel = plano.editable
   const partes = plano.parts ?? []
@@ -60,9 +62,55 @@ export function PotesDoMes({
   const comDivisao = (plano.incomes ?? []).some((e) => e.division)
   const totalDoMesCentavos = plano.total ? paraCentavos(plano.total) : null
 
+  const poteComMaiorFolga = (() => {
+    let melhor: { id: string; name: string; free: string; freeCentavos: number } | null = null
+    for (const p of partes) {
+      if (p.free === null) continue
+      const folga = paraCentavos(p.free)
+      if (folga > 0 && (!melhor || folga > melhor.freeCentavos)) {
+        melhor = { id: p.id, name: p.name, free: p.free, freeCentavos: folga }
+      }
+    }
+    return melhor ? { id: melhor.id, name: melhor.name, free: melhor.free } : null
+  })()
+
+  const rolarPara = (alvo: HTMLElement | null) => {
+    if (!alvo) return
+    if (typeof alvo.scrollIntoView === "function") {
+      alvo.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+    const botao = alvo.querySelector<HTMLButtonElement>("button[aria-expanded='false']")
+    if (botao) {
+      botao.click()
+      botao.focus({ preventScroll: true })
+    }
+  }
+
+  const irParaPote = (poteId: string) => {
+    rolarPara(document.querySelector<HTMLElement>(`[data-pote-id="${poteId}"]`))
+  }
+
+  const irParaADistribuir = () => {
+    const alvo = document.getElementById(ID_DE_A_DISTRIBUIR)
+    if (!alvo) return
+    if (typeof alvo.scrollIntoView === "function") {
+      alvo.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+    alvo.focus({ preventScroll: true })
+  }
+
   return (
     <LayoutGroup>
-      <div className="space-y-6">
+      <div className="space-y-5">
+        <GuiaDoZimiNosPotes
+          plano={plano}
+          mes={mes}
+          editavel={editavel}
+          onIrParaPote={irParaPote}
+          onIrParaADistribuir={irParaADistribuir}
+          onAvancarParaAplicacao={onAvancarParaAplicacao}
+        />
+
         {aDistribuir.length > 0 && (
           // A próxima ação "Distribuir N categorias" rola até aqui e põe o foco na faixa
           <div id={ID_DE_A_DISTRIBUIR} tabIndex={-1} className="scroll-mt-24 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -70,52 +118,48 @@ export function PotesDoMes({
           </div>
         )}
 
-        <div className="space-y-3">
-          <p className="text-[14px] text-fg-secondary">
-            Cada pote mostra o valor separado pela regra e a soma do previsto das categorias dele. Toque em um pote para abrir e ajustar.
-          </p>
-          <div aria-label="Potes do mês" role="group" className="space-y-3">
-            {partes.map((parte, indice) => {
-              const doPlano = partesDoPlano.find((p) => p.id === parte.id)
-              // A cor segue a posição no plano de divisão, a mesma da etapa 1
-              const posicao = partesDoPlano.findIndex((p) => p.id === parte.id)
-              return (
-                <div key={parte.id} data-pote-id={parte.id} className="scroll-mt-24">
-                  <PoteDoMes
-                    parte={parte}
-                    indice={posicao >= 0 ? posicao : indice}
-                    regra={doPlano ? regraDaParte(doPlano) : null}
-                    codigoDoModelo={codigoDoModelo}
-                    potes={potes}
-                    categorias={categorias}
-                    mes={mes}
-                    editavel={editavel}
-                    onPlano={onPlano}
-                    onMovida={onMudou}
-                    onAbrirGasto={onAbrirGasto}
-                    abertoDeInicio={false}
-                    destino={doPlano}
-                    comDivisao={comDivisao}
-                    contasBancarias={contasBancarias}
-                    totalDoMesCentavos={totalDoMesCentavos}
-                  />
-                </div>
-              )
-            })}
-            {fora && fora.categories.some((c) => paraCentavos(c.forecast) > 0) && (
-              <div>
-                <ForaDosPotes
-                  grupo={fora}
+        <div aria-label="Potes do mês" role="group" className="space-y-3">
+          {partes.map((parte, indice) => {
+            const doPlano = partesDoPlano.find((p) => p.id === parte.id)
+            // A cor segue a posição no plano de divisão, a mesma da etapa 1
+            const posicao = partesDoPlano.findIndex((p) => p.id === parte.id)
+            return (
+              <div key={parte.id} data-pote-id={parte.id} className="scroll-mt-24">
+                <PoteDoMes
+                  parte={parte}
+                  indice={posicao >= 0 ? posicao : indice}
+                  regra={doPlano ? regraDaParte(doPlano) : null}
+                  codigoDoModelo={codigoDoModelo}
                   potes={potes}
+                  categorias={categorias}
                   mes={mes}
                   editavel={editavel}
                   onPlano={onPlano}
                   onMovida={onMudou}
                   onAbrirGasto={onAbrirGasto}
+                  abertoDeInicio={false}
+                  destino={doPlano}
+                  comDivisao={comDivisao}
+                  contasBancarias={contasBancarias}
+                  totalDoMesCentavos={totalDoMesCentavos}
+                  poteComMaiorFolga={poteComMaiorFolga}
                 />
               </div>
-            )}
-          </div>
+            )
+          })}
+          {fora && fora.categories.some((c) => paraCentavos(c.forecast) > 0) && (
+            <div>
+              <ForaDosPotes
+                grupo={fora}
+                potes={potes}
+                mes={mes}
+                editavel={editavel}
+                onPlano={onPlano}
+                onMovida={onMudou}
+                onAbrirGasto={onAbrirGasto}
+              />
+            </div>
+          )}
         </div>
       </div>
     </LayoutGroup>

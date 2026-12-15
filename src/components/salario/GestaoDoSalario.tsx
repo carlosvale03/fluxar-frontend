@@ -696,7 +696,7 @@ export function GestaoDoSalario() {
               id={ETAPAS_DO_FLUXO[2].id}
               numero={3}
               titulo="Potes"
-              explicacao={`Quanto cabe em cada pote em ${nomeDoMesNaTela} e o previsto das categorias que saem dele.`}
+              explicacao="Revise o limite de cada categoria dentro dos seus potes."
               estado={etapas[2].estado}
               situacao={etapas[2].texto}
               ordem={ordem(1)}
@@ -725,6 +725,7 @@ export function GestaoDoSalario() {
                   onPlano={setPlanoDoMes}
                   onMudou={recarregarMes}
                   onAbrirGasto={abrirGasto}
+                  onAvancarParaAplicacao={() => setEtapaManual(3)}
                 />
               ) : (
                 esperando("Os potes aparecem aqui depois que o plano estiver salvo.")
