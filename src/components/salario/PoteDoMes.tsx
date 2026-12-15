@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
-import { AlertTriangle, ArrowRightLeft, ChevronDown, Landmark, Plus, TrendingDown, TrendingUp } from "lucide-react"
+import { AlertTriangle, ArrowRightLeft, ChevronDown, Landmark, Plus, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
+import { Zimi } from "@/components/brand/zimi"
 import { Button } from "@/components/ui/button"
-import { BarraDeRota } from "@/components/ui/medicao"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { corDaParte, varDaParte } from "@/components/salario/BarraDaDivisao"
 import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
@@ -20,7 +20,7 @@ import { resolverInstituicao } from "@/lib/instituicoes"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
 import type { Account } from "@/types/accounts"
-import type { ContaDoPote, GastoPlanejado, MesDoPlano, ParteDoPlanoDoMes, PlanoDoMes } from "@/types/salario"
+import type { CategoriaDoPlanoDoMes, ContaDoPote, GastoPlanejado, MesDoPlano, ParteDoPlanoDoMes, PlanoDoMes } from "@/types/salario"
 
 // Uma categoria do plano, com o pote atual: o id, null para "Fora dos potes"
 // e undefined para "A distribuir"
@@ -61,6 +61,8 @@ interface PoteDoMesProps {
   contasBancarias?: Account[]
   // Total das entradas do mês em centavos, para a barra proporcional do pote vazio
   totalDoMesCentavos?: number | null
+  // Pote com maior folga positiva para sugestão contextual quando um pote passa do teto
+  poteComMaiorFolga?: { id: string; name: string; free: string } | null
 }
 
 function LogosDasContas({
@@ -420,12 +422,14 @@ function PoteComCategorias({
   destino,
   comDivisao = false,
   contasBancarias,
+  poteComMaiorFolga,
 }: PoteDoMesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
   const passa = parte.excess !== null && paraCentavos(parte.excess) > 0
   const [aberto, setAberto] = useState(passa || abertoDeInicio)
   const [passavaAntes, setPassavaAntes] = useState(passa)
+  const [mostrarZeradas, setMostrarZeradas] = useState(false)
 
   // PMES-26: o pote que passa a estourar depois de um ajuste se abre
   if (passa !== passavaAntes) {
@@ -456,6 +460,24 @@ function PoteComCategorias({
     parte.adherence_delta !== null && parte.adherence_delta !== undefined
       ? Math.abs(paraCentavos(parte.adherence_delta))
       : null
+
+  const ativas = parte.categories.filter(
+    (c) => paraCentavos(c.forecast) > 0 || (c.spent !== null && paraCentavos(c.spent) > 0),
+  )
+  const zeradas = parte.categories.filter(
+    (c) => paraCentavos(c.forecast) === 0 && (c.spent === null || paraCentavos(c.spent) === 0),
+  )
+  const temGrupoZerado = ativas.length > 0 && zeradas.length > 0
+  const categoriasVisiveis = temGrupoZerado && !mostrarZeradas ? ativas : [...ativas, ...zeradas]
+  const maiorCategoria = parte.categories.reduce<CategoriaDoPlanoDoMes | null>((maior, atual) => {
+    if (!maior || paraCentavos(atual.forecast) > paraCentavos(maior.forecast)) return atual
+    return maior
+  }, null)
+
+  const gastoCentavos = comGasto ? paraCentavos(parte.spent!) : 0
+  const percentualUsado = previsto > 0 ? Math.round((gastoCentavos / previsto) * 100) : 0
+  const acimaDoPrevisto = previsto > 0 && gastoCentavos > previsto
+  const larguraGastoBarra = previsto > 0 ? Math.min(100, Math.round((gastoCentavos / previsto) * 100)) : 0
 
   return (
     <section
@@ -492,12 +514,6 @@ function PoteComCategorias({
                     Média acima do pote
                   </span>
                 )}
-                {aderencia === "slack" && (
-                  <span className="inline-flex items-center gap-1 text-[12px] font-medium text-info">
-                    <TrendingDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    Costuma sobrar
-                  </span>
-                )}
               </span>
               {/* A barra do previsto na cor do pote, com o comprometido na frente,
                   em cor cheia; muda por transform */}
@@ -524,7 +540,10 @@ function PoteComCategorias({
                   />
                 )}
               </span>
-              <span className="flex flex-wrap gap-x-4 gap-y-0.5 text-[14px] text-fg-secondary">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-fg-secondary">
+                {contasVinculadas.length > 0 && (
+                  <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="xs" />
+                )}
                 <span>
                   Previsto <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.forecast_total)}</span>
                 </span>
@@ -578,48 +597,6 @@ function PoteComCategorias({
         </h3>
       </div>
 
-      <div className="space-y-1.5 border-t border-border-subtle/70 px-5 pb-4 pt-3 sm:pl-[84px]">
-        {(parte.accounts_split?.length ?? 0) > 1 ? (
-          <div className="flex items-start gap-2.5">
-            <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="sm" />
-            <div className="min-w-0 flex-1">
-              <DivisaoNasContas parte={parte} />
-            </div>
-          </div>
-        ) : contasVinculadas.length > 0 ? (
-          <div className="flex items-start gap-2.5">
-            <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="sm" />
-            <div className="min-w-0 flex-1">
-              <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
-            </div>
-          </div>
-        ) : (
-          <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
-        )}
-        <JaTransferido parte={parte} comDivisao={comDivisao} />
-        <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
-        {mediaHistorica && aderencia && (
-          <p className="text-[13px] text-fg-secondary tabular-nums">
-            Média de 3 meses:{" "}
-            <span className="font-mono font-medium text-fg">{formatarMoeda(mediaHistorica)}</span>{" "}
-            {aderencia === "aligned" && "(dentro do pote)"}
-            {aderencia === "tight" && diferencaAderencia !== null && diferencaAderencia > 0 && (
-              <span className="font-medium text-warn">
-                ({formatarMoeda(deCentavos(diferencaAderencia))} acima deste pote)
-              </span>
-            )}
-            {aderencia === "slack" && diferencaAderencia !== null && diferencaAderencia > 0 && (
-              <span className="font-medium text-info">
-                (costuma sobrar {formatarMoeda(deCentavos(diferencaAderencia))})
-              </span>
-            )}
-          </p>
-        )}
-        {comGasto && previsto > 0 && (
-          <BarraDeRota nome="Já saiu do previsto" gasto={parte.spent!} limite={parte.forecast_total} className="max-w-md" />
-        )}
-      </div>
-
       <AnimatePresence initial={false}>
         {aberto && (
           <motion.div
@@ -629,15 +606,108 @@ function PoteComCategorias({
             animate={{ opacity: 1, y: 0 }}
             exit={reduzido ? undefined : { opacity: 0, y: -6, transition: { duration: 0.12, ease: "easeIn" } }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="border-t border-border-subtle px-5 pb-4 pt-3 sm:pl-[84px]"
+            className="border-t border-border-subtle px-5 pb-4 pt-3.5 sm:pl-[84px]"
           >
+            {/* Bloco A: Resumo contextual do pote (contas, regra, média e progresso real) */}
+            <div className="mb-4 space-y-2.5 rounded-xl bg-surface/70 p-3.5">
+              {(parte.accounts_split?.length ?? 0) > 1 ? (
+                <div className="flex items-start gap-2.5">
+                  <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="sm" />
+                  <div className="min-w-0 flex-1">
+                    <DivisaoNasContas parte={parte} />
+                  </div>
+                </div>
+              ) : contasVinculadas.length > 0 ? (
+                <div className="flex items-start gap-2.5">
+                  <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="sm" />
+                  <div className="min-w-0 flex-1">
+                    <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
+                  </div>
+                </div>
+              ) : (
+                <ContasDoPote nome={parte.name} destino={destino} contas={parte.accounts} />
+              )}
+
+              <JaTransferido parte={parte} comDivisao={comDivisao} />
+              <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
+
+              {mediaHistorica && aderencia && (
+                <p className="text-[13px] text-fg-secondary tabular-nums">
+                  Média de 3 meses:{" "}
+                  <span className="font-mono font-medium text-fg">{formatarMoeda(mediaHistorica)}</span>{" "}
+                  {aderencia === "aligned" && "(dentro do pote)"}
+                  {aderencia === "tight" && diferencaAderencia !== null && diferencaAderencia > 0 && (
+                    <span className="font-medium text-warn">
+                      ({formatarMoeda(deCentavos(diferencaAderencia))} acima deste pote)
+                    </span>
+                  )}
+                  {aderencia === "slack" && diferencaAderencia !== null && diferencaAderencia > 0 && (
+                    <span className="font-medium text-info">
+                      (costuma sobrar {formatarMoeda(deCentavos(diferencaAderencia))})
+                    </span>
+                  )}
+                </p>
+              )}
+
+              {comGasto && previsto > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+                    <span className="text-fg-secondary">Gasto no mês</span>
+                    <span className="font-mono tabular-nums">
+                      <span className={cn("font-medium", acimaDoPrevisto ? "text-warn" : "text-fg")}>
+                        {formatarMoeda(parte.spent!)}
+                      </span>{" "}
+                      <span className="text-fg-secondary">de {formatarMoeda(parte.forecast_total)} previsto</span>{" "}
+                      <span className={cn("font-medium", acimaDoPrevisto ? "text-warn" : "text-fg-secondary")}>
+                        {acimaDoPrevisto ? `(${percentualUsado - 100}% acima)` : `(${percentualUsado}% usado)`}
+                      </span>
+                    </span>
+                  </div>
+                  <div
+                    role="img"
+                    aria-label={`Já saiu do previsto: ${formatarMoeda(parte.spent!)} de ${formatarMoeda(parte.forecast_total)}, ${
+                      acimaDoPrevisto ? `${percentualUsado - 100}% acima do limite` : `${percentualUsado}% usado`
+                    }`}
+                    className="h-2 w-full overflow-hidden rounded-full bg-border-subtle"
+                  >
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all duration-300",
+                        acimaDoPrevisto ? "bg-warn" : corDaParte(indice),
+                      )}
+                      style={{ width: `${larguraGastoBarra}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Bloco B: Ajuda contextual do Zimi quando o pote passa do teto */}
             {passa && (
-              <p className="mb-3 rounded-lg bg-warn/10 px-3 py-2 text-[13px] text-warn">
-                Este pote passou em {formatarMoeda(parte.excess)}. Reduza o previsto de uma categoria abaixo ou mova para outro pote com folga.
-              </p>
+              <div className="mb-4 flex items-center gap-3 rounded-xl bg-warn/8 px-3.5 py-2.5">
+                <div className="shrink-0">
+                  <Zimi estado="desvio" tamanho={36} ignorarPreferencia />
+                </div>
+                <p className="min-w-0 flex-1 text-[13px] leading-relaxed text-foreground">
+                  Passou <span className="font-mono font-semibold text-warn">{formatarMoeda(parte.excess)}</span> aqui.{" "}
+                  {maiorCategoria && paraCentavos(maiorCategoria.forecast) > 0
+                    ? `Tente baixar o limite de ${maiorCategoria.category_name}`
+                    : "Reduza o limite de uma categoria"}
+                  {poteComMaiorFolga && poteComMaiorFolga.id !== parte.id
+                    ? `, ou mova uma categoria para ${poteComMaiorFolga.name} (folga de ${formatarMoeda(poteComMaiorFolga.free)}).`
+                    : " ou mova uma categoria para outro pote."}
+                </p>
+              </div>
             )}
+
+            {/* Bloco C: Cabeçalho de coluna + lista de categorias (zeradas recolhidas) */}
+            <div className="flex items-center justify-between px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span>Categoria</span>
+              <span className="pr-11">Limite do mês</span>
+            </div>
+
             <ul aria-label={`Categorias de ${parte.name}`} className="divide-y divide-border-subtle">
-              {parte.categories.map((categoria) => (
+              {categoriasVisiveis.map((categoria) => (
                 <CategoriaDoPlano
                   key={categoria.category}
                   categoria={categoria}
@@ -651,11 +721,27 @@ function PoteComCategorias({
                 />
               ))}
             </ul>
-            {editavel && (
-              <div className="flex justify-end pt-2">
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              {temGrupoZerado ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setMostrarZeradas((m) => !m)}
+                  className="h-9 px-2.5 text-[13px] text-fg-secondary hover:text-foreground"
+                >
+                  {mostrarZeradas
+                    ? "Ocultar sem limite definido"
+                    : `+ Mostrar ${zeradas.length} sem limite definido (R$ 0,00)`}
+                </Button>
+              ) : (
+                <span />
+              )}
+              {editavel && (
                 <AdicionarCategorias parte={parte} categorias={categorias} mes={mes} onPlano={onPlano} onMovida={onMovida} />
-              </div>
-            )}
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
