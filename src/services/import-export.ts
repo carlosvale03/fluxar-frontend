@@ -61,6 +61,7 @@ export function paramsDaExportacao(filtros: FilterState): URLSearchParams {
   // VINCULO-33: o filtro de vínculo com o mesmo significado da lista; o
   // arquivo não leva o vínculo
   if (filtros.linked) params.append("linked", "true");
+  if (filtros.status) params.append("status", filtros.status);
   return params;
 }
 
