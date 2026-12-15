@@ -7,12 +7,13 @@ import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
 import type { EntradaDoMes, PlanoDoMes } from "@/types/salario"
 
-// Fluxo da Partilha (fluxo.md): Plano → Entradas → Potes → Aplicação
+// Fluxo da Partilha: Plano → Entradas → Potes → Aplicação → Transações
 export const ETAPAS_DO_FLUXO = [
   { id: "etapa-plano", nome: "Plano" },
   { id: "etapa-entradas", nome: "Entradas" },
   { id: "etapa-potes", nome: "Potes" },
   { id: "etapa-aplicacao", nome: "Aplicação" },
+  { id: "etapa-transacoes", nome: "Transações" },
 ] as const
 
 export interface SituacaoDaEtapa {
@@ -63,7 +64,7 @@ export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null
   faltas.push(temPlano === true ? null : "Escolha um modelo")
 
   if (!comMes) {
-    faltas.push(temPlano === true ? "Pendente" : "Depois do plano", "Pendente", "Pendente")
+    faltas.push(temPlano === true ? "Pendente" : "Depois do plano", "Pendente", "Pendente", "Pendente")
   } else {
     const editavel = comMes.editable
     faltas.push(
@@ -88,12 +89,14 @@ export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null
               : null,
     )
 
+    faltas.push(!comMes.applied && editavel ? "Falta aplicar nas Rotas" : null)
+
     const dividir = (comMes.incomes ?? []).filter(aDividir).length
     faltas.push(
-      !comMes.applied && editavel
-        ? "Falta aplicar nas Rotas"
-        : dividir
-          ? plural(dividir, "entrada a dividir", "entradas a dividir")
+      dividir
+        ? plural(dividir, "entrada a dividir", "entradas a dividir")
+        : !comMes.applied && editavel
+          ? "Depois de aplicar"
           : null,
     )
   }
@@ -130,7 +133,7 @@ export function IndicadorDeEtapas({
   onSelecionar?: (indice: number) => void
 }) {
   const daVez = etapas.findIndex((e) => e.estado === "da-vez")
-  const resumo = daVez === -1 ? "As 4 etapas estão concluídas" : `Passo ${daVez + 1} de ${ETAPAS_DO_FLUXO.length}`
+  const resumo = daVez === -1 ? "As 5 etapas estão concluídas" : `Passo ${daVez + 1} de ${ETAPAS_DO_FLUXO.length}`
 
   const navegar = (evento: MouseEvent<HTMLAnchorElement>, indice: number, id: string) => {
     evento.preventDefault()
@@ -148,7 +151,7 @@ export function IndicadorDeEtapas({
           {resumo}
         </p>
       </div>
-      <ol className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <ol className="grid grid-cols-2 gap-2 md:grid-cols-5">
         {ETAPAS_DO_FLUXO.map((etapa, i) => {
           const { estado, texto } = etapas[i]
           const selecionada = etapaAtiva !== undefined ? etapaAtiva === i : estado === "da-vez"
