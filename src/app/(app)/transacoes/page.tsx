@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, Fragment } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
     Plus, Download, ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ArrowRightLeft,
-    CreditCard, Receipt, Edit, Trash, ChevronLeft, ChevronRight, CheckCircle, Repeat, Search, X, Inbox, Upload, ListPlus, Copy, Tag
+    CreditCard, Receipt, Trash, ChevronDown, ChevronLeft, ChevronRight, CheckCircle, Repeat, Search, X, Inbox, Upload, ListPlus, Tag
 } from "lucide-react"
 import {
     parseISO,
@@ -53,6 +53,7 @@ import { TransactionDeleteDialog } from "@/components/transactions/transaction-d
 import { TransactionFilters, FilterState, FiltrosAtivos, ChipDeFiltro } from "@/components/transactions/transaction-filters"
 import { DiarioResumo } from "@/components/transactions/diario-resumo"
 import { ContaDoLancamento } from "@/components/transactions/conta-do-lancamento"
+import { DetalheDoLancamento } from "@/components/transactions/detalhe-do-lancamento"
 import { SeloDeSugerida } from "@/components/transactions/selo-de-sugerida"
 import { MarcadorTag } from "@/components/tags/marcador-tag"
 import { getTags } from "@/services/tags"
@@ -184,9 +185,14 @@ export default function TransactionsPage() {
   const [transactionToEdit, setTransactionToEdit] = useState<Transaction | null>(null)
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [abertoId, setAbertoId] = useState<string | null>(null)
   const [executandoLote, setExecutandoLote] = useState(false)
   const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
   const [tagsFiltro, setTagsFiltro] = useState<{ id: string; name: string }[]>([])
+
+  const alternarExpandir = (id: string) => {
+      setAbertoId((atual) => (atual === id ? null : id))
+  }
 
   const handleOpenForm = (type: "INCOME" | "EXPENSE") => {
       setFormType(type)
@@ -537,6 +543,7 @@ export default function TransactionsPage() {
       // CONTRATO-02: as transações vêm paginadas
       setData(response.data?.results ?? [])
       setSelectedIds([])
+      setAbertoId(null)
       setTotal(response.data?.count ?? 0)
       setTotalPages(response.data?.total_pages ?? 0)
       setTotaisDoDia(response.data?.day_totals ?? {})
@@ -1195,112 +1202,172 @@ export default function TransactionsPage() {
 
                 <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border/70 bg-card/80">
                     {transacoes.map((transaction) => {
+                        const tipo = configuracaoDoTipo(transaction.type)
                         const isPending = transaction.status === 'PENDING'
+                        const isExpanded = abertoId === transaction.id
                         const podeEfetivar = isPending && (transaction.type === "INCOME" || transaction.type === "EXPENSE")
+                        const aceitaCategoria =
+                            transaction.type === "INCOME" ||
+                            transaction.type === "EXPENSE" ||
+                            transaction.type === "CREDIT_CARD" ||
+                            transaction.type === "CREDIT_CARD_EXPENSE"
+                        const podeDuplicar = aceitaCategoria
+                        const catIdAtual =
+                            (typeof transaction.category === "object"
+                                ? (transaction.category as { id?: string })?.id
+                                : transaction.category) || transaction.category_detail?.id
+                        const infoCat = catIdAtual ? mapaDeCategorias.get(String(catIdAtual)) : undefined
+                        const tituloCat = transaction.category_detail
+                            ? (infoCat?.paiNome ? `${infoCat.paiNome} › ${transaction.category_detail.name}` : transaction.category_detail.name)
+                            : undefined
 
                         return (
                             <li
                                 key={transaction.id}
                                 data-testid="lancamento-no-celular"
-                                onClick={() => handleEdit(transaction)}
-                                className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-fast hover:bg-elevated"
+                                className={cn("transition-colors duration-fast", isExpanded && "bg-elevated/40")}
                             >
-                                <IconeDoLancamento transaction={transaction} tamanho="md" />
+                                <div
+                                    onClick={() => alternarExpandir(transaction.id)}
+                                    className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors duration-fast hover:bg-elevated"
+                                >
+                                    <IconeDoLancamento transaction={transaction} tamanho="md" />
 
-                                <div className="min-w-0 flex-1 space-y-1">
-                                    {/* O cartão inteiro abre a edição pelo toque; pelo teclado, a descrição é o botão */}
-                                    <button
-                                        type="button"
-                                        onClick={(e) => {
-                                            e.stopPropagation()
-                                            handleEdit(transaction)
-                                        }}
-                                        aria-label={`Editar ${transaction.description}`}
-                                        title={transaction.description}
-                                        className={cn("block max-w-full cursor-pointer truncate rounded-sm text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", isPending && "text-fg-secondary")}
-                                    >
-                                        {transaction.description}
-                                    </button>
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <button
+                                            type="button"
+                                            aria-expanded={isExpanded}
+                                            aria-controls={`detalhe-lancamento-mobile-${transaction.id}`}
+                                            aria-label={
+                                                isExpanded
+                                                    ? `Ocultar detalhes de ${transaction.description}`
+                                                    : `Mostrar detalhes de ${transaction.description}`
+                                            }
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                alternarExpandir(transaction.id)
+                                            }}
+                                            title={transaction.description}
+                                            className={cn("block max-w-full cursor-pointer truncate rounded-sm text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", isPending && "text-fg-secondary")}
+                                        >
+                                            {transaction.description}
+                                        </button>
 
-                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                                        <ContaDoLancamento
-                                            transaction={transaction}
-                                            accounts={accounts}
-                                            maxWidthClassName="max-w-[120px]"
+                                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                                            <ContaDoLancamento
+                                                transaction={transaction}
+                                                accounts={accounts}
+                                                maxWidthClassName="max-w-[120px]"
+                                            />
+
+                                            {transaction.category_detail && (
+                                                <span
+                                                    className="inline-flex max-w-[120px] items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium"
+                                                    style={estiloPilulaCategoria(transaction.category_detail.color)}
+                                                >
+                                                    <PontoDeCor cor={transaction.category_detail.color} />
+                                                    <span className="truncate">{transaction.category_detail.name}</span>
+                                                </span>
+                                            )}
+
+                                            {/* FATURA-16: a linha fica no vencimento; a data da compra aparece aqui */}
+                                            {transaction.type === 'CREDIT_CARD' && transaction.purchase_date && (
+                                                <span>
+                                                    Compra em {format(lerData(transaction.purchase_date), "dd/MM")}
+                                                </span>
+                                            )}
+
+                                            {/* Tags */}
+                                            {transaction.tags_detail && transaction.tags_detail.length > 0 && (
+                                                <span className="inline-flex max-w-full flex-wrap items-center gap-1">
+                                                    {transaction.tags_detail.slice(0, 2).map(tag => (
+                                                        <MarcadorTag key={tag.id} nome={tag.name} cor={tag.color} tamanho="xs" />
+                                                    ))}
+                                                    {transaction.tags_detail.length > 2 && (
+                                                        <span className="rounded-full border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                            +{transaction.tags_detail.length - 2}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            )}
+
+                                            {isPending && <Badge variant="warning">Pendente</Badge>}
+
+                                            {/* IMPORT-46 */}
+                                            {transaction.category_suggested && <SeloDeSugerida />}
+                                        </div>
+
+                                        {/* VINCULO-24 e VINCULO-25 */}
+                                        <MarcaDoVinculo
+                                            transacao={transaction}
+                                            onAbrirPrincipal={vinculosLiberados ? abrirPrincipal : undefined}
                                         />
-
-                                        {transaction.category_detail && (
-                                            <span
-                                                className="inline-flex max-w-[120px] items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium"
-                                                style={estiloPilulaCategoria(transaction.category_detail.color)}
-                                            >
-                                                <PontoDeCor cor={transaction.category_detail.color} />
-                                                <span className="truncate">{transaction.category_detail.name}</span>
-                                            </span>
-                                        )}
-
-                                        {/* FATURA-16: a linha fica no vencimento; a data da compra aparece aqui */}
-                                        {transaction.type === 'CREDIT_CARD' && transaction.purchase_date && (
-                                            <span>
-                                                Compra em {format(lerData(transaction.purchase_date), "dd/MM")}
-                                            </span>
-                                        )}
-
-                                        {/* Tags */}
-                                        {transaction.tags_detail && transaction.tags_detail.length > 0 && (
-                                            <span className="inline-flex max-w-full flex-wrap items-center gap-1">
-                                                {transaction.tags_detail.slice(0, 2).map(tag => (
-                                                    <MarcadorTag key={tag.id} nome={tag.name} cor={tag.color} tamanho="xs" />
-                                                ))}
-                                                {transaction.tags_detail.length > 2 && (
-                                                    <span className="rounded-full border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                                        +{transaction.tags_detail.length - 2}
-                                                    </span>
-                                                )}
-                                            </span>
-                                        )}
-
-                                        {isPending && <Badge variant="warning">Pendente</Badge>}
-
-                                        {/* IMPORT-46 */}
-                                        {transaction.category_suggested && <SeloDeSugerida />}
                                     </div>
 
-                                    {/* VINCULO-24 e VINCULO-25 */}
-                                    <MarcaDoVinculo
+                                    <Valor valor={transaction.amount} direcao={direcaoDe(transaction.type)} className="shrink-0" />
+
+                                    {podeEfetivar && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-8 w-8 shrink-0 text-inflow"
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                handleConfirm(transaction)
+                                            }}
+                                            title="Efetivar lançamento"
+                                            aria-label={`Efetivar ${transaction.description}`}
+                                        >
+                                            <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                                        </Button>
+                                    )}
+
+                                    {/* VINCULO-01 a VINCULO-04 */}
+                                    <AcoesDoVinculo
                                         transacao={transaction}
-                                        onAbrirPrincipal={vinculosLiberados ? abrirPrincipal : undefined}
+                                        liberado={vinculosLiberados}
+                                        onLancarRelacionado={lancarRelacionado}
+                                        onVincular={setTransacaoAVincular}
+                                        onAlterado={handleFormSuccess}
+                                        className="shrink-0"
+                                    />
+
+                                    <ChevronDown
+                                        className={cn(
+                                            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                                            isExpanded && "rotate-180 text-foreground"
+                                        )}
+                                        aria-hidden="true"
                                     />
                                 </div>
 
-                                <Valor valor={transaction.amount} direcao={direcaoDe(transaction.type)} className="shrink-0" />
-
-                                {podeEfetivar && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="h-8 w-8 shrink-0 text-inflow"
-                                        onClick={(e) => {
-                                            e.stopPropagation()
-                                            handleConfirm(transaction)
-                                        }}
-                                        title="Efetivar lançamento"
-                                        aria-label={`Efetivar ${transaction.description}`}
-                                    >
-                                        <CheckCircle className="h-4 w-4" aria-hidden="true" />
-                                    </Button>
+                                {isExpanded && (
+                                    <div className="border-t border-border-subtle px-4 pb-4 pt-2">
+                                        <DetalheDoLancamento
+                                            id={`detalhe-lancamento-mobile-${transaction.id}`}
+                                            transaction={transaction}
+                                            accounts={accounts}
+                                            categories={categories}
+                                            tipo={tipo}
+                                            caminhoCategoria={tituloCat}
+                                            aceitaCategoria={aceitaCategoria}
+                                            catIdAtual={catIdAtual}
+                                            podeEfetivar={podeEfetivar}
+                                            podeDuplicar={podeDuplicar}
+                                            vinculosLiberados={vinculosLiberados}
+                                            onTrocarCategoria={(catId) => trocarCategoriaInline(transaction, catId)}
+                                            onEfetivar={() => handleConfirm(transaction)}
+                                            onDuplicar={() => duplicarLancamento(transaction)}
+                                            onEditar={() => handleEdit(transaction)}
+                                            onExcluir={() => handleDelete(transaction)}
+                                            onLancarRelacionado={lancarRelacionado}
+                                            onVincular={setTransacaoAVincular}
+                                            onAbrirPrincipal={vinculosLiberados ? abrirPrincipal : undefined}
+                                            onAlterado={handleFormSuccess}
+                                        />
+                                    </div>
                                 )}
-
-                                {/* VINCULO-01 a VINCULO-04 */}
-                                <AcoesDoVinculo
-                                    transacao={transaction}
-                                    liberado={vinculosLiberados}
-                                    onLancarRelacionado={lancarRelacionado}
-                                    onVincular={setTransacaoAVincular}
-                                    onAlterado={handleFormSuccess}
-                                    className="-mr-2 shrink-0"
-                                />
                             </li>
                         )
                     })}
@@ -1309,12 +1376,12 @@ export default function TransactionsPage() {
         ))}
       </div>
 
-      {/* Desktop: tabela densa (DESIGN.md §5, Tabelas) */}
+      {/* Desktop: tabela master-detail sem scroll lateral */}
       <Card className="hidden overflow-hidden rounded-2xl border border-border/70 bg-card/80 md:block">
-          <Table>
+          <Table className="table-fixed">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-10 pr-0">
+                <TableHead className="w-11 pr-0">
                   <Checkbox
                     checked={todasSelecionadas}
                     onCheckedChange={alternarTodas}
@@ -1322,13 +1389,10 @@ export default function TransactionsPage() {
                     disabled={isLoading || transacoesVisiveis.length === 0}
                   />
                 </TableHead>
-                <TableHead className="w-[88px]">Hora</TableHead>
-                <TableHead>Lançamento</TableHead>
-                <TableHead className="hidden lg:table-cell">Tipo</TableHead>
-                <TableHead>Categoria</TableHead>
-                <TableHead>Conta</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
-                <TableHead className="w-px"><span className="sr-only">Ações</span></TableHead>
+                <TableHead className="w-auto">Lançamento</TableHead>
+                <TableHead className="w-[140px] xl:w-[168px]">Categoria</TableHead>
+                <TableHead className="w-[165px] xl:w-[215px]">Conta</TableHead>
+                <TableHead className="w-[152px] text-right xl:w-[176px]">Valor</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1336,29 +1400,26 @@ export default function TransactionsPage() {
                     Array.from({ length: 5 }).map((_, i) => (
                         <TableRow key={i} className="hover:bg-transparent">
                             <TableCell className="pr-0"><Skeleton className="h-4 w-4" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-10" /></TableCell>
                             <TableCell>
                                 <div className="flex items-center gap-3">
                                     <Skeleton className="h-8 w-8 rounded-md" />
                                     <Skeleton className="h-4 w-40" />
                                 </div>
                             </TableCell>
-                            <TableCell className="hidden lg:table-cell"><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-24 rounded-full" /></TableCell>
                             <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                             <TableCell><Skeleton className="ml-auto h-4 w-20" /></TableCell>
-                            <TableCell />
                         </TableRow>
                     ))
                 ) : transacoesVisiveis.length === 0 ? (
                     <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={8} className="p-0">{vazio}</TableCell>
+                        <TableCell colSpan={5} className="p-0">{vazio}</TableCell>
                     </TableRow>
                 ) : dias.map(({ dia, transacoes }) => (
                     <Fragment key={dia}>
                         {/* Cabeçalho do dia */}
                         <TableRow className="border-border-subtle bg-surface/90 hover:bg-surface/90">
-                            <TableCell colSpan={8} className="py-2.5">
+                            <TableCell colSpan={5} className="py-2.5">
                                 <div className="flex flex-wrap items-center justify-between gap-4">
                                     <div className="flex items-center gap-2.5">
                                         <span className="inline-flex h-6 items-center rounded-md border border-border-subtle bg-elevated px-2 font-mono text-xs font-semibold text-foreground">
@@ -1392,6 +1453,7 @@ export default function TransactionsPage() {
                         {transacoes.map((transaction) => {
                             const tipo = configuracaoDoTipo(transaction.type)
                             const isPending = transaction.status === 'PENDING'
+                            const isExpanded = abertoId === transaction.id
                             const podeEfetivar = isPending && (transaction.type === "INCOME" || transaction.type === "EXPENSE")
                             const selecionada = selectedIds.includes(transaction.id)
                             const aceitaCategoria =
@@ -1408,65 +1470,76 @@ export default function TransactionsPage() {
                             const tituloCat = transaction.category_detail
                                 ? (infoCat?.paiNome ? `${infoCat.paiNome} › ${transaction.category_detail.name}` : transaction.category_detail.name)
                                 : undefined
+                            const tagsVisiveis = transaction.tags_detail ?? []
+                            const temLinhaSecundaria =
+                                (transaction.type === 'CREDIT_CARD' && Boolean(transaction.purchase_date)) ||
+                                tagsVisiveis.length > 0 ||
+                                Boolean(transaction.category_suggested) ||
+                                Boolean(transaction.principal_detail) ||
+                                Boolean(transaction.total_cost)
 
                             return (
-                                <TableRow key={transaction.id} className={cn("group", selecionada && "bg-gold/5")}>
-                                    <TableCell className="pr-0 align-top">
-                                        <Checkbox
-                                            checked={selecionada}
-                                            onCheckedChange={() => alternarSelecao(transaction.id)}
-                                            aria-label={`Selecionar ${transaction.description}`}
-                                        />
-                                    </TableCell>
-                                    <TableCell className="align-top">
-                                        <div className="flex flex-col items-start gap-1">
-                                            <span className="font-mono text-xs text-muted-foreground">
-                                                {transaction.created_at ? format(new Date(transaction.created_at), "HH:mm") : "–"}
-                                            </span>
-                                            {isPending && <Badge variant="warning">Pendente</Badge>}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="max-w-[240px] lg:max-w-[320px] xl:max-w-[380px]">
-                                        <div className="flex min-w-0 items-center gap-3">
-                                            <IconeDoLancamento transaction={transaction} tamanho="sm" />
-                                            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                                <div className="flex min-w-0 items-center gap-1.5">
-                                                    <span
-                                                        title={transaction.description}
-                                                        className={cn("min-w-0 truncate text-sm font-medium", isPending && "text-fg-secondary")}
-                                                    >
-                                                        {transaction.description}
-                                                    </span>
-                                                    {(transaction.is_recurring || transaction.recurring_source) && (
-                                                        <Repeat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Recorrente" />
+                                <Fragment key={transaction.id}>
+                                    <TableRow
+                                        onClick={() => alternarExpandir(transaction.id)}
+                                        className={cn(
+                                            "group cursor-pointer select-none",
+                                            selecionada && !isExpanded && "bg-gold/5",
+                                            isExpanded && "bg-elevated/70 hover:bg-elevated/70"
+                                        )}
+                                    >
+                                        <TableCell className="w-11 pr-0" onClick={(e) => e.stopPropagation()}>
+                                            <Checkbox
+                                                checked={selecionada}
+                                                onCheckedChange={() => alternarSelecao(transaction.id)}
+                                                aria-label={`Selecionar ${transaction.description}`}
+                                            />
+                                        </TableCell>
+                                        <TableCell className="min-w-0">
+                                            <div className="flex min-w-0 items-center gap-3">
+                                                <IconeDoLancamento transaction={transaction} tamanho="sm" />
+                                                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                                    <div className="flex min-w-0 items-center gap-1.5">
+                                                        <span
+                                                            title={transaction.description}
+                                                            className={cn("min-w-0 truncate text-sm font-medium", isPending && "text-fg-secondary")}
+                                                        >
+                                                            {transaction.description}
+                                                        </span>
+                                                        {(transaction.is_recurring || transaction.recurring_source) && (
+                                                            <Repeat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Recorrente" />
+                                                        )}
+                                                        {isPending && <Badge variant="warning" className="shrink-0">Pendente</Badge>}
+                                                    </div>
+                                                    {temLinhaSecundaria && (
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            {/* FATURA-16: a linha fica no vencimento; a data da compra aparece aqui */}
+                                                            {transaction.type === 'CREDIT_CARD' && transaction.purchase_date && (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    Compra em {format(lerData(transaction.purchase_date), "dd/MM")}
+                                                                </span>
+                                                            )}
+                                                            {tagsVisiveis.slice(0, 2).map(tag => (
+                                                                <MarcadorTag key={tag.id} nome={tag.name} cor={tag.color} tamanho="xs" />
+                                                            ))}
+                                                            {tagsVisiveis.length > 2 && (
+                                                                <span className="rounded-full border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                                    +{tagsVisiveis.length - 2}
+                                                                </span>
+                                                            )}
+                                                            {/* IMPORT-46 */}
+                                                            {transaction.category_suggested && <SeloDeSugerida />}
+                                                            {/* VINCULO-24 e VINCULO-25 */}
+                                                            <MarcaDoVinculo
+                                                                transacao={transaction}
+                                                                onAbrirPrincipal={vinculosLiberados ? abrirPrincipal : undefined}
+                                                            />
+                                                        </div>
                                                     )}
                                                 </div>
-                                                {/* FATURA-16: a linha fica no vencimento; a data da compra aparece aqui */}
-                                                {transaction.type === 'CREDIT_CARD' && transaction.purchase_date && (
-                                                    <span className="text-xs text-muted-foreground">
-                                                        Compra em {format(lerData(transaction.purchase_date), "dd/MM")}
-                                                    </span>
-                                                )}
-                                                {transaction.tags_detail && transaction.tags_detail.length > 0 && (
-                                                    <div className="flex flex-wrap gap-1.5">
-                                                        {transaction.tags_detail.map(tag => (
-                                                            <MarcadorTag key={tag.id} nome={tag.name} cor={tag.color} tamanho="xs" />
-                                                        ))}
-                                                    </div>
-                                                )}
-                                                {/* VINCULO-24 e VINCULO-25 */}
-                                                <MarcaDoVinculo
-                                                    transacao={transaction}
-                                                    onAbrirPrincipal={vinculosLiberados ? abrirPrincipal : undefined}
-                                                />
                                             </div>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="hidden lg:table-cell">
-                                        <Badge variant={tipo.variante}>{tipo.rotulo}</Badge>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex flex-col items-start gap-1">
+                                        </TableCell>
+                                        <TableCell onClick={(e) => e.stopPropagation()}>
                                             {aceitaCategoria ? (
                                                 <SeletorCategoriaInline
                                                     categorias={categories}
@@ -1477,7 +1550,7 @@ export default function TransactionsPage() {
                                                         <button
                                                             type="button"
                                                             title={transaction.category_detail ? `${tituloCat} · Trocar categoria` : "Definir categoria"}
-                                                            className="inline-flex max-w-[148px] cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-fg-secondary transition-colors hover:border-border-strong hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                            className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-fg-secondary transition-colors hover:border-border-strong hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                             style={transaction.category_detail ? estiloPilulaCategoria(transaction.category_detail.color) : undefined}
                                                         >
                                                             {transaction.category_detail ? (
@@ -1494,7 +1567,7 @@ export default function TransactionsPage() {
                                             ) : transaction.category_detail ? (
                                                 <span
                                                     title={tituloCat}
-                                                    className="inline-flex max-w-[148px] items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-fg-secondary"
+                                                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-fg-secondary"
                                                     style={estiloPilulaCategoria(transaction.category_detail.color)}
                                                 >
                                                     <PontoDeCor cor={transaction.category_detail.color} />
@@ -1505,78 +1578,88 @@ export default function TransactionsPage() {
                                                     Geral
                                                 </span>
                                             )}
-                                            {/* IMPORT-46 */}
-                                            {transaction.category_suggested && <SeloDeSugerida />}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <ContaDoLancamento
-                                            transaction={transaction}
-                                            accounts={accounts}
-                                            className="text-sm text-fg-secondary"
-                                        />
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Valor valor={transaction.amount} direcao={direcaoDe(transaction.type)} />
-                                    </TableCell>
-                                    <TableCell className="pr-2">
-                                        {/* Ações da linha: acessíveis sem depender só de hover, destacando no foco/hover */}
-                                        <div className="flex items-center justify-end gap-0.5 opacity-75 transition-opacity duration-fast group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                                            {/* VINCULO-01 a VINCULO-04 */}
-                                            <AcoesDoVinculo
-                                                transacao={transaction}
-                                                liberado={vinculosLiberados}
-                                                onLancarRelacionado={lancarRelacionado}
-                                                onVincular={setTransacaoAVincular}
-                                                onAlterado={handleFormSuccess}
+                                        </TableCell>
+                                        <TableCell className="min-w-0">
+                                            <ContaDoLancamento
+                                                transaction={transaction}
+                                                accounts={accounts}
+                                                maxWidthClassName="max-w-full"
+                                                className="text-sm text-fg-secondary"
                                             />
-                                            {podeEfetivar && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-8 w-8 text-inflow"
-                                                    onClick={() => handleConfirm(transaction)}
-                                                    title="Efetivar lançamento"
-                                                    aria-label={`Efetivar ${transaction.description}`}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex items-center justify-end gap-1">
+                                                <Valor valor={transaction.amount} direcao={direcaoDe(transaction.type)} className="shrink-0" />
+                                                {podeEfetivar && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-7 w-7 shrink-0 text-inflow"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            handleConfirm(transaction)
+                                                        }}
+                                                        title="Efetivar lançamento"
+                                                        aria-label={`Efetivar ${transaction.description}`}
+                                                    >
+                                                        <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                                                    </Button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={isExpanded}
+                                                    aria-controls={`detalhe-lancamento-${transaction.id}`}
+                                                    aria-label={
+                                                        isExpanded
+                                                            ? `Ocultar detalhes de ${transaction.description}`
+                                                            : `Mostrar detalhes de ${transaction.description}`
+                                                    }
+                                                    onClick={(e) => {
+                                                        e.stopPropagation()
+                                                        alternarExpandir(transaction.id)
+                                                    }}
+                                                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                 >
-                                                    <CheckCircle aria-hidden="true" />
-                                                </Button>
-                                            )}
-                                            {podeDuplicar && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-8 w-8"
-                                                    onClick={() => duplicarLancamento(transaction)}
-                                                    aria-label={`Duplicar ${transaction.description}`}
-                                                    title="Duplicar para hoje"
-                                                >
-                                                    <Copy aria-hidden="true" />
-                                                </Button>
-                                            )}
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="h-8 w-8"
-                                                onClick={() => handleEdit(transaction)}
-                                                aria-label={`Editar ${transaction.description}`}
-                                                title="Editar"
-                                            >
-                                                <Edit aria-hidden="true" />
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="h-8 w-8 hover:text-outflow"
-                                                onClick={() => handleDelete(transaction)}
-                                                aria-label={`Excluir ${transaction.description}`}
-                                                title="Excluir"
-                                            >
-                                                <Trash aria-hidden="true" />
-                                            </Button>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
+                                                    <ChevronDown
+                                                        className={cn(
+                                                            "h-4 w-4 transition-transform duration-200",
+                                                            isExpanded && "rotate-180 text-foreground"
+                                                        )}
+                                                        aria-hidden="true"
+                                                    />
+                                                </button>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                    {isExpanded && (
+                                        <TableRow className="bg-surface/90 hover:bg-surface/90">
+                                            <TableCell colSpan={5} className="border-t border-border-subtle px-5 py-4">
+                                                <DetalheDoLancamento
+                                                    transaction={transaction}
+                                                    accounts={accounts}
+                                                    categories={categories}
+                                                    tipo={tipo}
+                                                    caminhoCategoria={tituloCat}
+                                                    aceitaCategoria={aceitaCategoria}
+                                                    catIdAtual={catIdAtual}
+                                                    podeEfetivar={podeEfetivar}
+                                                    podeDuplicar={podeDuplicar}
+                                                    vinculosLiberados={vinculosLiberados}
+                                                    onTrocarCategoria={(catId) => trocarCategoriaInline(transaction, catId)}
+                                                    onEfetivar={() => handleConfirm(transaction)}
+                                                    onDuplicar={() => duplicarLancamento(transaction)}
+                                                    onEditar={() => handleEdit(transaction)}
+                                                    onExcluir={() => handleDelete(transaction)}
+                                                    onLancarRelacionado={lancarRelacionado}
+                                                    onVincular={setTransacaoAVincular}
+                                                    onAbrirPrincipal={vinculosLiberados ? abrirPrincipal : undefined}
+                                                    onAlterado={handleFormSuccess}
+                                                />
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </Fragment>
                             )
                         })}
                     </Fragment>

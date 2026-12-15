@@ -247,4 +247,75 @@ describe("Filtros do Diário de Bordo", () => {
     expect(tagsRenderizadas.some((el) => el.parentElement?.style.backgroundColor.match(/ec4899|236,\s*72,\s*153/i))).toBe(true)
     expect(screen.getAllByText("Energia").length).toBeGreaterThan(0)
   })
+
+  it("usa tabela fixa de 5 colunas e expande/recolhe o detalhe completo ao clicar na linha", async () => {
+    const descLonga = "Pix enviado - Fundacao Universidade Federal Do Piaui - 06517387000134"
+    get.mockImplementation(((endpoint: string) => {
+      if (endpoint.startsWith("/transactions/")) {
+        return Promise.resolve({
+          data: {
+            count: 1,
+            total_pages: 1,
+            current_page: 1,
+            next: null,
+            previous: null,
+            results: [
+              {
+                id: "tx-exp",
+                description: descLonga,
+                amount: "180.00",
+                date: "2026-12-10",
+                created_at: "2026-12-10T14:25:00Z",
+                type: "EXPENSE",
+                status: "COMPLETED",
+                account: "acc-mp",
+                account_detail: CONTAS[0],
+                category: "energia",
+                category_detail: { id: "energia", name: "Energia", color: "#6366f1", icon: "Zap" },
+                tags_detail: [
+                  { id: "tag-lav", name: "lav", color: "#ec4899" },
+                  { id: "tag-casa", name: "moradia", color: "#0ea5e9" },
+                  { id: "tag-fixa", name: "fixa", color: "#10b981" },
+                ],
+              },
+            ],
+            day_totals: { "2026-12-10": "-180.00" },
+          },
+        })
+      }
+      return servidor(endpoint)
+    }) as typeof api.get)
+
+    render(<TransactionsPage />)
+
+    const tabela = await screen.findByRole("table")
+    expect(tabela).toHaveClass("table-fixed")
+    const cabecalhos = within(tabela).getAllByRole("columnheader")
+    expect(cabecalhos).toHaveLength(5)
+    expect(within(tabela).queryByRole("columnheader", { name: "Hora" })).not.toBeInTheDocument()
+    expect(within(tabela).queryByRole("columnheader", { name: "Tipo" })).not.toBeInTheDocument()
+    expect(within(tabela).queryByRole("button", { name: `Editar ${descLonga}` })).not.toBeInTheDocument()
+    expect(within(tabela).queryByRole("button", { name: `Excluir ${descLonga}` })).not.toBeInTheDocument()
+    // Na primeira visualização mostra até 2 tags + "+1"
+    expect(within(tabela).getByText("+1")).toBeInTheDocument()
+
+    const descNoDesktop = within(tabela).getByText(descLonga)
+    await userEvent.click(descNoDesktop.closest("tr")!)
+
+    const detalhe = await within(tabela).findByRole("region", { name: `Detalhes de ${descLonga}` })
+    expect(detalhe).toHaveTextContent(descLonga)
+    expect(detalhe).toHaveTextContent("Saída")
+    expect(detalhe).toHaveTextContent("Efetivada")
+    expect(detalhe).toHaveTextContent("10/12/2026")
+    expect(detalhe).toHaveTextContent("Casa › Energia")
+    expect(within(detalhe).getByText("fixa")).toBeInTheDocument()
+    expect(within(detalhe).getByRole("button", { name: `Editar ${descLonga}` })).toBeInTheDocument()
+    expect(within(detalhe).getByRole("button", { name: "Duplicar" })).toBeInTheDocument()
+    expect(within(detalhe).getByRole("button", { name: `Excluir ${descLonga}` })).toBeInTheDocument()
+
+    // Clicar novamente no botão de recolher oculta o detalhe
+    const botaoExpandir = within(tabela).getByRole("button", { name: `Ocultar detalhes de ${descLonga}` })
+    await userEvent.click(botaoExpandir)
+    expect(within(tabela).queryByRole("region", { name: `Detalhes de ${descLonga}` })).not.toBeInTheDocument()
+  })
 })
