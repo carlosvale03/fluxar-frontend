@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ChevronLeft, ChevronRight, Info, ListPlus, Lock, Pencil, PencilLine, Settings2, Shuffle, SlidersHorizontal } from "lucide-react"
+import { ChevronLeft, ChevronRight, Info, ListPlus, Lock, Pencil, PencilLine, Percent, Settings2, Shuffle, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
@@ -21,6 +21,7 @@ import { Etapa, EtapaEsperando } from "@/components/salario/Etapa"
 import { FluxoDoSalario } from "@/components/salario/FluxoDoSalario"
 import { GastoPlanejadoForm } from "@/components/salario/GastoPlanejadoForm"
 import { ETAPAS_DO_FLUXO, IndicadorDeEtapas, etapasDoFluxo } from "@/components/salario/IndicadorDeEtapas"
+import { ModalAjustarRegrasDosPotes } from "@/components/salario/ModalAjustarRegrasDosPotes"
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
 import { type EstadoSobMedida, PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { PotesDoMes, categoriasDoMes } from "@/components/salario/PotesDoMes"
@@ -142,6 +143,10 @@ export function GestaoDoSalario() {
   const [padroesAbertos, setPadroesAbertos] = useState(false)
   const [gastoAberto, setGastoAberto] = useState(false)
   const [gastoEmFoco, setGastoEmFoco] = useState<GastoPlanejado | null>(null)
+  const [ajustePotes, setAjustePotes] = useState<{ aberto: boolean; focoPoteId: string | null }>({
+    aberto: false,
+    focoPoteId: null,
+  })
 
   // Revisão e desfazer
   const [revisando, setRevisando] = useState<string | null>(null)
@@ -703,6 +708,15 @@ export function GestaoDoSalario() {
               acoes={
                 comMes && (
                   <>
+                    {comMes.editable && Boolean(plano?.parts?.length) && (
+                      <Button
+                        variant="outline"
+                        className="h-10 px-3"
+                        onClick={() => setAjustePotes({ aberto: true, focoPoteId: null })}
+                      >
+                        <Percent aria-hidden /> Ajustar divisão
+                      </Button>
+                    )}
                     <Button variant="ghost" className="h-10 px-3" onClick={() => setPadroesAbertos(true)}>
                       <SlidersHorizontal aria-hidden /> Médias de gasto
                     </Button>
@@ -725,6 +739,7 @@ export function GestaoDoSalario() {
                   onPlano={setPlanoDoMes}
                   onMudou={recarregarMes}
                   onAbrirGasto={abrirGasto}
+                  onAjustarRegra={(poteId) => setAjustePotes({ aberto: true, focoPoteId: poteId })}
                   onAvancarParaAplicacao={() => setEtapaManual(3)}
                 />
               ) : (
@@ -785,6 +800,22 @@ export function GestaoDoSalario() {
             gasto={gastoEmFoco}
             onPlano={setPlanoDoMes}
           />
+          {plano && (
+            <ModalAjustarRegrasDosPotes
+              aberto={ajustePotes.aberto}
+              onFechar={() => setAjustePotes({ aberto: false, focoPoteId: null })}
+              partesDoPlano={plano.parts}
+              salarioDoMes={comMes.total ?? salarioDoMes?.amount ?? null}
+              temDivisoesAtivas={comMes.has_active_divisions}
+              focoPoteId={ajustePotes.focoPoteId}
+              onSalvo={(salvo) => {
+                setPlano(salvo)
+                setPartesDoEditor(salvo.parts)
+                setVersaoDoEditor((v) => v + 1)
+                recarregarMes()
+              }}
+            />
+          )}
         </>
       )}
 

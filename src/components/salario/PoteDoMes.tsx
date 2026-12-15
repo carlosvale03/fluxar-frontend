@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
-import { AlertTriangle, ArrowRightLeft, ChevronDown, Eye, Landmark, Plus, TrendingUp } from "lucide-react"
+import { AlertTriangle, ArrowRightLeft, ChevronDown, Eye, Landmark, Pencil, Plus, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
@@ -66,6 +66,8 @@ interface PoteDoMesProps {
   poteComMaiorFolga?: { id: string; name: string; free: string } | null
   // Classes de saída marcadas no Vigia para destacar o pote e suas categorias
   classesVigiadas?: string[]
+  // Abre o ajuste de % ou valor fixo direto da etapa de Potes
+  onAjustarRegra?: (poteId: string) => void
 }
 
 function LogosDasContas({
@@ -307,6 +309,7 @@ function PoteVazio({
   comDivisao = false,
   contasBancarias,
   totalDoMesCentavos,
+  onAjustarRegra,
 }: Pick<
   PoteDoMesProps,
   | "parte"
@@ -322,6 +325,7 @@ function PoteVazio({
   | "comDivisao"
   | "contasBancarias"
   | "totalDoMesCentavos"
+  | "onAjustarRegra"
 >) {
   const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
   const contasVinculadas = contasDoPote(destino, parte.accounts)
@@ -352,11 +356,23 @@ function PoteVazio({
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           <span aria-hidden className={cn("h-3 w-3 shrink-0 rounded-full", corDaParte(indice))} />
           <h3 className="m-0 text-[15px] font-semibold">{parte.name}</h3>
-          {regra && (
-            <span className="rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[13px] text-fg-secondary tabular-nums">
-              {regra}
-            </span>
-          )}
+          {regra &&
+            (editavel && onAjustarRegra ? (
+              <button
+                type="button"
+                onClick={() => onAjustarRegra(parte.id)}
+                aria-label={`Ajustar divisão de ${parte.name}`}
+                title="Ajustar percentual ou valor"
+                className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[13px] text-fg-secondary tabular-nums transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span>{regra}</span>
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[13px] text-fg-secondary tabular-nums">
+                {regra}
+              </span>
+            ))}
           <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-2" />
           <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-fg-secondary">
             {contasVinculadas.length > 0 ? (
@@ -427,6 +443,7 @@ function PoteComCategorias({
   contasBancarias,
   poteComMaiorFolga,
   classesVigiadas = [],
+  onAjustarRegra,
 }: PoteDoMesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
@@ -647,6 +664,21 @@ function PoteComCategorias({
 
               <JaTransferido parte={parte} comDivisao={comDivisao} />
               <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
+
+              {editavel && onAjustarRegra && (
+                <div className="pt-0.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onAjustarRegra(parte.id)}
+                    className="h-8 px-2 text-[12.5px] font-medium text-fg-secondary hover:text-foreground"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ajustar % ou valor
+                  </Button>
+                </div>
+              )}
 
               {mediaHistorica && aderencia && (
                 <p className="text-[13px] text-fg-secondary tabular-nums">
