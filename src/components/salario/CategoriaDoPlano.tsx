@@ -346,7 +346,7 @@ export function CategoriaDoPlano({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 shrink-0 rounded-lg border border-transparent text-fg-secondary transition-colors hover:border-border hover:bg-elevated hover:text-fg data-[state=open]:border-border data-[state=open]:bg-elevated"
+                className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border border-transparent text-fg-secondary transition-colors hover:border-border hover:bg-elevated hover:text-fg data-[state=open]:border-border data-[state=open]:bg-elevated"
                 aria-label={`Ações de ${nome}`}
               >
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -388,7 +388,7 @@ export function CategoriaDoPlano({
                         setAberta((a) => !a)
                         setMenuAberto(false)
                       }}
-                      className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span
                         aria-hidden="true"
@@ -412,7 +412,7 @@ export function CategoriaDoPlano({
                         disabled={ocupado}
                         aria-label={textoMesPassado}
                         onClick={usarMesPassado}
-                        className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                       >
                         <span
                           aria-hidden="true"
@@ -435,7 +435,7 @@ export function CategoriaDoPlano({
                       <button
                         type="button"
                         onClick={() => setSubMenu("pote")}
-                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span className="flex min-w-0 flex-1 items-center gap-2.5">
                           <span
@@ -461,7 +461,7 @@ export function CategoriaDoPlano({
                       <button
                         type="button"
                         onClick={() => setSubMenu("conta")}
-                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span className="flex min-w-0 flex-1 items-center gap-2.5">
                           <span
@@ -494,7 +494,7 @@ export function CategoriaDoPlano({
                     <button
                       type="button"
                       onClick={() => setSubMenu("raiz")}
-                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Voltar</span>
@@ -521,7 +521,7 @@ export function CategoriaDoPlano({
                             aria-label={escolha.name}
                             onClick={() => void moverPote(escolha.id)}
                             className={cn(
-                              "flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
                               marcada && "bg-elevated/80 font-semibold",
                               escolha.id === null && "mt-1.5 border-t border-border-subtle pt-2 text-fg-secondary",
                             )}
@@ -568,7 +568,7 @@ export function CategoriaDoPlano({
                     <button
                       type="button"
                       onClick={() => setSubMenu("raiz")}
-                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Voltar</span>
@@ -590,7 +590,7 @@ export function CategoriaDoPlano({
                             aria-label={conta.name}
                             onClick={() => void trocarConta(conta.id)}
                             className={cn(
-                              "flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
                               marcada && "bg-elevated/80 font-semibold",
                             )}
                           >
