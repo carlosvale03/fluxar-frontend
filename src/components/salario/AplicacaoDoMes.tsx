@@ -2,20 +2,17 @@
 
 import { useState, type ReactNode } from "react"
 import { format } from "date-fns"
-import { CheckCircle2, Circle, CircleDot, Lock, Route, Split } from "lucide-react"
+import { ArrowRight, CheckCircle2, Circle, CircleDot, Info, Lock, Route } from "lucide-react"
 import { toast } from "sonner"
 
+import { PontoDaCor, corDaParte } from "@/components/salario/BarraDaDivisao"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { DivisoesRecentes } from "@/components/salario/DivisoesRecentes"
-import { aDividir } from "@/components/salario/IndicadorDeEtapas"
-import { EstadoDaDivisao } from "@/components/salario/TotalDoMes"
-import { lerData } from "@/lib/datas"
-import { formatarMoeda } from "@/lib/dinheiro"
+import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
-import type { DivisaoDoSalario, MesDoPlano, PlanoDoMes } from "@/types/salario"
+import type { MesDoPlano, PlanoDoMes } from "@/types/salario"
 
 // AD-066: só as categorias que estão em potes viram Rota
 export const SO_EM_POTES = "Só as categorias que estão em potes viram Rota."
@@ -67,7 +64,7 @@ export function AplicarNasRotas({
   return (
     <Popover open={aberta} onOpenChange={setAberta}>
       <PopoverTrigger asChild>
-        <Button variant={destaque ? "default" : "outline"} className="h-10 px-5">
+        <Button variant={destaque ? "default" : "outline"} className="h-10 cursor-pointer px-5">
           {rotulo}
         </Button>
       </PopoverTrigger>
@@ -75,10 +72,10 @@ export function AplicarNasRotas({
         <p className="text-[15px] font-semibold">{textoDaPrevia(previa)}</p>
         <p className="text-[14px] text-fg-secondary">{EXPLICACAO_DAS_ROTAS}</p>
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" className="h-10" onClick={() => setAberta(false)}>
+          <Button variant="ghost" className="h-10 cursor-pointer" onClick={() => setAberta(false)}>
             Cancelar
           </Button>
-          <Button variant="outline" className="h-10" loading={aplicando} onClick={aplicar}>
+          <Button variant="outline" className="h-10 cursor-pointer" loading={aplicando} onClick={aplicar}>
             Confirmar
           </Button>
         </div>
@@ -89,8 +86,6 @@ export function AplicarNasRotas({
 
 type EstadoDaAcao = "feita" | "a-fazer" | "esperando"
 
-// Uma linha de ação da etapa 4: o ícone e o texto do estado, o título, a
-// explicação e o botão (ou o selo) à direita
 function LinhaDeAcao({
   titulo,
   explicacao,
@@ -110,7 +105,7 @@ function LinhaDeAcao({
 }) {
   const IconeDoEstado = estado === "feita" ? CheckCircle2 : estado === "a-fazer" ? CircleDot : Circle
   return (
-    <section aria-label={titulo} data-acao-estado={estado} className="space-y-4 py-5 first:pt-0 last:pb-0">
+    <section aria-label={titulo} data-acao-estado={estado} className="space-y-4">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-elevated text-fg-secondary">
           {icone}
@@ -130,7 +125,7 @@ function LinhaDeAcao({
             {textoDoEstado}
           </p>
         </div>
-        {acao && <div className="flex w-full justify-end sm:w-auto sm:self-center">{acao}</div>}
+        {acao && <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto sm:self-center">{acao}</div>}
       </div>
       {children}
     </section>
@@ -145,17 +140,12 @@ interface AplicacaoDoMesProps {
   acabouDeAplicar: boolean
   reduzido: boolean
   onAplicado: () => void
-  // Abre a revisão da divisão da entrada
-  onDividir: (entradaId: string) => void
-  divisoes: DivisaoDoSalario[] | null
-  onDesfazer: (divisao: DivisaoDoSalario) => void
+  onIrParaTransacoes?: () => void
 }
 
-// Fluxo da Partilha, etapa 4: as duas ações do mês, nesta ordem, cada uma
-// com o estado dela. (a) O previsto vira o limite das Rotas (AD-058). (b) O
-// dinheiro de cada entrada vai para as contas dos potes pela revisão da
-// divisão, que desconta o que já saiu (AD-057); as divisões feitas ficam
-// listadas com "Desfazer" enquanto vale o prazo (AD-064).
+// Fluxo da Partilha, etapa 4: aplica ou atualiza os limites nas Rotas (AD-058)
+// sem criar transações financeiras agora. Depois de aplicar, o usuário vai para
+// a etapa 5 (Transações) para revisar e decidir sobre as transferências.
 export function AplicacaoDoMes({
   plano,
   mes,
@@ -163,18 +153,11 @@ export function AplicacaoDoMes({
   acabouDeAplicar,
   reduzido,
   onAplicado,
-  onDividir,
-  divisoes,
-  onDesfazer,
+  onIrParaTransacoes,
 }: AplicacaoDoMesProps) {
   const previa = plano.apply_preview ?? { create: 0, update: 0 }
   const pendentesRotas = plano.applied ? previa.create : previa.create + previa.update
   const precisaAtualizar = plano.applied && plano.editable && previa.create > 0
-  const entradas = plano.incomes ?? []
-  const pendentes = entradas.filter(aDividir)
-  // AD-066: a entrada que já está numa conta do pote dela aparece como "Já
-  // está em {pote}", sem "Dividir"
-  const divisiveis = entradas.filter((e) => e.division || e.can_divide || e.state === "ja_no_pote")
 
   const estadoDasRotas: EstadoDaAcao = !plano.editable
     ? plano.applied
@@ -193,19 +176,15 @@ export function AplicacaoDoMes({
         ? textoDaPrevia(previa)
         : "Mês passado: só leitura."
 
-  const estadoDoDinheiro: EstadoDaAcao = !divisiveis.length ? "esperando" : pendentes.length ? "a-fazer" : "feita"
-  const textoDoDinheiro = !entradas.length
-    ? "Escolha as entradas na etapa 2 para dividir o dinheiro delas."
-    : !divisiveis.length
-      ? "Nenhuma entrada do mês pode ser dividida agora."
-      : pendentes.length
-        ? `${pendentes.length} ${pendentes.length === 1 ? "entrada a dividir" : "entradas a dividir"}`
-        : divisiveis.every((e) => e.division)
-          ? "Todas as entradas foram divididas."
-          : "Nada a dividir: as entradas que faltam já estão nos potes."
+  const potesComRotas = (plano.parts ?? [])
+    .map((pote, indice) => {
+      const categoriasAtivas = pote.categories.filter((c) => paraCentavos(c.forecast) > 0)
+      return { pote, indice, quantidade: categoriasAtivas.length }
+    })
+    .filter(({ quantidade }) => quantidade > 0)
 
   return (
-    <div className="divide-y divide-border-subtle">
+    <div className="space-y-4">
       <LinhaDeAcao
         titulo="Limites nas Rotas"
         explicacao={EXPLICACAO_DAS_ROTAS}
@@ -223,16 +202,29 @@ export function AplicacaoDoMes({
               rotulo={`Atualizar Rotas (${pendentesRotas})`}
             />
           ) : plano.applied ? (
-            <p
-              role="status"
-              className={cn(
-                "inline-flex min-h-10 items-center gap-2 rounded-md border border-inflow/60 px-4 text-[14px] font-semibold text-inflow",
-                acabouDeAplicar && !reduzido && "animate-az-done",
+            <>
+              <p
+                role="status"
+                className={cn(
+                  "inline-flex min-h-10 items-center gap-2 rounded-md border border-inflow/60 px-4 text-[14px] font-semibold text-inflow",
+                  acabouDeAplicar && !reduzido && "animate-az-done",
+                )}
+              >
+                <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0" />
+                Aplicado
+              </p>
+              {onIrParaTransacoes && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 cursor-pointer px-4"
+                  onClick={onIrParaTransacoes}
+                >
+                  Ver transações sugeridas
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
               )}
-            >
-              <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0" />
-              Aplicado
-            </p>
+            </>
           ) : plano.editable ? (
             <AplicarNasRotas plano={plano} mes={mes} onPlano={onPlano} onAplicado={onAplicado} destaque />
           ) : (
@@ -241,52 +233,40 @@ export function AplicacaoDoMes({
             </p>
           )
         }
-      />
-
-      <LinhaDeAcao
-        titulo="Dinheiro nos potes"
-        explicacao="Transfere para a primeira conta de cada pote o valor dele, descontando o que já saiu da conta da entrada desde que ela caiu."
-        estado={estadoDoDinheiro}
-        textoDoEstado={textoDoDinheiro}
-        icone={<Split className="h-5 w-5" />}
       >
-        {divisiveis.length > 0 && (
-          <ul aria-label="Entradas para dividir" className="divide-y divide-border-subtle border-y border-border-subtle sm:ml-14">
-            {divisiveis.map((entrada) => (
+        {potesComRotas.length > 0 && (
+          <ul
+            aria-label="Resumo das Rotas por pote"
+            className="grid grid-cols-1 gap-2 sm:ml-14 sm:grid-cols-2"
+          >
+            {potesComRotas.map(({ pote, indice, quantidade }) => (
               <li
-                key={entrada.id}
-                aria-label={entrada.description}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"
+                key={pote.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface/60 px-3.5 py-2.5"
               >
-                <span className="flex min-w-0 flex-1 basis-48 flex-col">
-                  <span className="text-[15px] font-semibold [overflow-wrap:anywhere]">{entrada.description}</span>
-                  <span className="text-[14px] text-fg-secondary tabular-nums">
-                    {format(lerData(entrada.date), "dd/MM")}
-                    {entrada.account_name && ` · ${entrada.account_name}`}
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <PontoDaCor className={corDaParte(indice)} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-semibold text-foreground">{pote.name}</span>
+                    <span className="block text-[12px] text-fg-secondary">
+                      {quantidade} {quantidade === 1 ? "categoria" : "categorias"}
+                    </span>
                   </span>
                 </span>
-                <span className="font-mono text-[15px] font-medium tabular-nums">{formatarMoeda(entrada.amount)}</span>
-                <span className="ml-auto flex justify-end sm:min-w-[9.5rem]">
-                  {aDividir(entrada) ? (
-                    <Button
-                      variant="outline"
-                      className="h-10 px-4"
-                      aria-label={`Dividir ${entrada.description}`}
-                      onClick={() => onDividir(entrada.id)}
-                    >
-                      Dividir
-                    </Button>
-                  ) : (
-                    <EstadoDaDivisao entrada={entrada} />
-                  )}
+                <span className="shrink-0 font-mono text-[13.5px] font-medium text-foreground tabular-nums">
+                  {formatarMoeda(pote.forecast_total)}
                 </span>
               </li>
             ))}
           </ul>
         )}
-        <div className="sm:ml-14">
-          <DivisoesRecentes divisoes={divisoes} onDesfazer={onDesfazer} />
-        </div>
+
+        <p className="flex items-start gap-2 rounded-xl bg-surface/70 px-3.5 py-2.5 text-[13px] text-fg-secondary sm:ml-14">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-fg-muted" aria-hidden="true" />
+          <span>
+            Aplicar cria apenas os limites nas Rotas. Nenhuma transação será criada agora: no próximo passo você revisa e decide se quer registrar as transferências.
+          </span>
+        </p>
       </LinhaDeAcao>
     </div>
   )
