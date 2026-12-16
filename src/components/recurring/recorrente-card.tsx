@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowUpRight, Bell, Check, CreditCard, Edit, Pause, Play, Repeat, Trash2, Zap } from "lucide-react"
+import { ArrowUpRight, Bell, Check, CreditCard, Edit, Pause, Play, Repeat, Trash2, Undo2, Zap } from "lucide-react"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { MarcadorTag } from "@/components/tags/marcador-tag"
@@ -22,10 +22,12 @@ interface RecorrenteCardProps {
   efetivando?: boolean
   alternando?: boolean
   gerando?: boolean
+  cancelandoPendente?: boolean
   onEdit: (recurring: RecurringItem) => void
   onDelete: (recurring: RecurringItem) => void
   onToggle: (recurring: RecurringItem) => void
   onEfetivarPendente?: (transactionId: string, recurring: RecurringItem) => void
+  onCancelarPendente?: (transactionId: string, recurring: RecurringItem) => void
   onGerarAgora?: (recurring: RecurringItem) => void
 }
 
@@ -82,10 +84,12 @@ export function RecorrenteCard({
   efetivando = false,
   alternando = false,
   gerando = false,
+  cancelandoPendente = false,
   onEdit,
   onDelete,
   onToggle,
   onEfetivarPendente,
+  onCancelarPendente,
   onGerarAgora,
 }: RecorrenteCardProps) {
   const ehEntrada = recurring.type === "INCOME"
@@ -315,8 +319,8 @@ export function RecorrenteCard({
 
         {/* Bloco de ciclo e automação */}
         {pendente ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-gold/35 bg-elevated/65 px-3 py-2">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/35 bg-elevated/65 px-3 py-2">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-foreground">
                 Pendente gerado para {lerData(pendente.date).toLocaleDateString("pt-BR")}
               </p>
@@ -324,23 +328,43 @@ export function RecorrenteCard({
                 Aguardando confirmação no caixa
               </p>
             </div>
-            {onEfetivarPendente && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={efetivando}
-                aria-label={`Efetivar ${recurring.description}`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onEfetivarPendente(pendente.id, recurring)
-                }}
-                className="h-7 shrink-0 cursor-pointer gap-1 border-gold/40 bg-card px-2.5 text-xs hover:bg-gold/10"
-              >
-                <Check className="h-3.5 w-3.5 text-inflow" aria-hidden="true" />
-                Efetivar
-              </Button>
-            )}
+            <div className="flex shrink-0 items-center gap-1">
+              {onCancelarPendente && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={cancelandoPendente || efetivando}
+                  aria-label={`Desfazer pendente de ${recurring.description}`}
+                  title="Cancelar este lançamento pendente e restaurar o ciclo"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onCancelarPendente(pendente.id, recurring)
+                  }}
+                  className="h-7 cursor-pointer gap-1 px-2 text-xs text-fg-secondary hover:bg-surface hover:text-outflow"
+                >
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Desfazer
+                </Button>
+              )}
+              {onEfetivarPendente && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={efetivando || cancelandoPendente}
+                  aria-label={`Efetivar ${recurring.description}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onEfetivarPendente(pendente.id, recurring)
+                  }}
+                  className="h-7 cursor-pointer gap-1 border-gold/40 bg-card px-2.5 text-xs hover:bg-gold/10"
+                >
+                  <Check className="h-3.5 w-3.5 text-inflow" aria-hidden="true" />
+                  Efetivar
+                </Button>
+              )}
+            </div>
           </div>
         ) : !pausada && dataGeracao ? (
           <div className="space-y-2 rounded-xl border border-border-subtle bg-surface/70 px-3 py-2.5">

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Layers, LayoutGrid, Plus, Repeat, Trash2 } from "lucide-react"
+import { Layers, LayoutGrid, Plus, Repeat, Trash2, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
@@ -23,7 +23,8 @@ import { Paginacao } from "@/components/ui/paginacao"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Valor } from "@/components/ui/valor"
 import { usePlan } from "@/hooks/use-plan"
-import { deCentavos, paraCentavos } from "@/lib/dinheiro"
+import { lerData } from "@/lib/datas"
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { accountsService } from "@/services/accounts"
@@ -53,10 +54,12 @@ export default function RecurringTransactionsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedSeries, setSelectedSeries] = useState<RecurringItem | null>(null)
   const [seriesToDelete, setSeriesToDelete] = useState<RecurringItem | null>(null)
+  const [seriesToAnticipate, setSeriesToAnticipate] = useState<RecurringItem | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [efetivandoId, setEfetivandoId] = useState<string | null>(null)
   const [alternandoId, setAlternandoId] = useState<string | null>(null)
   const [gerandoId, setGerandoId] = useState<string | null>(null)
+  const [cancelandoPendenteId, setCancelandoPendenteId] = useState<string | null>(null)
 
   const [filtro, setFiltro] = useState<FiltroRecorrente>("ALL")
   const [modoVisao, setModoVisao] = useState<"agrupado" | "grade">("agrupado")
@@ -167,11 +170,14 @@ export default function RecurringTransactionsPage() {
     }
   }
 
-  const handleGerarAgora = async (item: RecurringItem) => {
+  const confirmarAntecipacao = async () => {
+    if (!seriesToAnticipate) return
+    const item = seriesToAnticipate
     setGerandoId(item.id)
     try {
       await recurringService.generateNow(item.id)
       toast.success("Próximo lançamento gerado como pendente.")
+      setSeriesToAnticipate(null)
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
       }
@@ -180,6 +186,22 @@ export default function RecurringTransactionsPage() {
       tratarErro(error, { mensagemPadrao: "Não foi possível antecipar o lançamento." })
     } finally {
       setGerandoId(null)
+    }
+  }
+
+  const handleCancelarPendente = async (transactionId: string, item: RecurringItem) => {
+    setCancelandoPendenteId(transactionId)
+    try {
+      await recurringService.cancelPending(item.id, transactionId)
+      toast.success("Lançamento pendente desfeito.")
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+      }
+      void fetchSeries()
+    } catch (error) {
+      tratarErro(error, { mensagemPadrao: "Não foi possível desfazer o lançamento pendente." })
+    } finally {
+      setCancelandoPendenteId(null)
     }
   }
 
@@ -399,11 +421,13 @@ export default function RecurringTransactionsPage() {
                         efetivando={efetivandoId === item.next_pending_transaction?.id}
                         alternando={alternandoId === item.id}
                         gerando={gerandoId === item.id}
+                        cancelandoPendente={cancelandoPendenteId === item.next_pending_transaction?.id}
                         onEdit={handleEdit}
                         onDelete={setSeriesToDelete}
                         onToggle={handleToggle}
                         onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
-                        onGerarAgora={(serie) => void handleGerarAgora(serie)}
+                        onCancelarPendente={(txId, serie) => void handleCancelarPendente(txId, serie)}
+                        onGerarAgora={setSeriesToAnticipate}
                       />
                     ))}
                   </div>
@@ -420,11 +444,13 @@ export default function RecurringTransactionsPage() {
                   efetivando={efetivandoId === item.next_pending_transaction?.id}
                   alternando={alternandoId === item.id}
                   gerando={gerandoId === item.id}
+                  cancelandoPendente={cancelandoPendenteId === item.next_pending_transaction?.id}
                   onEdit={handleEdit}
                   onDelete={setSeriesToDelete}
                   onToggle={handleToggle}
                   onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
-                  onGerarAgora={(serie) => void handleGerarAgora(serie)}
+                  onCancelarPendente={(txId, serie) => void handleCancelarPendente(txId, serie)}
+                  onGerarAgora={setSeriesToAnticipate}
                 />
               ))}
             </div>
@@ -455,6 +481,72 @@ export default function RecurringTransactionsPage() {
         initialData={selectedSeries}
         accounts={accounts}
       />
+
+      <Dialog
+        open={seriesToAnticipate !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto && gerandoId === null) setSeriesToAnticipate(null)
+        }}
+      >
+        <DialogContent size="sm" layout="formulario" className="bg-card text-card-foreground">
+          <DialogHeader>
+            <DialogTitle>
+              {seriesToAnticipate?.description
+                ? `Antecipar "${seriesToAnticipate.description}"?`
+                : "Antecipar próximo lançamento?"}
+            </DialogTitle>
+            <DialogDescription>
+              Veja o que acontece ao gerar agora em vez de esperar o aviso automático perto do vencimento:
+            </DialogDescription>
+          </DialogHeader>
+
+          {seriesToAnticipate && (
+            <ul className="space-y-2 rounded-xl border border-border-subtle bg-surface p-3.5 text-xs leading-relaxed text-fg-secondary">
+              <li>
+                <strong className="text-foreground">1. Cria um lançamento pendente</strong> de{" "}
+                <span className="font-mono font-medium text-foreground">
+                  {formatarMoeda(seriesToAnticipate.amount)}
+                </span>{" "}
+                para{" "}
+                <span className="font-mono font-medium text-foreground">
+                  {seriesToAnticipate.next_due_date
+                    ? lerData(seriesToAnticipate.next_due_date).toLocaleDateString("pt-BR")
+                    : "a próxima data"}
+                </span>
+                . O saldo da conta só muda quando você efetivar.
+              </li>
+              <li>
+                <strong className="text-foreground">2. Avança o ciclo da regra</strong> para a
+                data seguinte do calendário, evitando duplicar perto do vencimento.
+              </li>
+              <li>
+                <strong className="text-foreground">3. Reversível enquanto pendente:</strong> se
+                mudar de ideia, basta clicar em <strong className="text-foreground">Desfazer</strong>{" "}
+                no próprio card para cancelar esse pendente e restaurar o ciclo.
+              </li>
+            </ul>
+          )}
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setSeriesToAnticipate(null)}
+              disabled={gerandoId !== null}
+              className="cursor-pointer"
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => void confirmarAntecipacao()}
+              loading={gerandoId !== null}
+              className="cursor-pointer"
+            >
+              <Zap aria-hidden="true" />
+              Confirmar antecipação
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={seriesToDelete !== null}

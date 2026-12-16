@@ -53,4 +53,11 @@ export const recurringService = {
     )
     return response.data
   },
+
+  cancelPending: async (id: string, transactionId?: string): Promise<RecurringItem> => {
+    const response = await api.post<RecurringItem>(`/recurring/${id}/cancel-pending/`, {
+      ...(transactionId ? { transaction_id: transactionId } : {}),
+    })
+    return response.data
+  },
 }

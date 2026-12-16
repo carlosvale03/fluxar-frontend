@@ -188,6 +188,14 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pausar HBO" }))
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/recurring/rec-1/toggle/"))
 
+    // Desfazer lançamento pendente direto do card
+    await userEvent.click(screen.getByRole("button", { name: "Desfazer pendente de HBO" }))
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith("/recurring/rec-1/cancel-pending/", {
+        transaction_id: "tx-pendente-1",
+      })
+    )
+
     // Efetivar lançamento pendente direto do card
     await userEvent.click(screen.getByRole("button", { name: "Efetivar HBO" }))
     await waitFor(() =>
@@ -322,7 +330,14 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
     expect(screen.queryByText(/das saídas fixas do grupo/)).not.toBeInTheDocument()
     expect(screen.getByText(/Regra pausada\. Novos lançamentos não serão gerados\./)).toBeInTheDocument()
 
+    // Clicar em Antecipar NÃO dispara POST imediato; abre confirmação explicando os efeitos
     await userEvent.click(screen.getByRole("button", { name: "Antecipar HBO" }))
+    expect(mockPost).not.toHaveBeenCalledWith("/recurring/rec-1/generate-now/")
+    expect(await screen.findByText(/Veja o que acontece ao gerar agora/i)).toBeInTheDocument()
+    expect(screen.getByText(/Cria um lançamento pendente/i)).toBeInTheDocument()
+    expect(screen.getByText(/Reversível enquanto pendente:/i)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar antecipação" }))
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/recurring/rec-1/generate-now/"))
   })
 })
