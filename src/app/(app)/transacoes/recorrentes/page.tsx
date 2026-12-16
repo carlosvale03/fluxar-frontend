@@ -56,6 +56,7 @@ export default function RecurringTransactionsPage() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [efetivandoId, setEfetivandoId] = useState<string | null>(null)
   const [alternandoId, setAlternandoId] = useState<string | null>(null)
+  const [gerandoId, setGerandoId] = useState<string | null>(null)
 
   const [filtro, setFiltro] = useState<FiltroRecorrente>("ALL")
   const [modoVisao, setModoVisao] = useState<"agrupado" | "grade">("agrupado")
@@ -166,6 +167,22 @@ export default function RecurringTransactionsPage() {
     }
   }
 
+  const handleGerarAgora = async (item: RecurringItem) => {
+    setGerandoId(item.id)
+    try {
+      await recurringService.generateNow(item.id)
+      toast.success("Próximo lançamento gerado como pendente.")
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+      }
+      void fetchSeries()
+    } catch (error) {
+      tratarErro(error, { mensagemPadrao: "Não foi possível antecipar o lançamento." })
+    } finally {
+      setGerandoId(null)
+    }
+  }
+
   const confirmarExclusao = async () => {
     if (!seriesToDelete) return
     setIsDeleting(true)
@@ -217,16 +234,6 @@ export default function RecurringTransactionsPage() {
       })
     }
     return lista
-  }, [series])
-
-  const totaisGrade = useMemo(() => {
-    const somaEntradas = series
-      .filter((s) => s.type === "INCOME" && s.is_active)
-      .reduce((acc, s) => acc + pesoMensalCentavos(s), 0)
-    const somaSaidas = series
-      .filter((s) => s.type !== "INCOME" && s.is_active)
-      .reduce((acc, s) => acc + pesoMensalCentavos(s), 0)
-    return { somaEntradas, somaSaidas }
   }, [series])
 
   return (
@@ -384,53 +391,42 @@ export default function RecurringTransactionsPage() {
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {grupo.itens.map((item) => {
-                      const peso = pesoMensalCentavos(item)
-                      const participacao =
-                        item.is_active && grupo.subtotalMensalCentavos > 0
-                          ? (peso / grupo.subtotalMensalCentavos) * 100
-                          : 0
-                      return (
-                        <RecorrenteCard
-                          key={item.id}
-                          recurring={item}
-                          accounts={accounts}
-                          participacaoPercentual={participacao}
-                          efetivando={efetivandoId === item.next_pending_transaction?.id}
-                          alternando={alternandoId === item.id}
-                          onEdit={handleEdit}
-                          onDelete={setSeriesToDelete}
-                          onToggle={handleToggle}
-                          onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
-                        />
-                      )
-                    })}
+                    {grupo.itens.map((item) => (
+                      <RecorrenteCard
+                        key={item.id}
+                        recurring={item}
+                        accounts={accounts}
+                        efetivando={efetivandoId === item.next_pending_transaction?.id}
+                        alternando={alternandoId === item.id}
+                        gerando={gerandoId === item.id}
+                        onEdit={handleEdit}
+                        onDelete={setSeriesToDelete}
+                        onToggle={handleToggle}
+                        onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
+                        onGerarAgora={(serie) => void handleGerarAgora(serie)}
+                      />
+                    ))}
                   </div>
                 </section>
               ))}
             </div>
           ) : (
             <div className="grid gap-4 pb-6 md:grid-cols-2 lg:grid-cols-3">
-              {series.map((item) => {
-                const base =
-                  item.type === "INCOME" ? totaisGrade.somaEntradas : totaisGrade.somaSaidas
-                const participacao =
-                  item.is_active && base > 0 ? (pesoMensalCentavos(item) / base) * 100 : 0
-                return (
-                  <RecorrenteCard
-                    key={item.id}
-                    recurring={item}
-                    accounts={accounts}
-                    participacaoPercentual={participacao}
-                    efetivando={efetivandoId === item.next_pending_transaction?.id}
-                    alternando={alternandoId === item.id}
-                    onEdit={handleEdit}
-                    onDelete={setSeriesToDelete}
-                    onToggle={handleToggle}
-                    onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
-                  />
-                )
-              })}
+              {series.map((item) => (
+                <RecorrenteCard
+                  key={item.id}
+                  recurring={item}
+                  accounts={accounts}
+                  efetivando={efetivandoId === item.next_pending_transaction?.id}
+                  alternando={alternandoId === item.id}
+                  gerando={gerandoId === item.id}
+                  onEdit={handleEdit}
+                  onDelete={setSeriesToDelete}
+                  onToggle={handleToggle}
+                  onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
+                  onGerarAgora={(serie) => void handleGerarAgora(serie)}
+                />
+              ))}
             </div>
           )}
 

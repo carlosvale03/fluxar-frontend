@@ -109,6 +109,7 @@ const SERIE_PAUSADA = {
   description: "Academia",
   amount: "120.00",
   is_active: false,
+  last_processed: null,
   next_due_date: null,
   generated_count: 0,
   pending_count: 0,
@@ -286,5 +287,42 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
       ativoPrincipal: null,
       ativoMais: "/cartoes",
     })
+  })
+
+  it("card ativo sem pendente mostra previsão de geração, histórico, sem barra antiga e antecipa ciclo", async () => {
+    const serieSemPendente = {
+      ...SERIE_HBO,
+      next_pending_transaction: null,
+      pending_count: 0,
+    }
+    mockGet.mockImplementation(((url: string) => {
+      if (url === "/recurring/") {
+        return Promise.resolve({
+          data: {
+            count: 2,
+            total_pages: 1,
+            current_page: 1,
+            next: null,
+            previous: null,
+            results: [serieSemPendente, SERIE_PAUSADA],
+            summary: RESUMO,
+          },
+        })
+      }
+      if (url === "/accounts/") return Promise.resolve({ data: [CONTA_INTER] })
+      if (url === "/categories/") return Promise.resolve({ data: [] })
+      if (url === "/tags/") return Promise.resolve({ data: [] })
+      return Promise.resolve({ data: [] })
+    }) as typeof api.get)
+
+    render(<RecurringTransactionsPage />)
+
+    expect(await screen.findByText(/Gera pendente em 11\/01 e avisa no sino/)).toBeInTheDocument()
+    expect(screen.getByText(/Último em 16\/12\/2026 · 1 lançamento/)).toBeInTheDocument()
+    expect(screen.queryByText(/das saídas fixas do grupo/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Regra pausada\. Novos lançamentos não serão gerados\./)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Antecipar HBO" }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/recurring/rec-1/generate-now/"))
   })
 })

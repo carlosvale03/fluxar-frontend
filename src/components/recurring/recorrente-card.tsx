@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowUpRight, Check, CreditCard, Edit, Pause, Play, Repeat, Trash2 } from "lucide-react"
+import { ArrowUpRight, Bell, Check, CreditCard, Edit, Pause, Play, Repeat, Trash2, Zap } from "lucide-react"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { MarcadorTag } from "@/components/tags/marcador-tag"
@@ -10,21 +10,23 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Valor } from "@/components/ui/valor"
 import { lerData } from "@/lib/datas"
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { resolverInstituicao } from "@/lib/instituicoes"
 import { cn } from "@/lib/utils"
 import type { Account } from "@/types/accounts"
-import type { RecurringItem } from "@/types/recurring"
+import type { RecurringFrequency, RecurringItem } from "@/types/recurring"
 
 interface RecorrenteCardProps {
   recurring: RecurringItem
   accounts: Account[]
-  participacaoPercentual?: number
   efetivando?: boolean
   alternando?: boolean
+  gerando?: boolean
   onEdit: (recurring: RecurringItem) => void
   onDelete: (recurring: RecurringItem) => void
   onToggle: (recurring: RecurringItem) => void
   onEfetivarPendente?: (transactionId: string, recurring: RecurringItem) => void
+  onGerarAgora?: (recurring: RecurringItem) => void
 }
 
 const ROTULOS_FREQUENCIA: Record<string, string> = {
@@ -34,20 +36,57 @@ const ROTULOS_FREQUENCIA: Record<string, string> = {
   YEARLY: "Anual",
 }
 
+const ROTULOS_VALOR_FREQUENCIA: Record<string, string> = {
+  DAILY: "Valor diário",
+  WEEKLY: "Valor semanal",
+  MONTHLY: "Valor mensal",
+  YEARLY: "Valor anual",
+}
+
+const ANTECEDENCIA_DIAS: Record<RecurringFrequency, number> = {
+  DAILY: 0,
+  WEEKLY: 2,
+  MONTHLY: 5,
+  YEARLY: 7,
+}
+
+const MS_DIA = 86_400_000
+
 export function rotuloFrequencia(freq?: string): string {
   return (freq && ROTULOS_FREQUENCIA[freq]) || freq || "Recorrente"
+}
+
+function semHora(data: Date): Date {
+  return new Date(data.getFullYear(), data.getMonth(), data.getDate())
+}
+
+function equivalenteMensalCentavos(amount: string, frequency: RecurringFrequency): number {
+  const bruto = Math.abs(paraCentavos(amount))
+  if (frequency === "YEARLY") return Math.round(bruto / 12)
+  if (frequency === "WEEKLY") return Math.round((bruto * 52) / 12)
+  if (frequency === "DAILY") return Math.round(bruto * 30)
+  return bruto
+}
+
+function textoContagemRegressiva(proxima: Date, hoje: Date): string {
+  const diff = Math.round((proxima.getTime() - hoje.getTime()) / MS_DIA)
+  if (diff === 0) return "vence hoje"
+  if (diff === 1) return "amanhã"
+  if (diff > 1) return `em ${diff} dias`
+  return "atrasado"
 }
 
 export function RecorrenteCard({
   recurring,
   accounts,
-  participacaoPercentual,
   efetivando = false,
   alternando = false,
+  gerando = false,
   onEdit,
   onDelete,
   onToggle,
   onEfetivarPendente,
+  onGerarAgora,
 }: RecorrenteCardProps) {
   const ehEntrada = recurring.type === "INCOME"
   const pausada = !recurring.is_active
@@ -73,18 +112,55 @@ export function RecorrenteCard({
     corConta ||
     (ehEntrada ? "var(--az-inflow)" : "var(--az-outflow)")
 
-  const percentualBarra =
-    !pausada && typeof participacaoPercentual === "number" && participacaoPercentual > 0
-      ? Math.min(100, Math.max(4, Math.round(participacaoPercentual)))
-      : 0
-
+  const hoje = semHora(new Date())
+  const proximaData = !pausada && recurring.next_due_date ? semHora(lerData(recurring.next_due_date)) : null
   const proximoTexto = pausada
     ? "Pausada"
-    : recurring.next_due_date
-      ? lerData(recurring.next_due_date).toLocaleDateString("pt-BR")
+    : proximaData
+      ? proximaData.toLocaleDateString("pt-BR")
       : "Encerrada"
 
+  const contagemTexto = proximaData ? textoContagemRegressiva(proximaData, hoje) : null
   const pendente = recurring.next_pending_transaction
+
+  const antecedencia = ANTECEDENCIA_DIAS[recurring.frequency] ?? 5
+  const dataGeracao = proximaData
+    ? new Date(proximaData.getFullYear(), proximaData.getMonth(), proximaData.getDate() - antecedencia)
+    : null
+  const prontaParaGerar = dataGeracao !== null && dataGeracao.getTime() <= hoje.getTime()
+
+  const ultimoProcessado = recurring.last_processed ? semHora(lerData(recurring.last_processed)) : null
+  const progressoCiclo = (() => {
+    if (!ultimoProcessado || !proximaData) return null
+    if (ultimoProcessado.getTime() >= proximaData.getTime()) return null
+    const totalDias = Math.max(1, Math.round((proximaData.getTime() - ultimoProcessado.getTime()) / MS_DIA))
+    const decorridos = Math.max(0, Math.round((hoje.getTime() - ultimoProcessado.getTime()) / MS_DIA))
+    return Math.min(100, Math.max(6, Math.round((decorridos / totalDias) * 100)))
+  })()
+
+  const rotuloValor = ROTULOS_VALOR_FREQUENCIA[recurring.frequency] ?? "Valor"
+  const eqMensal =
+    recurring.frequency !== "MONTHLY"
+      ? formatarMoeda(deCentavos(equivalenteMensalCentavos(recurring.amount, recurring.frequency)))
+      : null
+
+  const linhaHistorico = (() => {
+    const partes: string[] = []
+    if (ultimoProcessado) {
+      partes.push(`Último em ${ultimoProcessado.toLocaleDateString("pt-BR")}`)
+    }
+    if (recurring.generated_count > 0) {
+      partes.push(
+        `${recurring.generated_count} ${recurring.generated_count === 1 ? "lançamento" : "lançamentos"}`
+      )
+    } else if (!ultimoProcessado) {
+      partes.push("Aguardando 1º vencimento")
+    }
+    if (recurring.end_date) {
+      partes.push(`Até ${lerData(recurring.end_date).toLocaleDateString("pt-BR")}`)
+    }
+    return partes.join(" · ")
+  })()
 
   return (
     <Card
@@ -126,9 +202,16 @@ export function RecorrenteCard({
                 <Repeat className="h-3 w-3" aria-hidden="true" />
                 {rotuloFrequencia(recurring.frequency)}
               </Badge>
-              <Badge variant={pausada ? "warning" : "outline"} className="text-[11px]">
-                {pausada ? "Pausada" : "Ativa"}
-              </Badge>
+              {pausada ? (
+                <Badge variant="warning" className="text-[11px]">
+                  Pausada
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="gap-1.5 text-[11px]">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-inflow" />
+                  Ativa
+                </Badge>
+              )}
               {recurring.category_detail && (
                 <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-border-subtle bg-surface/80 px-2 py-0.5 text-[11px] text-fg-secondary">
                   <span
@@ -200,30 +283,39 @@ export function RecorrenteCard({
 
       {/* Corpo */}
       <div className="flex flex-1 flex-col gap-3.5 px-5 pb-4 pt-2">
-        <div className="flex items-end justify-between gap-3">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="label mb-1 text-muted-foreground">Valor</p>
+            <p className="label mb-1 text-muted-foreground">{rotuloValor}</p>
             <Valor
               valor={recurring.amount}
               direcao={ehEntrada ? "entrada" : "saida"}
               tamanho="l"
             />
+            {eqMensal && (
+              <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                ≈ {eqMensal}/mês
+              </p>
+            )}
           </div>
           <div className="text-right">
             <p className="label mb-1 text-muted-foreground">Próximo lançamento</p>
             <span
               className={cn(
-                "font-mono text-sm font-medium tabular-nums",
+                "block font-mono text-sm font-medium tabular-nums",
                 pausada ? "text-muted-foreground" : "text-foreground"
               )}
             >
               {proximoTexto}
             </span>
+            {contagemTexto && (
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{contagemTexto}</p>
+            )}
           </div>
         </div>
 
-        {pendente && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-gold/30 bg-elevated/60 px-3 py-2">
+        {/* Bloco de ciclo e automação */}
+        {pendente ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-gold/35 bg-elevated/65 px-3 py-2">
             <div className="min-w-0">
               <p className="text-xs font-medium text-foreground">
                 Pendente gerado para {lerData(pendente.date).toLocaleDateString("pt-BR")}
@@ -250,35 +342,74 @@ export function RecorrenteCard({
               </Button>
             )}
           </div>
-        )}
-
-        {percentualBarra > 0 ? (
-          <div className="space-y-1">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
-              <div
-                className="h-full rounded-full transition-all duration-fast"
-                style={{
-                  width: `${percentualBarra}%`,
-                  background: `linear-gradient(90deg, ${corMarca}, color-mix(in srgb, ${corMarca} 72%, white))`,
-                }}
-              />
+        ) : !pausada && dataGeracao ? (
+          <div className="space-y-2 rounded-xl border border-border-subtle bg-surface/70 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2 text-xs text-fg-secondary">
+                <Bell className="h-3.5 w-3.5 shrink-0 text-gold-line" aria-hidden="true" />
+                <span className="truncate">
+                  {prontaParaGerar
+                    ? "Pronto para gerar · avisa no sino"
+                    : recurring.frequency === "DAILY"
+                      ? "Gera no dia e avisa no sino"
+                      : `Gera pendente em ${dataGeracao.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} e avisa no sino`}
+                </span>
+              </div>
+              {onGerarAgora && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={gerando}
+                  aria-label={`Antecipar ${recurring.description}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onGerarAgora(recurring)
+                  }}
+                  className="h-6 shrink-0 cursor-pointer gap-1 px-2 text-[11px] text-fg-secondary hover:bg-elevated hover:text-foreground"
+                >
+                  <Zap className="h-3 w-3 text-gold-line" aria-hidden="true" />
+                  Antecipar
+                </Button>
+              )}
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              <span className="font-mono font-medium text-fg-secondary">
-                {Math.round(participacaoPercentual ?? 0)}%
-              </span>{" "}
-              das {ehEntrada ? "entradas" : "saídas"} fixas do grupo
-            </p>
+            {progressoCiclo !== null && (
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
+                <div
+                  className="h-full rounded-full transition-all duration-fast"
+                  style={{
+                    width: `${progressoCiclo}%`,
+                    background: `linear-gradient(90deg, ${corMarca}, color-mix(in srgb, ${corMarca} 72%, white))`,
+                  }}
+                />
+              </div>
+            )}
           </div>
-        ) : (
-          <div
-            aria-hidden="true"
-            className="h-1 w-14 rounded-full opacity-75"
-            style={{ backgroundColor: corMarca }}
-          />
-        )}
+        ) : pausada ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface/60 px-3 py-2">
+            <p className="text-[11px] text-fg-secondary">
+              Regra pausada. Novos lançamentos não serão gerados.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={alternando}
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggle(recurring)
+              }}
+              className="h-7 shrink-0 cursor-pointer gap-1 px-2.5 text-xs hover:bg-elevated"
+            >
+              <Play className="h-3 w-3 text-inflow" aria-hidden="true" />
+              Retomar
+            </Button>
+          </div>
+        ) : null}
 
-        {/* Rodapé */}
+        <p className="text-[11px] text-muted-foreground">{linhaHistorico}</p>
+
+        {/* Rodapé limpo */}
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -286,12 +417,8 @@ export function RecorrenteCard({
               className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: corMarca }}
             />
-            <span className="truncate text-xs font-medium text-fg-secondary">{nomeConta}</span>
-            <span className="shrink-0 text-[11px] text-muted-foreground">
-              ·{" "}
-              {recurring.generated_count > 0
-                ? `${recurring.generated_count} ${recurring.generated_count === 1 ? "lançamento" : "lançamentos"}`
-                : "Aguardando 1º vencimento"}
+            <span className="truncate text-xs font-medium text-fg-secondary" title={nomeConta}>
+              {nomeConta}
             </span>
           </div>
 
