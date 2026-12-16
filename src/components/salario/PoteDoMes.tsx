@@ -2,7 +2,20 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
-import { AlertTriangle, ArrowRightLeft, ChevronDown, Eye, Landmark, Pencil, Plus, TrendingUp } from "lucide-react"
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  ChevronDown,
+  Eye,
+  HeartHandshake,
+  Landmark,
+  Pencil,
+  PiggyBank,
+  Plus,
+  ShieldCheck,
+  Target,
+  TrendingUp,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
@@ -293,10 +306,26 @@ function AdicionarCategorias({
   )
 }
 
-// Fluxo da Partilha, etapa 3, o pote de guardar (sem categoria de gasto,
-// AD-066): uma linha compacta com o valor do pote e para onde o dinheiro vai,
-// "Guardado em Mercado Pago", sem tratar a falta de categorias como
-// pendência; "Adicionar categorias" fica discreto (PMES-31)
+function iconeDoPoteDeGuardar(nome: string, destino?: DestinoDoPote | null) {
+  const normalizado = nome.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+  if (normalizado.includes("reserva") || normalizado.includes("emerg") || normalizado.includes("segur")) {
+    return ShieldCheck
+  }
+  if (normalizado.includes("invest") || normalizado.includes("liberdade") || normalizado.includes("aposent") || normalizado.includes("patrim")) {
+    return TrendingUp
+  }
+  if (normalizado.includes("doac")) {
+    return HeartHandshake
+  }
+  if (destino?.destination_type === "GOAL") {
+    return Target
+  }
+  return PiggyBank
+}
+
+// Fluxo da Partilha, etapa 3: card próprio para potes de guardar, reserva e
+// investimento (sem categorias de gasto, AD-066), com ícone contextual,
+// valor separado no mês, destino editável e progresso real de transferência.
 function PoteVazio({
   parte,
   indice,
@@ -310,7 +339,6 @@ function PoteVazio({
   destino,
   comDivisao = false,
   contasBancarias,
-  totalDoMesCentavos,
   onAjustarRegra,
   onEditarDestino,
 }: Pick<
@@ -331,13 +359,10 @@ function PoteVazio({
   | "onAjustarRegra"
   | "onEditarDestino"
 >) {
+  const IconePote = iconeDoPoteDeGuardar(parte.name, destino)
   const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
   const contasVinculadas = contasDoPote(destino, parte.accounts)
   const valorPote = parte.amount !== null ? paraCentavos(parte.amount) : 0
-  const percentualDoMes =
-    totalDoMesCentavos && totalDoMesCentavos > 0 && valorPote > 0
-      ? Math.min(100, Math.max(4, Math.round((valorPote / totalDoMesCentavos) * 100)))
-      : 0
   const corPote = varDaParte(indice)
   const guardado =
     ondeOPoteGuarda(destino, parte.accounts) ??
@@ -345,92 +370,136 @@ function PoteVazio({
       ? FICA_NA_CONTA_DA_ENTRADA
       : "Sem conta escolhida")
   const temTransferido = comDivisao && parte.transferred !== undefined && parte.amount !== null
+  const transferidoCentavos = temTransferido
+    ? paraCentavos(parte.transferred!) + paraCentavos(parte.already_spent ?? "0")
+    : 0
+  const progressoTransferencia =
+    temTransferido && valorPote > 0
+      ? Math.min(100, Math.round((transferidoCentavos / valorPote) * 100))
+      : 0
+
   return (
     <section
       aria-label={parte.name}
       data-pote-vazio=""
-      className="overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-fast hover:border-border-strong"
+      className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-fast hover:border-border-strong"
     >
       <div
-        className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5"
+        className="flex items-start justify-between gap-3 px-4 py-3.5"
         style={{
-          background: `linear-gradient(135deg, color-mix(in srgb, ${corPote} 12%, transparent) 0%, color-mix(in srgb, ${corPote} 3%, transparent) 55%, transparent 100%)`,
+          background: `linear-gradient(135deg, color-mix(in srgb, ${corPote} 14%, transparent) 0%, color-mix(in srgb, ${corPote} 4%, transparent) 65%, transparent 100%)`,
         }}
       >
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span aria-hidden className={cn("h-3 w-3 shrink-0 rounded-full", corDaParte(indice))} />
-          <h3 className="m-0 text-[15px] font-semibold">{parte.name}</h3>
-          {regra &&
-            (editavel && onAjustarRegra ? (
-              <button
-                type="button"
-                onClick={() => onAjustarRegra(parte.id)}
-                aria-label={`Ajustar divisão de ${parte.name}`}
-                title="Ajustar percentual ou valor"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[13px] font-medium text-foreground shadow-xs tabular-nums transition-colors hover:border-gold-line/50 hover:bg-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span>{regra}</span>
-                <Pencil className="h-3 w-3" aria-hidden="true" />
-              </button>
-            ) : (
-              <span className="rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[13px] text-fg-secondary tabular-nums">
-                {regra}
-              </span>
-            ))}
-          <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-2" />
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
+            style={{
+              backgroundColor: `color-mix(in srgb, ${corPote} 14%, transparent)`,
+              borderColor: `color-mix(in srgb, ${corPote} 35%, transparent)`,
+              color: corPote,
+            }}
+          >
+            <IconePote className="h-5 w-5" />
+          </span>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="m-0 text-[15px] font-semibold leading-snug text-foreground">{parte.name}</h3>
+              <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-1.5" />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {regra &&
+                (editavel && onAjustarRegra ? (
+                  <button
+                    type="button"
+                    onClick={() => onAjustarRegra(parte.id)}
+                    aria-label={`Ajustar divisão de ${parte.name}`}
+                    title="Ajustar percentual ou valor"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[12.5px] font-medium text-foreground shadow-xs tabular-nums transition-colors hover:border-gold-line/50 hover:bg-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span>{regra}</span>
+                    <Pencil className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <span className="rounded-md border border-border-subtle bg-surface/80 px-1.5 py-0.5 font-mono text-[12.5px] text-fg-secondary tabular-nums">
+                    {regra}
+                  </span>
+                ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="shrink-0 text-right">
+          <span className="block text-[11px] font-medium uppercase tracking-wide text-fg-muted">Separado</span>
+          <span className="font-mono text-[17px] font-semibold text-foreground tabular-nums">
+            {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col justify-between gap-3 border-t border-border-subtle/70 bg-card px-4 py-3">
+        <div className="space-y-2.5">
           {editavel && onEditarDestino ? (
             <button
               type="button"
               onClick={() => onEditarDestino(parte.id)}
               aria-label={`Editar destino de ${parte.name}`}
               title="Trocar conta ou destino"
-              className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-[13px] font-medium text-fg-secondary shadow-xs transition-colors hover:border-gold-line/50 hover:bg-gold/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface/60 px-2.5 py-1 text-[13px] font-medium text-fg-secondary shadow-xs transition-colors hover:border-gold-line/50 hover:bg-gold/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {contasVinculadas.length > 0 ? (
                 <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="xs" />
               ) : (
                 <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
               )}
-              <span>{guardado}</span>
+              <span className="truncate">{guardado}</span>
               <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
           ) : (
-            <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-fg-secondary">
+            <span className="flex min-w-0 items-center gap-1.5 text-[13.5px] text-fg-secondary">
               {contasVinculadas.length > 0 ? (
                 <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="xs" />
               ) : (
                 <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
               )}
-              {guardado}
+              <span className="truncate">{guardado}</span>
             </span>
           )}
-          {editavel && (
-            <AdicionarCategorias parte={parte} categorias={categorias} mes={mes} onPlano={onPlano} onMovida={onMovida} compacto />
-          )}
-        </span>
-        <span className="flex items-baseline gap-4">
-          {comGasto && (
-            <span className="text-[14px] text-fg-secondary">
-              Já saiu <span className="font-mono text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
-            </span>
-          )}
-          <span className="font-mono text-[16px] font-medium tabular-nums">
-            {parte.amount === null ? "—" : formatarMoeda(parte.amount)}
-          </span>
-        </span>
-      </div>
-      {(percentualDoMes > 0 || temTransferido) && (
-        <div className="space-y-2 border-t border-border-subtle/70 px-5 py-2.5">
-          {percentualDoMes > 0 && (
-            <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
-              <div className={cn("h-full rounded-full", corDaParte(indice))} style={{ width: `${percentualDoMes}%` }} />
+
+          {temTransferido ? (
+            <div className="space-y-1.5">
+              <JaTransferido parte={parte} comDivisao={comDivisao} />
+              {valorPote > 0 && (
+                <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
+                  <div
+                    className={cn("h-full rounded-full transition-all duration-300", corDaParte(indice))}
+                    style={{ width: `${progressoTransferencia}%` }}
+                  />
+                </div>
+              )}
             </div>
+          ) : (
+            <p className="text-[12.5px] text-fg-secondary">
+              {destino?.destination_type === "SALARY_ACCOUNT"
+                ? "Fica separado na conta da entrada."
+                : "Separado para transferir na etapa Transações."}
+            </p>
           )}
-          <div className="empty:hidden">
-            <JaTransferido parte={parte} comDivisao={comDivisao} />
-          </div>
+
+          {comGasto && (
+            <p className="text-[13px] text-fg-secondary">
+              Já saiu <span className="font-mono font-medium text-fg tabular-nums">{formatarMoeda(parte.spent)}</span>
+            </p>
+          )}
         </div>
-      )}
+
+        {editavel && (
+          <div className="flex items-center justify-end border-t border-border-subtle/60 pt-2">
+            <AdicionarCategorias parte={parte} categorias={categorias} mes={mes} onPlano={onPlano} onMovida={onMovida} compacto />
+          </div>
+        )}
+      </div>
     </section>
   )
 }
