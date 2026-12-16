@@ -44,7 +44,8 @@ export function ComoFunciona({ codigo, className }: { codigo: string; className?
             {explicacao.partes.map((parte) => (
               <li key={parte.nome}>
                 <span className="font-medium">
-                  {parte.nome} ({parte.percentual}%):
+                  {parte.nome}
+                  {parte.percentual ? ` (${parte.percentual}%)` : ""}:
                 </span>{" "}
                 <span className="text-muted-foreground">{parte.significado}</span>
               </li>
@@ -90,7 +91,9 @@ export function SobreAParte({
         <p className="font-medium">{parte.nome}</p>
         <p className="text-muted-foreground">{parte.significado}</p>
         <p className="text-[13px] text-muted-foreground">
-          Pote do modelo {modelo.nome}, com {parte.percentual}% do salário.
+          {parte.percentual
+            ? `Pote do modelo ${modelo.nome}, com ${parte.percentual}% do salário.`
+            : `Pote do modelo ${modelo.nome}.`}
         </p>
         {modelo.fonte && <Fonte fonte={modelo.fonte} />}
       </PopoverContent>

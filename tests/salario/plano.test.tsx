@@ -71,18 +71,19 @@ beforeEach(() => {
 
 // A página inteira é pesada no jsdom quando a suíte roda em paralelo
 describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
-  it("sem plano, a escolha mostra os quatro modelos com a obra de origem", async () => {
+  it("sem plano, a escolha mostra os modelos prontos com a obra de origem e a opção personalizada", async () => {
     render(<SalarioPage />)
 
     const modelos = await screen.findByRole("list", { name: "Modelos" })
     const cartoes = within(modelos).getAllByRole("listitem", { name: /.+/ }).filter((li) => li.parentElement === modelos)
-    expect(cartoes.map((c) => c.getAttribute("aria-label"))).toEqual(["Pague-se primeiro", "50/30/20", "Seis potes", "Personalizado"])
+    expect(cartoes.map((c) => c.getAttribute("aria-label"))).toEqual(["Pague-se primeiro", "50/30/20", "Seis potes"])
     expect(cartoes[0]).toHaveTextContent("George S. Clason, O Homem Mais Rico da Babilônia")
     expect(cartoes[1]).toHaveTextContent("All Your Worth")
     expect(cartoes[2]).toHaveTextContent("Os Segredos da Mente Milionária")
     expect(cartoes[1]).toHaveTextContent("Essenciais50%")
     // SALARIO-54: ao comparar os modelos, a parte da classe mostra o histórico
     expect(cartoes[1]).toHaveTextContent("62,0% no seu histórico")
+    expect(screen.getByRole("button", { name: "Usar o modelo Personalizado" })).toBeInTheDocument()
   })
 
   // O guia de 3 etapas do plano saiu: o indicador das 4 etapas da página
@@ -98,8 +99,9 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
       "Divisão do salário: Essenciais 50%, Dispensáveis 30%, Guardar 20%",
     )
     expect(within(linha("Pague-se primeiro")).getByRole("img")).toHaveAccessibleName("Divisão do salário: Guardar 10%, Livre 90%")
-    expect(linha("Personalizado")).toHaveTextContent("Comece do zero")
-    expect(within(linha("Personalizado")).queryByRole("img")).not.toBeInTheDocument()
+    const personalizado = screen.getByRole("button", { name: "Usar o modelo Personalizado" }).parentElement!
+    expect(personalizado).toHaveTextContent("Comece do zero")
+    expect(within(personalizado).queryByRole("img")).not.toBeInTheDocument()
 
     await usarModelo("Seis potes")
     expect(screen.getByLabelText("Percentual de Necessidades")).toHaveValue("55")
@@ -158,6 +160,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
 
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     const noResumo = await vi.waitFor(() => parteNoEditor("Guardar"))
     expect(noResumo).toHaveTextContent("A meta pede R$ 250,00 por mês até 30/06/2027")
     expect(noResumo).toHaveTextContent("Meta Viagem")
@@ -178,6 +181,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
       },
     })
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
 
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
@@ -195,6 +199,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
     comPlano(PLANO_SALVO)
     put.mockRejectedValue({ response: { status: 400, data: { detail: "Não foi possível salvar o plano agora." } } })
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
 
     const percentual = screen.getByLabelText("Percentual de Guardar")
@@ -231,6 +236,7 @@ describe("Escolha do modelo e editor do plano", { timeout: 15000 }, () => {
   it("desmarcar e marcar categorias de salário muda as categorias enviadas", async () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Entradas/ }))
     await userEvent.click(
       within(screen.getByRole("region", { name: "Entradas" })).getByRole("button", { name: "Categorias de salário" }),
     )
@@ -254,6 +260,7 @@ describe("Destinos das partes agrupados por tipo", { timeout: 15000 }, () => {
     { id: "cofre-b", name: "Cofrinho Viagem", type: "PIGGY_BANK", is_active: true, balance: "0.00" },
     { id: "invest", name: "Corretora", type: "INVESTMENT", is_active: true, balance: "0.00" },
     { id: "cart", name: "Carteira", type: "WALLET", is_active: true, balance: "0.00" },
+    { id: "va-1", name: "Vale Alimentação", type: "VOUCHER", is_active: true, balance: "0.00" },
     { id: "poup", name: "Poupança Caixa", type: "SAVINGS", is_active: true, balance: "0.00" },
     { id: "cc-z", name: "Zeta Banco", type: "CHECKING", is_active: true, balance: "0.00" },
     { id: "cc-a", name: "Ágil Banco", type: "CHECKING", is_active: true, balance: "0.00" },
@@ -286,7 +293,15 @@ describe("Destinos das partes agrupados por tipo", { timeout: 15000 }, () => {
 
     const grupos = within(lista).getAllByRole("group").map((g) => g.getAttribute("aria-labelledby"))
     const rotulos = grupos.map((id) => document.getElementById(id ?? "")?.textContent)
-    expect(rotulos).toEqual(["Contas correntes", "Poupanças", "Carteiras", "Investimentos", "Cofrinhos", "Destinos"])
+    expect(rotulos).toEqual([
+      "Contas correntes",
+      "Poupanças",
+      "Carteiras",
+      "Vales / Benefícios",
+      "Investimentos",
+      "Cofrinhos",
+      "Destinos",
+    ])
     expect(within(lista).getAllByRole("option")[0]).toHaveTextContent("Fica na conta onde a entrada caiu")
   })
 

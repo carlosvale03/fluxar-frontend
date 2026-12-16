@@ -71,8 +71,8 @@ export function PadroesDeGasto({ aberto, onOpenChange, mes }: PadroesDeGastoProp
           {dados.categories.map((c) => (
             <li key={c.category} aria-label={c.category_name} className="space-y-1.5 p-3.5">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[15px] font-semibold">{c.category_name}</span>
-                <span className="text-[13px] text-muted-foreground">
+                <span className="min-w-0 break-words text-[15px] font-semibold">{c.category_name}</span>
+                <span className="shrink-0 text-[13px] text-muted-foreground">
                   Média do mês <span className="value-m text-foreground">{formatarMoeda(c.average)}</span>
                 </span>
               </div>

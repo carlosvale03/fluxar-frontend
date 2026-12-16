@@ -120,7 +120,7 @@ describe("Próxima ação do mês", () => {
     )
     expect(daVez(plano({ to_distribute: A_DISTRIBUIR }))).toBe("3: 2 categorias a distribuir")
     expect(daVez(plano())).toBe("4: Falta aplicar nas Rotas")
-    expect(daVez(plano({ applied: true }))).toBe("4: 2 entradas a dividir")
+    expect(daVez(plano({ applied: true }))).toBe("5: 2 entradas a dividir")
     const divididas = [BOLSA, VALE].map((e) => ({ ...e, division: { id: `d-${e.id}`, date: "2026-11-01" } }))
     expect(daVez(plano({ applied: true, incomes: divididas }))).toBeNull()
   })

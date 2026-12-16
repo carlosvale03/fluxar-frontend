@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ChevronLeft, ChevronRight, Info, ListPlus, Lock, PencilLine, Settings2, Shuffle, SlidersHorizontal, Pencil } from "lucide-react"
+import { ChevronLeft, ChevronRight, Info, Landmark, ListPlus, Lock, Pencil, PencilLine, Percent, Settings2, Shuffle, SlidersHorizontal } from "lucide-react"
+import { toast } from "sonner"
 
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AplicacaoDoMes } from "@/components/salario/AplicacaoDoMes"
-import { BarraDeAcaoDoMes } from "@/components/salario/BarraDeAcaoDoMes"
+import { ComprometidoDoMes } from "@/components/salario/ComprometidoDoMes"
 import { DesfazerDivisao } from "@/components/salario/DesfazerDivisao"
 import { destinoDe } from "@/components/salario/DestinoDaEntrada"
 import { EditorDoPlano, type ParteInicial } from "@/components/salario/EditorDoPlano"
@@ -19,15 +20,20 @@ import { EscolhaDoModelo } from "@/components/salario/EscolhaDoModelo"
 import { Etapa, EtapaEsperando } from "@/components/salario/Etapa"
 import { FluxoDoSalario } from "@/components/salario/FluxoDoSalario"
 import { GastoPlanejadoForm } from "@/components/salario/GastoPlanejadoForm"
-import { ETAPAS_DO_FLUXO, IndicadorDeEtapas, etapasDoFluxo, irParaEtapa, proximaAcao } from "@/components/salario/IndicadorDeEtapas"
+import { ETAPAS_DO_FLUXO, IndicadorDeEtapas, etapasDoFluxo } from "@/components/salario/IndicadorDeEtapas"
+import { ModalAjustarRegrasDosPotes } from "@/components/salario/ModalAjustarRegrasDosPotes"
+import { ModalDestinosDosPotes } from "@/components/salario/ModalDestinosDosPotes"
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
+import { type EstadoSobMedida, PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { PotesDoMes, categoriasDoMes } from "@/components/salario/PotesDoMes"
 import { QuadroDoMes } from "@/components/salario/QuadroDoMes"
 import { ReceitasDoSalario } from "@/components/salario/ReceitasDoSalario"
 import { ResumoDoPlano } from "@/components/salario/ResumoDoPlano"
 import { RevisaoDaDivisao } from "@/components/salario/RevisaoDaDivisao"
+import { SugestaoDoZimi } from "@/components/salario/SugestaoDoZimi"
 import { TotalDoMes } from "@/components/salario/TotalDoMes"
-import { ComprometidoDoMes } from "@/components/salario/ComprometidoDoMes"
+import { TransacoesDaPartilha } from "@/components/salario/TransacoesDaPartilha"
+import { WizardDePrimeiroUso } from "@/components/salario/WizardDePrimeiroUso"
 import { usePlan } from "@/hooks/use-plan"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
 import { nomeDoMes } from "@/lib/datas"
@@ -101,9 +107,8 @@ function Travado({ recurso }: { recurso: ChaveDeRecurso }) {
   )
 }
 
-// A Partilha num fluxo só, por mês (fluxo.md, AD-064): Plano → Entradas →
-// Potes → Aplicação, cada etapa com o estado dela, e a barra fixa com a
-// próxima ação. Montada só com o recurso liberado (SALARIO-15, SALARIO-16).
+// A Partilha num fluxo focado por etapa, com painel único de estado, Zimi
+// copiloto no topo e wizard guiado no primeiro acesso.
 export function GestaoDoSalario() {
   const router = useRouter()
   const paramDividir = useSearchParams().get("dividir")
@@ -118,36 +123,42 @@ export function GestaoDoSalario() {
   const [categorias, setCategorias] = useState<Category[] | null>(null)
   const [telaDoPlano, setTelaDoPlano] = useState<TelaDoPlano>("escolha")
   const [partesDoEditor, setPartesDoEditor] = useState<ParteInicial[]>([])
-  // Troca a cada modelo escolhido ou plano salvo, para o editor recomeçar
   const [versaoDoEditor, setVersaoDoEditor] = useState(0)
-  // Posição do pote cujo destino recebe o foco ao abrir o editor
   const [destinoEmFoco, setDestinoEmFoco] = useState<number | null>(null)
-  // Código do modelo escolhido para o editor; null segue o plano salvo
   const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null)
+  const [estadoSobMedidaTroca, setEstadoSobMedidaTroca] = useState<"carregando" | EstadoSobMedida>("carregando")
 
   // O plano do mês (etapas 2 a 4)
   const [planoDoMes, setPlanoDoMes] = useState<PlanoDoMes | null>(null)
   const [mes, setMes] = useState<MesDoPlano | null>(null)
-  // O mês atual, para saber até onde se pode avançar (o seguinte)
   const [atual, setAtual] = useState<MesDoPlano | null>(null)
   const [travadoPelaApi, setTravadoPelaApi] = useState<ChaveDeRecurso | null>(null)
   const [acabouDeAplicar, setAcabouDeAplicar] = useState(false)
+  const [acaoRapidaOcupada, setAcaoRapidaOcupada] = useState(false)
+  // Etapa escolhida manualmente no Stepper; null acompanha automaticamente a da vez
+  const [etapaManual, setEtapaManual] = useState<number | null>(null)
   const pedido = useRef(0)
 
-  // Painéis
+  // Painéis / modais auxiliares
   const [entradasAbertas, setEntradasAbertas] = useState(false)
   const [receitasAbertas, setReceitasAbertas] = useState(false)
   const [padroesAbertos, setPadroesAbertos] = useState(false)
   const [gastoAberto, setGastoAberto] = useState(false)
   const [gastoEmFoco, setGastoEmFoco] = useState<GastoPlanejado | null>(null)
+  const [ajustePotes, setAjustePotes] = useState<{ aberto: boolean; focoPoteId: string | null }>({
+    aberto: false,
+    focoPoteId: null,
+  })
+  const [destinosPotes, setDestinosPotes] = useState<{ aberto: boolean; focoPoteId: string | null }>({
+    aberto: false,
+    focoPoteId: null,
+  })
+  const [versaoDoPlanoParaTransacoes, setVersaoDoPlanoParaTransacoes] = useState(0)
 
-  // A entrada na revisão da divisão
+  // Revisão e desfazer
   const [revisando, setRevisando] = useState<string | null>(null)
-  // SALARIO-22: entrada que espera o plano ser salvo para ir à revisão
   const [dividirDepois, setDividirDepois] = useState<string | null>(null)
-  // SALARIO-45: divisão na confirmação do desfazer
   const [paraDesfazer, setParaDesfazer] = useState<DivisaoDoSalario | null>(null)
-  // SALARIO-45 e SALARIO-49: divisões que ainda podem ser desfeitas
   const [recentes, setRecentes] = useState<DivisaoDoSalario[] | null>(null)
   const ultimoParam = useRef<string | null>(null)
 
@@ -191,7 +202,6 @@ export function GestaoDoSalario() {
     }
   }
 
-  // Destinos dos potes e categorias de salário
   async function carregarOpcoes() {
     try {
       const [listaDeContas, listaDeMetas, listaDeCategorias] = await Promise.all([
@@ -212,12 +222,19 @@ export function GestaoDoSalario() {
   async function carregarMes(alvo: MesDoPlano | null) {
     const numero = ++pedido.current
     try {
-      const lido = await salarioService.getPlanoDoMes(alvo ?? undefined)
-      // Sem o mês na resposta, não há plano do mês para mostrar
+      const lido = await salarioService.getPlanoDoMes(alvo ?? undefined, {
+        incluirDesfaziveis: true,
+        incluirInsights: true,
+      })
       if (numero !== pedido.current || typeof lido?.year !== "number") return
       setPlanoDoMes(lido)
       setMes({ year: lido.year, month: lido.month })
       if (lido.is_current_month) setAtual({ year: lido.year, month: lido.month })
+      if (lido.undoable_divisions) {
+        setRecentes(lido.undoable_divisions)
+      } else if (recentes === null) {
+        void carregarRecentes()
+      }
     } catch (erro) {
       if (numero !== pedido.current) return
       const recurso = recursoTravado(erro)
@@ -234,39 +251,34 @@ export function GestaoDoSalario() {
   }
 
   useEffect(() => {
-    void carregarRecentes()
     void carregarReferencias()
     void carregarPlano()
     void carregarOpcoes()
-    // Só na abertura da página
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
     if (podeCarregarOMes) void carregarMes(null)
-    // Na abertura e quando o acesso fica conhecido
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [podeCarregarOMes])
 
   const irParaMes = (alvo: MesDoPlano) => {
     setMes(alvo)
     setAcabouDeAplicar(false)
+    setEtapaManual(null)
     void carregarMes(alvo)
   }
 
-  // SALARIO-21 e SALARIO-22: com plano, abre a revisão; sem plano, abre antes
-  // a escolha do modelo
   function iniciarDivisao(entradaId: string, temPlano: boolean) {
     if (temPlano) {
       setRevisando(entradaId)
     } else {
       setDividirDepois(entradaId)
       setTelaDoPlano("escolha")
-      irParaEtapa(ETAPAS_DO_FLUXO[0].id)
+      setEtapaManual(0)
     }
   }
 
-  // /salario?dividir=<id>, vindo do aviso do salário
   useEffect(() => {
     if (!plano || !paramDividir || paramDividir === ultimoParam.current) return
     ultimoParam.current = paramDividir
@@ -283,33 +295,31 @@ export function GestaoDoSalario() {
     if (paramDividir) router.replace("/salario")
   }
 
-  // Depois de dividir ou desfazer, o plano do mês (o estado de cada entrada)
-  // e as divisões são relidos
   const divisoesMudaram = () => {
     recarregarMes()
     void carregarRecentes()
   }
 
-  // Plano salvo: o mês é relido com os potes novos, e a entrada que esperava
-  // o plano vai para a revisão
-  function planoSalvo(salvo: PlanoDoSalario) {
+  function planoSalvo(salvo: PlanoDoSalario, mesAtualizado?: PlanoDoMes) {
     abrirPlano(salvo)
-    recarregarMes()
+    setVersaoDoPlanoParaTransacoes((v) => v + 1)
+    setEtapaManual(null)
+    if (mesAtualizado) {
+      setPlanoDoMes(mesAtualizado)
+    } else {
+      recarregarMes()
+    }
     if (salvo.has_plan && dividirDepois) {
       setRevisando(dividirDepois)
       setDividirDepois(null)
     }
   }
 
-  // SALARIO-14: as categorias de salário mudaram; o plano fica como está e a
-  // sugestão das entradas do mês é relida
   const categoriasSalvas = (salvo: PlanoDoSalario) => {
     setPlano((atualPlano) => (atualPlano ? { ...atualPlano, salary_categories: salvo.salary_categories } : salvo))
     recarregarMes()
   }
 
-  // O plano salvo vai para o editor, no mesmo lugar do resumo; de "Escolher
-  // para onde vai", com o foco no destino do pote
   const editarPlano = (focarDestino: number | null = null) => {
     if (!plano) return
     setPartesDoEditor(plano.parts)
@@ -317,13 +327,20 @@ export function GestaoDoSalario() {
     setDestinoEmFoco(focarDestino)
     setTelaDoPlano("editor")
     setVersaoDoEditor((v) => v + 1)
+    setEtapaManual(0)
   }
 
-  // SALARIO-02, SALARIO-03 e SALARIO-06: o modelo monta os potes no editor;
-  // o plano só muda ao salvar
   const escolherModelo = (modelo: ModeloDeDivisao) => {
     setPartesDoEditor(modelo.parts)
     setModeloEscolhido(modelo.code)
+    setDestinoEmFoco(null)
+    setTelaDoPlano("editor")
+    setVersaoDoEditor((v) => v + 1)
+  }
+
+  const ajustarSobMedidaNoEditor = (partesSugeridas: ParteInicial[]) => {
+    setPartesDoEditor(partesSugeridas)
+    setModeloEscolhido("sob_medida")
     setDestinoEmFoco(null)
     setTelaDoPlano("editor")
     setVersaoDoEditor((v) => v + 1)
@@ -334,21 +351,76 @@ export function GestaoDoSalario() {
     setGastoAberto(true)
   }
 
-  // O modelo que o plano salvo segue, quando tem exatamente os potes dele
   const modeloDoPlanoSalvo = plano?.has_plan ? modeloCorrespondente(plano.parts, modelos) : null
+  const codigoDoModeloAtivo = plano?.plan_origin === "SMART" ? "sob_medida" : modeloDoPlanoSalvo?.code
   const temPlano = plano ? plano.has_plan : null
   const comMes = temPlano && !travado && planoDoMes?.has_plan && mes ? planoDoMes : null
   const etapas = etapasDoFluxo(temPlano, travado ? null : planoDoMes)
-  const proxima = travado ? null : proximaAcao(comMes)
   const mesNaTela = mes ?? mesDeHoje()
   const proximoBloqueado = !mes || !atual || !depoisDe(somarMeses(atual, 1), mes)
   const nomeDoMesNaTela = nomeDoMes(mesNaTela.month)
   const salarioDoMes = comMes?.total ? { month: comMes.month, amount: comMes.total } : referencias?.month_salary
   const ordem = (n: number) => (reduzido ? null : n)
-  // AD-066: os potes do plano do mês, para o destino de cada entrada
   const potesDoMes = (comMes?.parts ?? []).map(({ id, name }) => ({ id, name }))
 
-  // O que as etapas 2 a 4 mostram quando ainda não há o que mostrar
+  // Etapa automática: primeira com pendência ("da-vez") ou Potes (2) quando tudo está em dia
+  const indiceDaVez = etapas.findIndex((e) => e.estado === "da-vez")
+  const etapaAtiva = etapaManual !== null ? etapaManual : indiceDaVez >= 0 ? indiceDaVez : 2
+
+  const confirmarSugeridasRapido = async () => {
+    if (!mes) return
+    setAcaoRapidaOcupada(true)
+    try {
+      const novo = await salarioService.confirmarEntradasSugeridas(mes)
+      setPlanoDoMes(novo)
+      setEtapaManual(null)
+      if (novo.incomes_confirmed) {
+        toast.success("Entradas confirmadas.")
+      } else {
+        setEntradasAbertas(true)
+      }
+    } catch (erro) {
+      tratarErro(erro, { mensagemPadrao: "Não foi possível confirmar as entradas sugeridas. Tente de novo." })
+    } finally {
+      setAcaoRapidaOcupada(false)
+    }
+  }
+
+  const aceitarSugestoesRapido = async () => {
+    if (!mes) return
+    setAcaoRapidaOcupada(true)
+    try {
+      const resposta = await salarioService.aceitarSugestoesDePote(mes)
+      toast.success("Sugestões salvas para os próximos meses.")
+      if (resposta?.month_plan) {
+        setPlanoDoMes(resposta.month_plan)
+      } else {
+        recarregarMes()
+      }
+      setEtapaManual(null)
+    } catch (erro) {
+      tratarErro(erro, { mensagemPadrao: "Não foi possível aceitar as sugestões. Tente de novo." })
+    } finally {
+      setAcaoRapidaOcupada(false)
+    }
+  }
+
+  const aplicarRotasRapido = async () => {
+    if (!mes) return
+    setAcaoRapidaOcupada(true)
+    try {
+      const novo = await salarioService.aplicar(mes)
+      setAcabouDeAplicar(true)
+      setPlanoDoMes(novo)
+      setEtapaManual(4)
+      toast.success("Plano aplicado nas Rotas.")
+    } catch (erro) {
+      tratarErro(erro, { mensagemPadrao: "Não foi possível aplicar o plano nas Rotas. Tente de novo." })
+    } finally {
+      setAcaoRapidaOcupada(false)
+    }
+  }
+
   const esperando = (texto: string) => {
     if (travado) return <Travado recurso={travado} />
     if (temPlano === false) return <EtapaEsperando>{texto}</EtapaEsperando>
@@ -384,239 +456,396 @@ export function GestaoDoSalario() {
   )
 
   return (
-    <div className="mx-auto w-full max-w-[1080px] space-y-12">
+    <div className="mx-auto w-full max-w-[1080px] space-y-8">
       <div className={reduzido ? "space-y-6" : "animate-az-enter space-y-6"}>
         <CabecalhoDePagina
           titulo="Partilha"
-          apoio="O salário do mês, do plano até o dinheiro em cada pote"
+          apoio="O salário do mês dividido por potes, sem planilhas"
           className="pb-0"
-          periodo={seletorDoMes}
+          periodo={temPlano === false ? undefined : seletorDoMes}
         />
-        {!travado && (
-          <QuadroDoMes
-            temPlano={temPlano}
-            partesDoPlano={plano?.parts}
-            planoDoMes={planoDoMes}
-            mes={mesNaTela}
+
+        {temPlano === false ? (
+          <WizardDePrimeiroUso
+            modelos={modelos}
             referencias={referencias}
-            onDividir={dividir}
-            onConfirmarEntradas={() => setEntradasAbertas(true)}
+            contas={contas}
+            metas={metas}
+            dividirDepois={dividirDepois}
+            onSalvo={planoSalvo}
+            onContaCriada={carregarOpcoes}
+            onAbrirCategorias={() => setReceitasAbertas(true)}
+            partilhaCompleta={partilhaCompleta}
           />
-        )}
-        <IndicadorDeEtapas etapas={etapas} />
-        {comMes && !comMes.editable && (
-          <p className="flex items-center gap-2 text-[14px] text-fg-secondary">
-            <Lock aria-hidden className="h-4 w-4" />
-            Mês passado: só leitura.
-          </p>
-        )}
-        {/* AD-069: o que já tem dono no mês, antes das etapas */}
-        {comMes?.committed && mes && (
-          <ComprometidoDoMes
-            comprometido={comMes.committed}
-            total={comMes.total ?? null}
-            mes={mes}
-            editavel={comMes.editable}
-            onPlano={setPlanoDoMes}
-          />
+        ) : (
+          <>
+            {!travado && (
+              <QuadroDoMes
+                temPlano={temPlano}
+                partesDoPlano={plano?.parts}
+                planoDoMes={planoDoMes}
+                mes={mesNaTela}
+                referencias={referencias}
+                onDividir={dividir}
+                onConfirmarEntradas={() => setEntradasAbertas(true)}
+                onIrParaEtapa={(indice) => setEtapaManual(indice)}
+                onConfirmarSugeridas={confirmarSugeridasRapido}
+                onAceitarSugestoes={aceitarSugestoesRapido}
+                onAplicarRotas={aplicarRotasRapido}
+                ocupado={acaoRapidaOcupada}
+              />
+            )}
+
+            {partilhaCompleta && comMes?.insights?.top_insight && mes && (
+              <SugestaoDoZimi
+                insight={comMes.insights.top_insight}
+                mes={mes}
+                editavel={comMes.editable}
+                onAplicado={(resposta) => {
+                  if (resposta.plan) abrirPlano(resposta.plan)
+                  if (resposta.month_plan) {
+                    setPlanoDoMes({
+                      ...resposta.month_plan,
+                      ...(resposta.insights ? { insights: resposta.insights } : {}),
+                    })
+                  } else {
+                    recarregarMes()
+                  }
+                }}
+                onDispensado={(resposta) => {
+                  setPlanoDoMes((atualPlano) =>
+                    atualPlano
+                      ? {
+                          ...atualPlano,
+                          insights: resposta.insights ?? {
+                            fresh_start_hint: false,
+                            count: 0,
+                            top_insight: null,
+                            items: [],
+                          },
+                        }
+                      : atualPlano,
+                  )
+                }}
+              />
+            )}
+
+            <IndicadorDeEtapas
+              etapas={etapas}
+              etapaAtiva={etapaAtiva}
+              onSelecionar={(indice) => setEtapaManual(indice)}
+            />
+
+            {comMes && !comMes.editable && (
+              <p className="flex items-center gap-2 text-[14px] text-fg-secondary">
+                <Lock aria-hidden className="h-4 w-4" />
+                Mês passado: só leitura.
+              </p>
+            )}
+
+            {comMes?.committed && mes && (
+              <ComprometidoDoMes
+                comprometido={comMes.committed}
+                total={comMes.total ?? null}
+                mes={mes}
+                editavel={comMes.editable}
+                onPlano={setPlanoDoMes}
+              />
+            )}
+          </>
         )}
       </div>
 
-      {/* 1. Plano */}
-      <Etapa
-        id={ETAPAS_DO_FLUXO[0].id}
-        numero={1}
-        titulo="Plano"
-        explicacao="Como o salário se divide: cada pote com a regra, o destino e para que ele serve."
-        estado={etapas[0].estado}
-        situacao={etapas[0].texto}
-        ordem={ordem(1)}
-        acoes={
-          plano?.has_plan &&
-          telaDoPlano === "resumo" && (
-            <>
-              <Button variant="ghost" className="h-10 px-3" onClick={() => setTelaDoPlano("escolha")}>
-                <Shuffle aria-hidden /> Trocar de modelo
-              </Button>
-              <Button variant="outline" className="h-10 px-4" onClick={() => editarPlano()}>
-                <Pencil aria-hidden /> Editar plano
-              </Button>
-            </>
-          )
-        }
-      >
-        <div className="space-y-4">
-          {dividirDepois && telaDoPlano === "escolha" && (
-            <Alert variant="info" role="status">
-              <Info aria-hidden className="h-4 w-4" />
-              <AlertDescription>
-                Escolha um modelo e salve o seu plano. Em seguida, a revisão da divisão abre.
-              </AlertDescription>
-            </Alert>
+      {/* Apenas a etapa ativa fica aberta na tela para evitar parede de scroll */}
+      {temPlano !== false && (
+        <>
+          {etapaAtiva === 0 && (
+            <Etapa
+              id={ETAPAS_DO_FLUXO[0].id}
+              numero={1}
+              titulo="Plano"
+              explicacao="Como o salário se divide: cada pote com a regra, o destino e para que ele serve."
+              estado={etapas[0].estado}
+              situacao={etapas[0].texto}
+              ordem={ordem(1)}
+              acoes={
+                plano?.has_plan &&
+                telaDoPlano === "resumo" && (
+                  <>
+                    <Button variant="ghost" className="h-10 px-3" onClick={() => setTelaDoPlano("escolha")}>
+                      <Shuffle aria-hidden /> Trocar de modelo
+                    </Button>
+                    <Button variant="outline" className="h-10 px-4" onClick={() => editarPlano()}>
+                      <Pencil aria-hidden /> Editar plano
+                    </Button>
+                  </>
+                )
+              }
+            >
+              <div className="space-y-4">
+                {dividirDepois && telaDoPlano === "escolha" && (
+                  <Alert variant="info" role="status">
+                    <Info aria-hidden className="h-4 w-4" />
+                    <AlertDescription>
+                      Escolha um modelo e salve o seu plano. Em seguida, a revisão da divisão abre.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                {plano === null ? (
+                  <Skeleton className="h-64 w-full rounded-lg" />
+                ) : telaDoPlano === "resumo" ? (
+                  <ResumoDoPlano
+                    partes={plano.parts}
+                    codigoDoModelo={codigoDoModeloAtivo}
+                    origemDoPlano={plano.plan_origin}
+                    ritmoDoPlano={plano.pace}
+                    salarioDoMes={salarioDoMes}
+                    mediaDoSalario={referencias?.history.salary_average}
+                    onEscolherDestino={editarPlano}
+                  />
+                ) : telaDoPlano === "escolha" ? (
+                  partilhaCompleta ? (
+                    <div className="flex flex-col gap-4">
+                      <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-2" : "order-1"}>
+                        <PlanoSobMedida
+                          contas={contas}
+                          mes={mes}
+                          temPlanoSalvo={plano.has_plan}
+                          temDivisoesAtivas={comMes?.has_active_divisions}
+                          onAplicado={(resposta) => planoSalvo(resposta.plan, resposta.month_plan)}
+                          onAjustarNoEditor={ajustarSobMedidaNoEditor}
+                          onEstadoChange={setEstadoSobMedidaTroca}
+                          onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+                        />
+                      </div>
+                      {estadoSobMedidaTroca !== "carregando" && (
+                        <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-1" : "order-2"}>
+                          <EscolhaDoModelo
+                            modelos={modelos}
+                            referencias={referencias}
+                            onEscolher={escolherModelo}
+                            onCancelar={
+                              plano.has_plan && estadoSobMedidaTroca !== "elegivel"
+                                ? () => abrirPlano(plano)
+                                : undefined
+                            }
+                            temPlanoSalvo={plano.has_plan}
+                            temDivisoesAtivas={comMes?.has_active_divisions}
+                            colapsavel={estadoSobMedidaTroca === "elegivel"}
+                            partilhaCompleta
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <EscolhaDoModelo
+                      modelos={modelos}
+                      referencias={referencias}
+                      onEscolher={escolherModelo}
+                      onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+                      temPlanoSalvo={plano.has_plan}
+                      temDivisoesAtivas={comMes?.has_active_divisions}
+                      colapsavel={false}
+                      partilhaCompleta={false}
+                    />
+                  )
+                ) : (
+                  <EditorDoPlano
+                    key={versaoDoEditor}
+                    partesIniciais={partesDoEditor}
+                    focarDestino={destinoEmFoco}
+                    codigoDoModelo={modeloEscolhido ?? codigoDoModeloAtivo}
+                    temDivisoesAtivas={comMes?.has_active_divisions}
+                    contas={contas}
+                    metas={metas}
+                    referencias={referencias}
+                    salarioDoMes={salarioDoMes}
+                    onSalvo={planoSalvo}
+                    onTrocarModelo={() => setTelaDoPlano("escolha")}
+                    onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+                    onContaCriada={carregarOpcoes}
+                    somenteDestinos={!partilhaCompleta}
+                  />
+                )}
+              </div>
+            </Etapa>
           )}
 
-          {plano === null ? (
-            <Skeleton className="h-64 w-full rounded-lg" />
-          ) : telaDoPlano === "resumo" ? (
-            <ResumoDoPlano
-              partes={plano.parts}
-              codigoDoModelo={modeloDoPlanoSalvo?.code}
-              salarioDoMes={salarioDoMes}
-              mediaDoSalario={referencias?.history.salary_average}
-              onEscolherDestino={editarPlano}
-            />
-          ) : telaDoPlano === "escolha" ? (
-            <EscolhaDoModelo
-              modelos={modelos}
-              referencias={referencias}
-              onEscolher={escolherModelo}
-              onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
-              temPlanoSalvo={plano.has_plan}
-              partilhaCompleta={partilhaCompleta}
-            />
-          ) : (
-            <EditorDoPlano
-              key={versaoDoEditor}
-              partesIniciais={partesDoEditor}
-              focarDestino={destinoEmFoco}
-              codigoDoModelo={modeloEscolhido ?? modeloDoPlanoSalvo?.code}
-              contas={contas}
-              metas={metas}
-              referencias={referencias}
-              salarioDoMes={salarioDoMes}
-              onSalvo={planoSalvo}
-              onTrocarModelo={() => setTelaDoPlano("escolha")}
-              onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
-              onContaCriada={carregarOpcoes}
-              somenteDestinos={!partilhaCompleta}
-            />
-          )}
-        </div>
-      </Etapa>
-
-      {/* 2. Entradas */}
-      <Etapa
-        id={ETAPAS_DO_FLUXO[1].id}
-        numero={2}
-        titulo="Entradas"
-        explicacao="As receitas que pagam este mês. A soma delas é o salário do mês."
-        estado={etapas[1].estado}
-        situacao={etapas[1].texto}
-        ordem={ordem(2)}
-        acoes={
-          <>
-            <Button variant="ghost" className="h-10 px-3" onClick={() => setReceitasAbertas(true)}>
-              <Settings2 aria-hidden /> Categorias de salário
-            </Button>
-            {comMes && (
-              <Button variant="outline" className="h-10 px-4" onClick={() => setEntradasAbertas(true)}>
-                <PencilLine aria-hidden /> {comMes.editable ? "Escolher entradas" : "Ver entradas"}
-              </Button>
-            )}
-          </>
-        }
-      >
-        {comMes && mes ? (
-          <TotalDoMes
-            plano={comMes}
-            mes={mes}
-            editavel={comMes.editable}
-            onPlano={setPlanoDoMes}
-            potes={potesDoMes}
-            contasBancarias={contas}
-          >
-            {comMes.total && (
-              <FluxoDoSalario
-                total={comMes.total}
-                entradas={(comMes.incomes ?? []).map((e) => ({ ...e, destino: destinoDe(e) }))}
-                potes={(comMes.parts ?? []).map((p) => ({ id: p.id, name: p.name, amount: p.amount }))}
-              />
-            )}
-          </TotalDoMes>
-        ) : (
-          esperando("Salve um plano na etapa 1 para escolher as entradas do mês.")
-        )}
-      </Etapa>
-
-      {/* 3. Potes */}
-      <Etapa
-        id={ETAPAS_DO_FLUXO[2].id}
-        numero={3}
-        titulo="Potes"
-        explicacao={`Quanto cabe em cada pote em ${nomeDoMesNaTela} e o previsto das categorias que saem dele.`}
-        estado={etapas[2].estado}
-        situacao={etapas[2].texto}
-        ordem={ordem(3)}
-        acoes={
-          comMes && (
-            <>
-              <Button variant="ghost" className="h-10 px-3" onClick={() => setPadroesAbertos(true)}>
-                <SlidersHorizontal aria-hidden /> Médias de gasto
-              </Button>
-              {comMes.editable && (
-                <Button variant="ghost" className="h-10 px-3" onClick={() => abrirGasto(null)}>
-                  <ListPlus aria-hidden /> Novo gasto planejado
-                </Button>
+          {etapaAtiva === 1 && (
+            <Etapa
+              id={ETAPAS_DO_FLUXO[1].id}
+              numero={2}
+              titulo="Entradas"
+              explicacao="As receitas que pagam este mês. A soma delas é o salário do mês."
+              estado={etapas[1].estado}
+              situacao={etapas[1].texto}
+              ordem={ordem(1)}
+              acoes={
+                <>
+                  <Button variant="ghost" className="h-10 px-3" onClick={() => setReceitasAbertas(true)}>
+                    <Settings2 aria-hidden /> Categorias de salário
+                  </Button>
+                  {comMes && (
+                    <Button variant="outline" className="h-10 px-4" onClick={() => setEntradasAbertas(true)}>
+                      <PencilLine aria-hidden /> {comMes.editable ? "Escolher entradas" : "Ver entradas"}
+                    </Button>
+                  )}
+                </>
+              }
+            >
+              {comMes && mes ? (
+                <TotalDoMes
+                  plano={comMes}
+                  mes={mes}
+                  editavel={comMes.editable}
+                  onPlano={(novo) => {
+                    setPlanoDoMes(novo)
+                    setEtapaManual(null)
+                  }}
+                  potes={potesDoMes}
+                  contasBancarias={contas}
+                  onAbrirEntradas={() => setEntradasAbertas(true)}
+                >
+                  {comMes.total && (
+                    <FluxoDoSalario
+                      total={comMes.total}
+                      entradas={(comMes.incomes ?? []).map((e) => ({ ...e, destino: destinoDe(e) }))}
+                      potes={(comMes.parts ?? []).map((p) => ({ id: p.id, name: p.name, amount: p.amount }))}
+                    />
+                  )}
+                </TotalDoMes>
+              ) : (
+                esperando("Salve um plano na etapa 1 para escolher as entradas do mês.")
               )}
-            </>
-          )
-        }
-      >
-        {comMes && mes && plano ? (
-          <PotesDoMes
-            plano={comMes}
-            mes={mes}
-            partesDoPlano={plano.parts}
-            codigoDoModelo={modeloDoPlanoSalvo?.code}
-            contasBancarias={contas}
-            onPlano={setPlanoDoMes}
-            onMudou={recarregarMes}
-            onAbrirGasto={abrirGasto}
-          />
-        ) : (
-          esperando("Os potes aparecem aqui depois que o plano estiver salvo.")
-        )}
-      </Etapa>
+            </Etapa>
+          )}
 
-      {/* 4. Aplicação */}
-      <Etapa
-        id={ETAPAS_DO_FLUXO[3].id}
-        numero={4}
-        titulo="Aplicação"
-        explicacao="Leve o previsto para as Rotas e o dinheiro de cada entrada para as contas dos potes."
-        estado={etapas[3].estado}
-        situacao={etapas[3].texto}
-        ordem={ordem(4)}
-      >
-        {comMes && mes ? (
-          <AplicacaoDoMes
-            plano={comMes}
-            mes={mes}
-            onPlano={setPlanoDoMes}
-            acabouDeAplicar={acabouDeAplicar}
-            reduzido={reduzido}
-            onAplicado={() => setAcabouDeAplicar(true)}
-            onDividir={dividir}
-            divisoes={recentes}
-            onDesfazer={setParaDesfazer}
-          />
-        ) : (
-          esperando("Com o plano salvo, aqui você aplica os limites nas Rotas e divide o dinheiro nos potes.")
-        )}
-      </Etapa>
+          {etapaAtiva === 2 && (
+            <Etapa
+              id={ETAPAS_DO_FLUXO[2].id}
+              numero={3}
+              titulo="Potes"
+              explicacao="Revise o limite de cada categoria dentro dos seus potes."
+              estado={etapas[2].estado}
+              situacao={etapas[2].texto}
+              ordem={ordem(1)}
+              acoes={
+                comMes && (
+                  <>
+                    {partilhaCompleta && comMes.editable && Boolean(plano?.parts?.length) && (
+                      <Button
+                        variant="outline"
+                        className="h-10 px-3"
+                        onClick={() => setAjustePotes({ aberto: true, focoPoteId: null })}
+                      >
+                        <Percent aria-hidden /> Ajustar divisão
+                      </Button>
+                    )}
+                    <Button variant="ghost" className="h-10 px-3" onClick={() => setPadroesAbertos(true)}>
+                      <SlidersHorizontal aria-hidden /> Médias de gasto
+                    </Button>
+                    {comMes.editable && (
+                      <Button variant="ghost" className="h-10 px-3" onClick={() => abrirGasto(null)}>
+                        <ListPlus aria-hidden /> Novo gasto planejado
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            >
+              {comMes && mes && plano ? (
+                <PotesDoMes
+                  plano={comMes}
+                  mes={mes}
+                  partesDoPlano={plano.parts}
+                  codigoDoModelo={codigoDoModeloAtivo}
+                  contasBancarias={contas}
+                  onPlano={setPlanoDoMes}
+                  onMudou={recarregarMes}
+                  onAbrirGasto={abrirGasto}
+                  onAjustarRegra={
+                    partilhaCompleta ? (poteId) => setAjustePotes({ aberto: true, focoPoteId: poteId }) : undefined
+                  }
+                  onEditarDestino={(poteId) => setDestinosPotes({ aberto: true, focoPoteId: poteId })}
+                  onAvancarParaAplicacao={() => setEtapaManual(3)}
+                />
+              ) : (
+                esperando("Os potes aparecem aqui depois que o plano estiver salvo.")
+              )}
+            </Etapa>
+          )}
 
-      {/* A barra fixa ocupa o seu espaço no fim da página, sem cobrir o conteúdo */}
-      {comMes && mes && (
-        <BarraDeAcaoDoMes
-          plano={comMes}
-          mes={mes}
-          proxima={proxima}
-          editandoPlano={telaDoPlano === "editor"}
-          onPlano={setPlanoDoMes}
-          onAplicado={() => setAcabouDeAplicar(true)}
-          onDividir={dividir}
-          onConfirmarEntradas={() => setEntradasAbertas(true)}
-        />
+          {etapaAtiva === 3 && (
+            <Etapa
+              id={ETAPAS_DO_FLUXO[3].id}
+              numero={4}
+              titulo="Aplicação"
+              explicacao="Leve o previsto de cada categoria para virar limite mensal nas Rotas."
+              estado={etapas[3].estado}
+              situacao={etapas[3].texto}
+              ordem={ordem(1)}
+            >
+              {comMes && mes ? (
+                <AplicacaoDoMes
+                  plano={comMes}
+                  mes={mes}
+                  onPlano={(novo) => {
+                    setPlanoDoMes(novo)
+                    setEtapaManual(4)
+                  }}
+                  acabouDeAplicar={acabouDeAplicar}
+                  reduzido={reduzido}
+                  onAplicado={() => setAcabouDeAplicar(true)}
+                  onIrParaTransacoes={() => setEtapaManual(4)}
+                />
+              ) : (
+                esperando("Com o plano salvo, aqui você aplica os limites nas Rotas.")
+              )}
+            </Etapa>
+          )}
+
+          {etapaAtiva === 4 && (
+            <Etapa
+              id={ETAPAS_DO_FLUXO[4].id}
+              numero={5}
+              titulo="Transações"
+              explicacao="Revise todas as transferências sugeridas para os potes. Nenhuma transação é criada até você confirmar."
+              estado={etapas[4].estado}
+              situacao={etapas[4].texto}
+              ordem={ordem(1)}
+              acoes={
+                comMes?.editable && Boolean(plano?.parts?.length) ? (
+                  <Button
+                    variant="outline"
+                    className="h-10 cursor-pointer px-3"
+                    onClick={() => setDestinosPotes({ aberto: true, focoPoteId: null })}
+                  >
+                    <Landmark aria-hidden /> Editar destinos
+                  </Button>
+                ) : undefined
+              }
+            >
+              {comMes && mes ? (
+                <TransacoesDaPartilha
+                  plano={comMes}
+                  contasBancarias={contas}
+                  acabouDeAplicar={acabouDeAplicar}
+                  versaoDoPlano={versaoDoPlanoParaTransacoes}
+                  divisoes={recentes}
+                  onDividir={dividir}
+                  onDivisoesGeradas={divisoesMudaram}
+                  onDesfazer={setParaDesfazer}
+                  onEditarDestino={(poteId) => setDestinosPotes({ aberto: true, focoPoteId: poteId ?? null })}
+                  onIrParaPlano={() => setEtapaManual(0)}
+                  onIrParaEntradas={() => setEtapaManual(1)}
+                />
+              ) : (
+                esperando("Com o plano salvo, aqui você revisa e confirma as transações do salário para os potes.")
+              )}
+            </Etapa>
+          )}
+        </>
       )}
 
       {comMes && mes && (
@@ -626,7 +855,10 @@ export function GestaoDoSalario() {
             onOpenChange={setEntradasAbertas}
             mes={mes}
             editavel={comMes.editable}
-            onPlano={setPlanoDoMes}
+            onPlano={(novo) => {
+              setPlanoDoMes(novo)
+              setEtapaManual(null)
+            }}
             potes={potesDoMes}
           />
           <PadroesDeGasto aberto={padroesAbertos} onOpenChange={setPadroesAbertos} mes={mes} />
@@ -638,6 +870,41 @@ export function GestaoDoSalario() {
             gasto={gastoEmFoco}
             onPlano={setPlanoDoMes}
           />
+          {plano && (
+            <>
+              <ModalAjustarRegrasDosPotes
+                aberto={ajustePotes.aberto}
+                onFechar={() => setAjustePotes({ aberto: false, focoPoteId: null })}
+                partesDoPlano={plano.parts}
+                salarioDoMes={comMes.total ?? salarioDoMes?.amount ?? null}
+                temDivisoesAtivas={comMes.has_active_divisions}
+                focoPoteId={ajustePotes.focoPoteId}
+                onSalvo={(salvo) => {
+                  setPlano(salvo)
+                  setPartesDoEditor(salvo.parts)
+                  setVersaoDoEditor((v) => v + 1)
+                  setVersaoDoPlanoParaTransacoes((v) => v + 1)
+                  recarregarMes()
+                }}
+              />
+              <ModalDestinosDosPotes
+                aberto={destinosPotes.aberto}
+                onFechar={() => setDestinosPotes({ aberto: false, focoPoteId: null })}
+                partesDoPlano={plano.parts}
+                contas={contas}
+                metas={metas}
+                focoPoteId={destinosPotes.focoPoteId}
+                onContaCriada={carregarOpcoes}
+                onSalvo={(salvo) => {
+                  setPlano(salvo)
+                  setPartesDoEditor(salvo.parts)
+                  setVersaoDoEditor((v) => v + 1)
+                  setVersaoDoPlanoParaTransacoes((v) => v + 1)
+                  recarregarMes()
+                }}
+              />
+            </>
+          )}
         </>
       )}
 
@@ -661,8 +928,6 @@ export function GestaoDoSalario() {
         divisao={paraDesfazer}
         onOpenChange={(aberta) => !aberta && setParaDesfazer(null)}
         onDesfeita={() => {
-          // SALARIO-47: a entrada volta a "A dividir", e a divisão sai das
-          // divisões recentes
           setParaDesfazer(null)
           fecharRevisao(false)
           divisoesMudaram()

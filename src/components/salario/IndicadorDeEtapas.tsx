@@ -7,12 +7,13 @@ import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
 import type { EntradaDoMes, PlanoDoMes } from "@/types/salario"
 
-// Fluxo da Partilha (fluxo.md): Plano → Entradas → Potes → Aplicação
+// Fluxo da Partilha: Plano → Entradas → Potes → Aplicação → Transações
 export const ETAPAS_DO_FLUXO = [
   { id: "etapa-plano", nome: "Plano" },
   { id: "etapa-entradas", nome: "Entradas" },
   { id: "etapa-potes", nome: "Potes" },
   { id: "etapa-aplicacao", nome: "Aplicação" },
+  { id: "etapa-transacoes", nome: "Transações" },
 ] as const
 
 export interface SituacaoDaEtapa {
@@ -63,7 +64,7 @@ export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null
   faltas.push(temPlano === true ? null : "Escolha um modelo")
 
   if (!comMes) {
-    faltas.push(temPlano === true ? "Pendente" : "Depois do plano", "Pendente", "Pendente")
+    faltas.push(temPlano === true ? "Pendente" : "Depois do plano", "Pendente", "Pendente", "Pendente")
   } else {
     const editavel = comMes.editable
     faltas.push(
@@ -88,12 +89,14 @@ export function etapasDoFluxo(temPlano: boolean | null, plano: PlanoDoMes | null
               : null,
     )
 
+    faltas.push(!comMes.applied && editavel ? "Falta aplicar nas Rotas" : null)
+
     const dividir = (comMes.incomes ?? []).filter(aDividir).length
     faltas.push(
-      !comMes.applied && editavel
-        ? "Falta aplicar nas Rotas"
-        : dividir
-          ? plural(dividir, "entrada a dividir", "entradas a dividir")
+      dividir
+        ? plural(dividir, "entrada a dividir", "entradas a dividir")
+        : !comMes.applied && editavel
+          ? "Depois de aplicar"
           : null,
     )
   }
@@ -118,43 +121,68 @@ export function irParaEtapa(id: string) {
 // O id da faixa "A distribuir" da etapa 3, alvo de "Distribuir N categorias"
 export const ID_DE_A_DISTRIBUIR = "potes-a-distribuir"
 
-// O indicador das 4 etapas no topo: "Passo N de 4" e cada etapa como âncora
-// para a seção dela, com o estado em ícone e texto (aria-current="step" na
-// da vez)
-export function IndicadorDeEtapas({ etapas }: { etapas: SituacaoDaEtapa[] }) {
+// O indicador das 4 etapas no topo: "Passo N de 4" e cada etapa navegável
+// (troca a etapa ativa quando `onSelecionar` está presente, ou rola até a seção)
+export function IndicadorDeEtapas({
+  etapas,
+  etapaAtiva,
+  onSelecionar,
+}: {
+  etapas: SituacaoDaEtapa[]
+  etapaAtiva?: number
+  onSelecionar?: (indice: number) => void
+}) {
   const daVez = etapas.findIndex((e) => e.estado === "da-vez")
-  const resumo = daVez === -1 ? "As 4 etapas estão concluídas" : `Passo ${daVez + 1} de ${ETAPAS_DO_FLUXO.length}`
+  const resumo = daVez === -1 ? "As 5 etapas estão concluídas" : `Passo ${daVez + 1} de ${ETAPAS_DO_FLUXO.length}`
 
-  const rolar = (evento: MouseEvent<HTMLAnchorElement>, id: string) => {
+  const navegar = (evento: MouseEvent<HTMLAnchorElement>, indice: number, id: string) => {
     evento.preventDefault()
-    irParaEtapa(id)
+    if (onSelecionar) {
+      onSelecionar(indice)
+    } else {
+      irParaEtapa(id)
+    }
   }
 
   return (
-    <nav aria-label="Etapas do mês" className="space-y-3">
-      <p className="text-[14px] font-medium text-fg-secondary" aria-live="polite">
-        {resumo}
-      </p>
-      <ol className="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <nav aria-label="Etapas do mês" className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[14px] font-medium text-fg-secondary" aria-live="polite">
+          {resumo}
+        </p>
+      </div>
+      <ol className="grid grid-cols-2 gap-2 md:grid-cols-5">
         {ETAPAS_DO_FLUXO.map((etapa, i) => {
-          const { estado } = etapas[i]
+          const { estado, texto } = etapas[i]
+          const selecionada = etapaAtiva !== undefined ? etapaAtiva === i : estado === "da-vez"
+          const subtitulo =
+            estado === "concluida"
+              ? NOMES_DOS_ESTADOS.concluida
+              : estado === "da-vez"
+                ? texto || NOMES_DOS_ESTADOS["da-vez"]
+                : texto || NOMES_DOS_ESTADOS.pendente
+
           return (
-            <li key={etapa.id} data-estado={estado}>
+            <li key={etapa.id} data-estado={estado} data-ativa={selecionada ? "true" : undefined}>
               <a
                 href={`#${etapa.id}`}
-                aria-current={estado === "da-vez" ? "step" : undefined}
-                onClick={(evento) => rolar(evento, etapa.id)}
+                aria-current={selecionada ? "step" : undefined}
+                onClick={(evento) => navegar(evento, i, etapa.id)}
                 className={cn(
-                  "flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 transition-colors duration-fast hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                  estado === "da-vez" ? "border-info/60 bg-info/8" : "border-border-subtle bg-card",
+                  "flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors duration-fast hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  selecionada
+                    ? "border-gold-line/60 bg-gold/8"
+                    : estado === "da-vez"
+                      ? "border-info/50 bg-info/6"
+                      : "border-border-subtle bg-card",
                 )}
               >
                 <NumeroDaEtapa numero={i + 1} estado={estado} className="h-8 w-8 text-[14px]" />
                 <span className="flex min-w-0 flex-col leading-tight">
-                  <span className={cn("text-[15px] font-semibold", estado === "pendente" && "text-fg-secondary")}>
+                  <span className={cn("text-[15px] font-semibold", estado === "pendente" && !selecionada && "text-fg-secondary")}>
                     {etapa.nome}
                   </span>
-                  <span className="text-[13px] text-fg-secondary">{NOMES_DOS_ESTADOS[estado]}</span>
+                  <span className="truncate text-[13px] text-fg-secondary">{subtitulo}</span>
                 </span>
               </a>
             </li>

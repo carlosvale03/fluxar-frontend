@@ -67,6 +67,9 @@ export interface PlanoDoSalario {
   parts: ParteDoPlano[]
   // SALARIO-14: ids das categorias de receita que contam como salário
   salary_categories: string[]
+  // Partilha Inteligente: origem do plano salvo e ritmo escolhido
+  plan_origin?: OrigemDoPlano
+  pace?: RitmoDoPlano | ""
 }
 
 // Corpo do PUT /salary/plan/
@@ -135,6 +138,7 @@ export interface SaidaDoSalario {
   amount: string
   type: TipoDeSaida
   destination_name: string | null
+  destination_kind?: "GOAL" | "ACCOUNT" | null
   category_name: string | null
   suggested_part_id: string | null
   // A parte escolhida no pedido para a saída inteira, ecoada pela API
@@ -160,6 +164,7 @@ export interface RevisaoDaDivisao {
   total: string
   free: string
   date: string
+  plan_updated_at?: string | null
 }
 
 // Ajustes da revisão: id da parte para o valor ("450.00")
@@ -311,6 +316,23 @@ export interface CategoriaNaParte {
   part: string | null
   // AD-068: a conta escolhida no pote; null é a primeira
   account?: string | null
+  month_plan?: PlanoDoMes
+}
+
+export interface ItemCategoriaEmLote {
+  category: string
+  part: string | null
+  account?: string | null
+}
+
+export interface RespostaAceitarSugestoes {
+  accepted: number
+  month_plan?: PlanoDoMes
+}
+
+export interface RespostaCategoriaEmLote {
+  updated: number
+  month_plan?: PlanoDoMes
 }
 
 // PLANO-20 e PLANO-21: de onde vem um certo do mês; AD-069: `repeat` é o
@@ -397,6 +419,7 @@ export interface CategoriaDoPlanoDoMes {
   // PMES-59: o ícone (nome do lucide) e a cor cadastrados na categoria
   category_icon: string | null
   category_color: string | null
+  expense_class?: { id: string; name: string; color: string } | null
   part: string | null
   // AD-068: a conta da categoria no pote (a escolhida ou a primeira); null
   // fora dos potes ou num pote sem contas
@@ -415,6 +438,7 @@ export interface CategoriaDoPlanoDoMes {
   planned: GastoPlanejado[]
   adjusted: string | null
   forecast: string
+  without_budget?: boolean
   spent: string | null
   deviation: number | null
 }
@@ -439,6 +463,10 @@ export interface ParteDoPlanoDoMes {
   already_spent?: string
   // AD-069: os certos das categorias do pote, já dentro do previsto
   committed?: string
+  // Partilha Inteligente: aderência entre o limite do pote e a média real de 3m
+  historical_average?: string | null
+  adherence_status?: StatusDeAderencia | null
+  adherence_delta?: string | null
   categories: CategoriaDoPlanoDoMes[]
 }
 
@@ -530,14 +558,178 @@ export interface PlanoDoMes {
   unassigned?: SemParteDoMes
   // PMES-15 a PMES-17: as categorias sem pote gravado
   to_distribute?: CategoriaADistribuir[]
+  suggestions_count?: number
+  suggested_income_ids?: string[]
+  has_active_divisions?: boolean
+  unlinked_transferred?: string
+  undoable_divisions?: DivisaoDoSalario[]
   // PMES-48: as Rotas que aplicar vai criar e atualizar; AD-066: só as
   // categorias que estão em potes contam
   apply_preview?: { create: number; update: number }
   committed?: ComprometidoDoMes
+  // Partilha Inteligente: sugestões aprendidas mês a mês (quando include=insights)
+  insights?: InsightsDaPartilha | null
 }
 
 // Mês do plano, como a API recebe
 export interface MesDoPlano {
   year: number
   month: number
+}
+
+// Partilha Inteligente: plano sob medida (baseado em histórico real) e insights
+export type OrigemDoPlano = "" | "SMART" | "TEMPLATE" | "CUSTOM"
+export type RitmoDoPlano = "confortavel" | "equilibrado" | "acelerado"
+export type EstabilidadeDeRenda = "stable" | "mixed" | "variable"
+export type StatusDeAderencia = "aligned" | "tight" | "slack"
+
+export interface OutlierResumo {
+  description: string
+  amount: string
+  date: string
+  category: string
+}
+
+export interface ResumoOutliers {
+  excluded_expenses_count: number
+  excluded_expenses_total: string
+  excluded_expenses_sample: OutlierResumo[]
+  excluded_incomes_count: number
+  excluded_incomes_total: string
+  excluded_incomes_sample: OutlierResumo[]
+  expense_cutoff: string | null
+  income_cutoff: string | null
+}
+
+export interface DiagnosticoSobMedida {
+  months_analyzed: number
+  monthly_income: string | null
+  voucher_monthly: string | null
+  income_stability: EstabilidadeDeRenda
+  income_volatility_pct: number | null
+  essential_pct: number | null
+  discretionary_pct: number | null
+  savings_rate_pct: number | null
+  emergency_reserve_amount: string | null
+  emergency_reserve_months: number | null
+  emergency_reserve_target_months: number
+  active_goals_count: number
+  active_goals_monthly_needed: string | null
+  outliers?: ResumoOutliers
+  bullets: string[]
+}
+
+export interface CategoriaSugeridaSobMedida {
+  id: string
+  name: string
+  icon?: string | null
+  color?: string | null
+  account?: string | null
+}
+
+export interface PoteSobMedida {
+  role: string
+  name: string
+  rule_type: RegraDaParte
+  value: string
+  estimated_amount: string | null
+  baseline_pct: number | null
+  delta_pct: number | null
+  destination_type: TipoDeDestino | null
+  destination_name: string | null
+  account: string | null
+  goal: string | null
+  extra_accounts: string[]
+  reference: ReferenciaDaParte
+  reason: string
+  categories: CategoriaSugeridaSobMedida[]
+}
+
+export interface ResumoDoRitmo {
+  savings_pct: number
+  lifestyle_pct: number
+}
+
+export interface PreviaSobMedida {
+  eligible?: boolean
+  min_months_required?: number
+  months_remaining?: number
+  source: "history" | "insufficient_history"
+  confidence: "very_high" | "high" | "medium" | "insufficient"
+  needs_cold_start?: boolean
+  pace: RitmoDoPlano
+  pace_warning: string | null
+  profile_label: string
+  diagnosis: DiagnosticoSobMedida
+  parts: PoteSobMedida[]
+  paces_summary: Partial<Record<RitmoDoPlano, ResumoDoRitmo>>
+}
+
+export interface PedidoPreviaSobMedida {
+  pace?: RitmoDoPlano
+  monthly_income?: string | null
+}
+
+export interface PedidoAplicarSobMedida extends PedidoPreviaSobMedida {
+  parts_override?: ParteEnviada[]
+  year?: number
+  month?: number
+}
+
+export interface RespostaAplicarSobMedida {
+  plan: PlanoDoSalario
+  categories_mapped: number
+  month_plan?: PlanoDoMes
+}
+
+export type TipoDeInsight =
+  | "income_drop"
+  | "rebalance_pair"
+  | "persistent_overshoot"
+  | "goal_milestone"
+  | "chronic_surplus"
+  | "income_raise"
+
+export type EscopoDoInsight = "plan_only" | "plan_and_current_month"
+
+export interface ItemPreviewInsight {
+  part_id: string | null
+  name: string
+  before_pct?: string | null
+  after_pct?: string | null
+  before_amount?: string | null
+  after_amount?: string | null
+  before_destination?: string | null
+  after_destination?: string | null
+}
+
+export interface InsightDaPartilha {
+  id: string
+  type: TipoDeInsight
+  priority: number
+  title: string
+  description: string
+  cta_label: string
+  supports_scope: boolean
+  preview: ItemPreviewInsight[]
+}
+
+export interface InsightsDaPartilha {
+  fresh_start_hint: boolean
+  count: number
+  top_insight: InsightDaPartilha | null
+  items: InsightDaPartilha[]
+}
+
+export interface RespostaAplicarInsight {
+  applied: boolean
+  plan: PlanoDoSalario
+  month_plan?: PlanoDoMes
+  insights?: InsightsDaPartilha
+}
+
+export interface RespostaDispensarInsight {
+  dismissed: boolean
+  cooldown_days: number
+  insights?: InsightsDaPartilha
 }

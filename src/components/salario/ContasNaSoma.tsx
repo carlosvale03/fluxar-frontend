@@ -148,6 +148,7 @@ export function ContasNaSoma({ aberta, onOpenChange, contas, salvando, onSalvar 
                 >
                   <Checkbox
                     id={id}
+                    className="shrink-0"
                     checked={marcadas.has(conta.id)}
                     onCheckedChange={(v) => alternar(conta.id, v === true)}
                   />
@@ -160,7 +161,7 @@ export function ContasNaSoma({ aberta, onOpenChange, contas, salvando, onSalvar 
                       </span>
                     )}
                   </span>
-                  <span className="font-mono text-[14px] tabular-nums">{formatarMoeda(conta.balance)}</span>
+                  <span className="shrink-0 font-mono text-[14px] tabular-nums">{formatarMoeda(conta.balance)}</span>
                 </label>
               </li>
             )

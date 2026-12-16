@@ -62,6 +62,7 @@ beforeEach(() => {
 describe("Id das partes ao salvar o plano de divisão", { timeout: 15000 }, () => {
   it("editar o plano salvo envia o id de cada parte", async () => {
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
 
@@ -76,6 +77,7 @@ describe("Id das partes ao salvar o plano de divisão", { timeout: 15000 }, () =
 
   it("escolher um modelo envia as partes sem id", async () => {
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await userEvent.click(await screen.findByRole("button", { name: /Trocar de modelo/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Usar o modelo Seis potes" }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
@@ -95,6 +97,7 @@ describe("Id das partes ao salvar o plano de divisão", { timeout: 15000 }, () =
 
   it("a parte nova adicionada no editor vai sem id, e as do plano salvo com o delas", async () => {
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
     await userEvent.click(screen.getByRole("button", { name: "Adicionar pote" }))
     await userEvent.type(screen.getByLabelText("Nome do pote 4"), "Lazer")

@@ -141,7 +141,13 @@ async function escolher(janela: HTMLElement, descricao: string, opcao: string) {
 
 async function abrirRevisao() {
   render(<SalarioPage />)
-  await screen.findByRole("region", { name: "Plano de divisão" })
+  if (!screen.queryByRole("region", { name: "Dinheiro nos potes" })) {
+    const nav = await screen.findByRole("navigation", { name: "Etapas do mês" })
+    await userEvent.click(within(nav).getByRole("link", { name: /^Transações/ }))
+  }
+  const regiao = await screen.findByRole("region", { name: "Dinheiro nos potes" })
+  await vi.waitFor(() => expect(regiao.querySelector('[aria-busy="true"]')).toBeNull())
+  post.mockClear()
   await dividirPelaPagina()
   const janela = await dialogo()
   await within(janela).findAllByRole("list", { name: /Transações que serão criadas|Potes que ficam/ })
@@ -196,7 +202,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
     const janela = await abrirRevisao()
 
     await vi.waitFor(() => expect(chamadasDaPrevia()).toHaveLength(2))
-    expect(chamadasDaPrevia()[0]).toEqual({ receipt: "rec-1" })
+    expect(chamadasDaPrevia()[0]).toEqual({ receipt: "rec-1", auto_suggest_outflows: true })
     expect(chamadasDaPrevia()[1]).toEqual({ receipt: "rec-1", outflows: SUGERIDAS })
 
     expect(within(janela).getByText("O que já saiu da conta do salário desde que ele caiu. Escolha de qual pote saiu cada valor.")).toBeInTheDocument()
@@ -379,7 +385,7 @@ describe("Saídas desde o salário na revisão", { timeout: 15000 }, () => {
 
     expect(within(janela).getByText("Nenhuma saída desde o salário.")).toBeInTheDocument()
     expect(within(janela).queryByRole("list", { name: "Saídas desde o salário" })).not.toBeInTheDocument()
-    expect(chamadasDaPrevia()).toEqual([{ receipt: "rec-1" }])
+    expect(chamadasDaPrevia()).toEqual([{ receipt: "rec-1", auto_suggest_outflows: true }])
     expect(within(janela).getByTestId("gasto-da-divisao")).toHaveTextContent("R$ 0,00")
   })
 
@@ -474,7 +480,7 @@ describe("Repartição de uma saída entre potes", { timeout: 15000 }, () => {
 
     await digitar(janela, "Valor no pote 2 de Mercado", "5000")
 
-    expect(within(reparticao(janela)).getByRole("alert")).toHaveTextContent("A soma das partes passa do valor da saída.")
+    expect(within(reparticao(janela)).getByRole("alert")).toHaveTextContent("A soma dos potes passa do valor da saída.")
     expect(reparticao(janela)).toHaveTextContent("Repartido R$ 150,00 de R$ 130,00")
     expect(reparticao(janela)).not.toHaveTextContent("Não descontado")
     expect(within(janela).getByRole("textbox", { name: "Valor no pote 2 de Mercado" })).toHaveAttribute("aria-invalid", "true")

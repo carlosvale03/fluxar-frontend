@@ -4,16 +4,17 @@ import { useId, useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { CategoriaDoPlano } from "@/components/salario/CategoriaDoPlano"
+import { CategoriaDoPlano, type OpcaoDePote } from "@/components/salario/CategoriaDoPlano"
 import { useMovimentoReduzido } from "@/hooks/use-midia"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
+import type { Account } from "@/types/accounts"
 import type { CategoriaDoPlanoDoMes, GastoPlanejado, MesDoPlano, PlanoDoMes, SemParteDoMes } from "@/types/salario"
 
 interface ForaDosPotesProps {
   grupo: SemParteDoMes
   // Os potes do plano, na ordem, para "Mudar de pote"
-  potes: { id: string; name: string }[]
+  potes: OpcaoDePote[]
   mes: MesDoPlano
   // PLANO-25: falso nos meses passados
   editavel: boolean
@@ -21,6 +22,8 @@ interface ForaDosPotesProps {
   // Uma categoria mudou de pote: o plano do mês é relido
   onMovida: () => void
   onAbrirGasto?: (gasto: GastoPlanejado) => void
+  contasBancarias?: Account[]
+  classesVigiadas?: string[]
 }
 
 const quantidadeDeCategorias = (n: number) => `${n} ${n === 1 ? "categoria" : "categorias"}`
@@ -28,7 +31,17 @@ const quantidadeDeCategorias = (n: number) => `${n} ${n === 1 ? "categoria" : "c
 // PMES-32 (com PLANO-23): as categorias "Fora dos potes" com previsto num
 // grupo recolhido depois dos potes, com o total. As sem previsto ficam à
 // mão dentro do grupo, para ganhar um pote quando o usuário quiser.
-export function ForaDosPotes({ grupo, potes, mes, editavel, onPlano, onMovida, onAbrirGasto }: ForaDosPotesProps) {
+export function ForaDosPotes({
+  grupo,
+  potes,
+  mes,
+  editavel,
+  onPlano,
+  onMovida,
+  onAbrirGasto,
+  contasBancarias,
+  classesVigiadas = [],
+}: ForaDosPotesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
   const [aberto, setAberto] = useState(false)
@@ -52,6 +65,8 @@ export function ForaDosPotes({ grupo, potes, mes, editavel, onPlano, onMovida, o
           onPlano={onPlano}
           onMovida={onMovida}
           onAbrirGasto={onAbrirGasto}
+          contasBancarias={contasBancarias}
+          classesVigiadas={classesVigiadas}
         />
       ))}
     </ul>
