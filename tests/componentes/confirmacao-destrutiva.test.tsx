@@ -52,4 +52,32 @@ describe("ConfirmacaoDestrutiva", () => {
     expect(onConfirmar).not.toHaveBeenCalled()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
+
+  it("com palavraConfirmacao exige digitar a palavra para liberar o botão", async () => {
+    const onConfirmar = vi.fn().mockResolvedValue(undefined)
+    render(
+      <ConfirmacaoDestrutiva
+        aberta
+        onAbertaChange={vi.fn()}
+        titulo="Excluir 3 lançamentos?"
+        descricao="Todos serão excluídos."
+        rotuloConfirmar="Excluir selecionados"
+        palavraConfirmacao="EXCLUIR"
+        onConfirmar={onConfirmar}
+      />
+    )
+
+    const botao = screen.getByRole("button", { name: "Excluir selecionados" })
+    expect(botao).toBeDisabled()
+
+    await userEvent.type(screen.getByPlaceholderText("Digite EXCLUIR"), "errado")
+    expect(botao).toBeDisabled()
+
+    await userEvent.clear(screen.getByPlaceholderText("Digite EXCLUIR"))
+    await userEvent.type(screen.getByPlaceholderText("Digite EXCLUIR"), "EXCLUIR")
+    expect(botao).toBeEnabled()
+
+    await userEvent.click(botao)
+    expect(onConfirmar).toHaveBeenCalledTimes(1)
+  })
 })

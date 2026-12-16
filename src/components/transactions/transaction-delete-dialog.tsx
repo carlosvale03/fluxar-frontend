@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { Trash2, AlertTriangle } from "lucide-react"
 import { toast } from "sonner"
 
@@ -11,10 +11,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { api, mensagemDeErro } from "@/services/apiClient"
 import { Transaction } from "@/types/transactions"
 import { usePlan } from "@/hooks/use-plan"
 import { AvisoCompacto } from "@/components/planos/recurso-bloqueado"
+
+type EscopoExclusao = "SINGLE" | "CURRENT_AND_FUTURE" | "ALL"
+
+const PALAVRA_CONFIRMACAO_MASSA = "EXCLUIR"
 
 interface TransactionDeleteDialogProps {
   open: boolean
@@ -23,14 +29,23 @@ interface TransactionDeleteDialogProps {
   transaction: Transaction | null
 }
 
-export function TransactionDeleteDialog({ 
-  open, 
-  onOpenChange, 
-  onSuccess, 
-  transaction 
+export function TransactionDeleteDialog({
+  open,
+  onOpenChange,
+  onSuccess,
+  transaction,
 }: TransactionDeleteDialogProps) {
   const [isLoading, setIsLoading] = useState(false)
-  const [deleteScope, setDeleteScope] = useState<"SINGLE" | "ALL">("SINGLE")
+  const [deleteScope, setDeleteScope] = useState<EscopoExclusao>("SINGLE")
+  const [textoConfirmacao, setTextoConfirmacao] = useState("")
+  const inputConfirmacaoId = useId()
+
+  useEffect(() => {
+    if (open) {
+      setDeleteScope("SINGLE")
+      setTextoConfirmacao("")
+    }
+  }, [open, transaction?.id])
 
   // PERM-19: excluir a série inteira depende de `transacoes_recorrentes`; a
   // ocorrência sozinha continua podendo ser excluída
@@ -42,17 +57,40 @@ export function TransactionDeleteDialog({
     (transaction?.type === "CREDIT_CARD" || transaction?.type === "CREDIT_CARD_EXPENSE") &&
     (!!transaction?.is_installment || (transaction?.installment_total || 0) > 1)
 
+  const exigeConfirmacaoForte = (isRecurring && deleteScope !== "SINGLE") || isCardInstallment
+  const confirmacaoDigitadaValida =
+    !exigeConfirmacaoForte ||
+    textoConfirmacao.trim().toUpperCase() === PALAVRA_CONFIRMACAO_MASSA
+
   const handleDelete = async () => {
-    if (!transaction) return
+    if (!transaction || !confirmacaoDigitadaValida) return
 
     setIsLoading(true)
     try {
       if (isRecurring && deleteScope === "ALL") {
-          await api.delete(`/transactions/bulk-delete/?recurring_source=${transaction.recurring_source}`)
-          toast.success("Série recorrente excluída.")
+        await api.delete("/transactions/bulk-delete/", {
+          params: {
+            recurring_source: transaction.recurring_source,
+            scope: "ALL",
+          },
+        })
+        toast.success("Série recorrente e lançamentos excluídos.")
+      } else if (isRecurring && deleteScope === "CURRENT_AND_FUTURE") {
+        await api.delete("/transactions/bulk-delete/", {
+          params: {
+            recurring_source: transaction.recurring_source,
+            scope: "CURRENT_AND_FUTURE",
+            transaction_id: transaction.id,
+          },
+        })
+        toast.success("Lançamento atual e futuros excluídos.")
       } else {
-          await api.delete(`/transactions/${transaction.id}/`)
-          toast.success("Lançamento excluído.")
+        await api.delete(`/transactions/${transaction.id}/`)
+        toast.success("Lançamento excluído.")
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
       }
       onSuccess()
       onOpenChange(false)
@@ -64,7 +102,21 @@ export function TransactionDeleteDialog({
     }
   }
 
-  const excluiASerie = isRecurring && deleteScope === "ALL"
+  const descricaoModal = (() => {
+    if (isRecurring && deleteScope === "ALL") {
+      return "Todos os lançamentos passados, atual e futuros desta recorrência e a própria regra serão excluídos, recalculando os saldos. Isso não pode ser desfeito."
+    }
+    if (isRecurring && deleteScope === "CURRENT_AND_FUTURE") {
+      return "Este lançamento e todos os futuros desta recorrência serão excluídos e a regra será encerrada. Os lançamentos anteriores permanecem intactos no Diário de Bordo."
+    }
+    return "O lançamento sai do Diário de Bordo e dos saldos. Isso não pode ser desfeito."
+  })()
+
+  const rotuloBotao = (() => {
+    if (isRecurring && deleteScope === "ALL") return "Excluir série completa"
+    if (isRecurring && deleteScope === "CURRENT_AND_FUTURE") return "Excluir este e futuros"
+    return "Excluir lançamento"
+  })()
 
   return (
     <Dialog open={open} onOpenChange={(valor) => !isLoading && onOpenChange(valor)}>
@@ -73,59 +125,129 @@ export function TransactionDeleteDialog({
           <DialogTitle>
             {transaction?.description ? `Excluir "${transaction.description}"?` : "Excluir lançamento?"}
           </DialogTitle>
-          <DialogDescription>
-            {excluiASerie
-              ? "Todos os lançamentos passados e futuros desta recorrência serão excluídos. Isso não pode ser desfeito."
-              : "O lançamento sai do Diário de Bordo e dos saldos. Isso não pode ser desfeito."}
-          </DialogDescription>
+          <DialogDescription>{descricaoModal}</DialogDescription>
         </DialogHeader>
 
         {isCardInstallment && (
-            <div role="note" className="flex items-start gap-2 rounded-sm border border-l-[3px] border-border border-l-warn bg-card px-3 py-2 text-sm">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
-                <span>Todas as parcelas desta compra serão excluídas.</span>
-            </div>
+          <div
+            role="note"
+            className="flex items-start gap-2 rounded-lg border border-warn/40 bg-surface px-3 py-2 text-sm"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
+            <span>Todas as parcelas desta compra serão excluídas.</span>
+          </div>
         )}
 
         {!!transaction?.recurring_source && !serieLiberada && <AvisoCompacto />}
 
         {isRecurring && (
-             <fieldset className="space-y-2">
-                 <legend className="mb-2 text-sm font-medium">O que excluir</legend>
-                 <label htmlFor="r1" className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm transition-colors duration-fast hover:bg-elevated has-[:checked]:border-border-strong has-[:checked]:bg-elevated">
-                    <input
-                        type="radio"
-                        id="r1"
-                        name="deleteScope"
-                        value="SINGLE"
-                        checked={deleteScope === "SINGLE"}
-                        onChange={() => setDeleteScope("SINGLE")}
-                        className="h-4 w-4 accent-gold"
-                    />
-                    Só este lançamento
-                 </label>
-                 <label htmlFor="r2" className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm transition-colors duration-fast hover:bg-elevated has-[:checked]:border-border-strong has-[:checked]:bg-elevated">
-                    <input
-                        type="radio"
-                        id="r2"
-                        name="deleteScope"
-                        value="ALL"
-                        checked={deleteScope === "ALL"}
-                        onChange={() => setDeleteScope("ALL")}
-                        className="h-4 w-4 accent-gold"
-                    />
-                    Toda a série recorrente
-                 </label>
-             </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">O que excluir</legend>
+            <label
+              htmlFor="r-single"
+              className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border px-3 py-2 text-sm transition-colors duration-fast hover:bg-elevated has-[:checked]:border-border-strong has-[:checked]:bg-elevated"
+            >
+              <input
+                type="radio"
+                id="r-single"
+                name="deleteScope"
+                value="SINGLE"
+                checked={deleteScope === "SINGLE"}
+                onChange={() => {
+                  setDeleteScope("SINGLE")
+                  setTextoConfirmacao("")
+                }}
+                className="h-4 w-4 accent-gold"
+              />
+              <span>Só este lançamento</span>
+            </label>
+            <label
+              htmlFor="r-future"
+              className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border px-3 py-2 text-sm transition-colors duration-fast hover:bg-elevated has-[:checked]:border-border-strong has-[:checked]:bg-elevated"
+            >
+              <input
+                type="radio"
+                id="r-future"
+                name="deleteScope"
+                value="CURRENT_AND_FUTURE"
+                checked={deleteScope === "CURRENT_AND_FUTURE"}
+                onChange={() => {
+                  setDeleteScope("CURRENT_AND_FUTURE")
+                  setTextoConfirmacao("")
+                }}
+                className="mt-0.5 h-4 w-4 accent-gold"
+              />
+              <span className="flex flex-col">
+                <span>Este lançamento e os futuros</span>
+                <span className="text-xs text-muted-foreground">
+                  Mantém lançamentos anteriores intactos e encerra a regra.
+                </span>
+              </span>
+            </label>
+            <label
+              htmlFor="r-all"
+              className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border px-3 py-2 text-sm transition-colors duration-fast hover:bg-elevated has-[:checked]:border-border-strong has-[:checked]:bg-elevated"
+            >
+              <input
+                type="radio"
+                id="r-all"
+                name="deleteScope"
+                value="ALL"
+                checked={deleteScope === "ALL"}
+                onChange={() => {
+                  setDeleteScope("ALL")
+                  setTextoConfirmacao("")
+                }}
+                className="mt-0.5 h-4 w-4 accent-gold"
+              />
+              <span className="flex flex-col">
+                <span>Toda a série recorrente</span>
+                <span className="text-xs text-muted-foreground">
+                  Remove lançamentos passados, atual, futuros e a regra.
+                </span>
+              </span>
+            </label>
+          </fieldset>
+        )}
+
+        {exigeConfirmacaoForte && (
+          <div className="space-y-2 rounded-xl border border-outflow/30 bg-surface p-3.5">
+            <Label htmlFor={inputConfirmacaoId} className="text-xs font-medium text-fg-secondary">
+              Para confirmar esta exclusão em massa, digite{" "}
+              <strong className="font-mono font-bold text-foreground">
+                {PALAVRA_CONFIRMACAO_MASSA}
+              </strong>{" "}
+              abaixo:
+            </Label>
+            <Input
+              id={inputConfirmacaoId}
+              value={textoConfirmacao}
+              onChange={(e) => setTextoConfirmacao(e.target.value)}
+              placeholder={`Digite ${PALAVRA_CONFIRMACAO_MASSA}`}
+              disabled={isLoading}
+              autoComplete="off"
+            />
+          </div>
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={isLoading}
+            className="cursor-pointer"
+          >
             Cancelar
           </Button>
-          <Button variant="destructive" onClick={handleDelete} loading={isLoading}>
+          <Button
+            variant="destructive"
+            onClick={handleDelete}
+            loading={isLoading}
+            disabled={isLoading || !confirmacaoDigitadaValida}
+            className="cursor-pointer"
+          >
             <Trash2 aria-hidden="true" />
-            {excluiASerie ? "Excluir série" : "Excluir lançamento"}
+            {rotuloBotao}
           </Button>
         </DialogFooter>
       </DialogContent>

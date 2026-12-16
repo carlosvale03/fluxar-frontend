@@ -1864,6 +1864,7 @@ export default function TransactionsPage() {
         titulo={`Excluir ${selectedIds.length} ${selectedIds.length === 1 ? "lançamento" : "lançamentos"}?`}
         descricao="Todos os lançamentos selecionados serão excluídos e os saldos recalculados. Isso não pode ser desfeito."
         rotuloConfirmar="Excluir selecionados"
+        palavraConfirmacao="EXCLUIR"
         onConfirmar={() => executarAcaoLote("delete")}
       />
     </div>

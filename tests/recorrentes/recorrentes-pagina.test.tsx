@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import RecurringTransactionsPage from "@/app/(app)/transacoes/recorrentes/page"
 import { CentralPendencias } from "@/components/layout/central-pendencias"
 import { navegacaoAtiva } from "@/components/layout/navegacao"
+import { TransactionDeleteDialog } from "@/components/transactions/transaction-delete-dialog"
 import { api } from "@/services/apiClient"
 import { getActionCenter } from "@/services/reports"
+import type { Transaction } from "@/types/transactions"
 
 process.env.TZ = "America/Sao_Paulo"
 
@@ -342,5 +344,64 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Confirmar antecipação" }))
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/recurring/rec-1/generate-now/"))
+  })
+
+  it("TransactionDeleteDialog oferece escopos atual/futuros e toda a série com confirmação forte", async () => {
+    const ocorrencia = {
+      id: "tx-hbo-2",
+      description: "HBO",
+      amount: "10.00",
+      date: "2026-12-16",
+      type: "EXPENSE",
+      recurring_source: "rec-1",
+      tags: [],
+    } as unknown as Transaction
+
+    const { rerender } = render(
+      <TransactionDeleteDialog open onOpenChange={vi.fn()} onSuccess={vi.fn()} transaction={ocorrencia} />
+    )
+
+    // Escopo padrão SINGLE não exige digitar palavra
+    expect(screen.queryByPlaceholderText("Digite EXCLUIR")).not.toBeInTheDocument()
+    const btnSingle = screen.getByRole("button", { name: "Excluir lançamento" })
+    expect(btnSingle).toBeEnabled()
+
+    // Escopo CURRENT_AND_FUTURE exige digitar EXCLUIR e envia scope + transaction_id
+    await userEvent.click(screen.getByLabelText(/Este lançamento e os futuros/))
+    const btnFuture = screen.getByRole("button", { name: "Excluir este e futuros" })
+    expect(btnFuture).toBeDisabled()
+    await userEvent.type(screen.getByPlaceholderText("Digite EXCLUIR"), "EXCLUIR")
+    expect(btnFuture).toBeEnabled()
+    await userEvent.click(btnFuture)
+    await waitFor(() =>
+      expect(mockDelete).toHaveBeenCalledWith("/transactions/bulk-delete/", {
+        params: {
+          recurring_source: "rec-1",
+          scope: "CURRENT_AND_FUTURE",
+          transaction_id: "tx-hbo-2",
+        },
+      })
+    )
+
+    // Escopo ALL exige digitar EXCLUIR e envia scope=ALL
+    rerender(
+      <TransactionDeleteDialog open={false} onOpenChange={vi.fn()} onSuccess={vi.fn()} transaction={ocorrencia} />
+    )
+    rerender(
+      <TransactionDeleteDialog open onOpenChange={vi.fn()} onSuccess={vi.fn()} transaction={ocorrencia} />
+    )
+    await userEvent.click(screen.getByLabelText(/Toda a série recorrente/))
+    const btnAll = screen.getByRole("button", { name: "Excluir série completa" })
+    expect(btnAll).toBeDisabled()
+    await userEvent.type(screen.getByPlaceholderText("Digite EXCLUIR"), "EXCLUIR")
+    await userEvent.click(btnAll)
+    await waitFor(() =>
+      expect(mockDelete).toHaveBeenCalledWith("/transactions/bulk-delete/", {
+        params: {
+          recurring_source: "rec-1",
+          scope: "ALL",
+        },
+      })
+    )
   })
 })
