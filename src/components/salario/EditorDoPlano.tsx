@@ -585,7 +585,7 @@ export function EditorDoPlano({
           </p>
           {somenteDestinos && (
             <p role="note" className="text-xs text-warn">
-              No plano Essencial você usa o modelo pronto 50/30/20 e escolhe os destinos de cada pote. Edição livre disponível no Premium.
+              No seu plano atual você usa o modelo pronto 50/30/20 e escolhe os destinos de cada pote. Edição livre disponível em planos superiores.
             </p>
           )}
         </div>

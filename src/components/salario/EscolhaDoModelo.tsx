@@ -74,7 +74,7 @@ export function EscolhaDoModelo({
                       {bloqueado && (
                         <Badge variant="outline" className="gap-1 text-[11px]">
                           <Lock className="h-3 w-3" aria-hidden="true" />
-                          Premium
+                          Plano superior
                         </Badge>
                       )}
                     </div>
@@ -124,7 +124,7 @@ export function EscolhaDoModelo({
                     asChild
                     className="relative z-10 h-10 shrink-0 rounded-md px-4 self-start sm:self-auto"
                   >
-                    <Link href="/planos">Liberar no Premium</Link>
+                    <Link href="/planos">Ver planos</Link>
                   </Button>
                 ) : (
                   /* O ::after cobre a linha toda, para a linha inteira escolher o modelo */

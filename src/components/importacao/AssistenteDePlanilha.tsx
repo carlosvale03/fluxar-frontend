@@ -148,7 +148,7 @@ function ConteudoDoAssistente({
   onFechar: () => void
   arquivoInicial?: File | null
 }) {
-  const { atualizarUso } = usePlan()
+  const { atualizarUso, limite } = usePlan()
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [analise, setAnalise] = useState<AnaliseDeImportacao | null>(null)
   const [plano, setPlano] = useState<PlanoDeImportacao>({})
@@ -272,8 +272,9 @@ function ConteudoDoAssistente({
       const resposta = await importarArquivo(arquivo, enviado)
       setResultado(resposta)
       toast.success("Importação concluída.")
-      // PERM-20: contas criadas e a cota mensal de importações atualizam na tela
-      await atualizarUso()
+      // PERM-20: relê o uso quando cria contas ou há cota mensal de importação
+      const temLimiteMensal = limite("limite_importacoes_mes")?.limit !== null
+      if (resposta.accounts_created?.length || temLimiteMensal) await atualizarUso()
     } catch (erro) {
       mostrarErro(erro, enviado, "Não foi possível importar a planilha. O que você revisou continua aqui; tente de novo.")
     } finally {
