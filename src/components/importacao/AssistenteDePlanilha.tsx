@@ -37,6 +37,8 @@ interface AssistenteDePlanilhaProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   arquivoInicial?: File | null
+  onConcluido?: () => void
+  onDesfeito?: () => void
 }
 
 // IMPCOMP-37: o resumo fixo no topo da revisão. A cor acompanha sempre o
@@ -131,11 +133,22 @@ function IndicadorDeEtapas({ atual }: { atual: Etapa }) {
 
 // O conteúdo só existe com o diálogo aberto: fechar descarta o arquivo, a
 // análise e o plano
-export function AssistenteDePlanilha({ open, onOpenChange, arquivoInicial }: AssistenteDePlanilhaProps) {
+export function AssistenteDePlanilha({
+  open,
+  onOpenChange,
+  arquivoInicial,
+  onConcluido,
+  onDesfeito,
+}: AssistenteDePlanilhaProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="xl" layout="formulario" className="bg-card p-0 text-card-foreground">
-        <ConteudoDoAssistente onFechar={() => onOpenChange(false)} arquivoInicial={arquivoInicial} />
+        <ConteudoDoAssistente
+          onFechar={() => onOpenChange(false)}
+          arquivoInicial={arquivoInicial}
+          onConcluido={onConcluido}
+          onDesfeito={onDesfeito}
+        />
       </DialogContent>
     </Dialog>
   )
@@ -144,9 +157,13 @@ export function AssistenteDePlanilha({ open, onOpenChange, arquivoInicial }: Ass
 function ConteudoDoAssistente({
   onFechar,
   arquivoInicial,
+  onConcluido,
+  onDesfeito,
 }: {
   onFechar: () => void
   arquivoInicial?: File | null
+  onConcluido?: () => void
+  onDesfeito?: () => void
 }) {
   const { atualizarUso, limite } = usePlan()
   const [arquivo, setArquivo] = useState<File | null>(null)
@@ -159,6 +176,7 @@ function ConteudoDoAssistente({
   const planoAtual = useRef<PlanoDeImportacao>({})
   // Só a resposta do último pedido vale
   const ultimoPedido = useRef(0)
+  const abortAnalise = useRef<AbortController | null>(null)
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [contasAtivas, setContasAtivas] = useState<Account[]>([])
   // Erros do backend nos campos das contas do plano (IMPCOMP-24, IMPCOMP-28)
@@ -181,6 +199,7 @@ function ConteudoDoAssistente({
     void carregarContas()
     return () => {
       if (espera.current) clearTimeout(espera.current)
+      abortAnalise.current?.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -215,16 +234,22 @@ function ConteudoDoAssistente({
   }
 
   const analisar = async (escolhido: File, enviado?: PlanoDeImportacao) => {
+    abortAnalise.current?.abort()
+    const controlador = new AbortController()
+    abortAnalise.current = controlador
     const pedido = ++ultimoPedido.current
     setAnalisando(true)
     try {
-      const resposta = await analisarArquivo(escolhido, enviado)
+      const resposta = await analisarArquivo(escolhido, enviado, controlador.signal)
       if (pedido !== ultimoPedido.current) return
       setAnalise(resposta)
       setErrosDasContas({})
       guardarPlano(enviado ? mesclarPlano(planoAtual.current, resposta.plano) : resposta.plano)
     } catch (erro) {
-      if (pedido !== ultimoPedido.current) return
+      const eCancelado =
+        controlador.signal.aborted ||
+        (typeof erro === "object" && erro !== null && "code" in erro && (erro as { code?: string }).code === "ERR_CANCELED")
+      if (eCancelado || pedido !== ultimoPedido.current) return
       mostrarErro(erro, enviado, "Não foi possível analisar a planilha. Confira o arquivo e tente de novo.")
     } finally {
       if (pedido === ultimoPedido.current) setAnalisando(false)
@@ -256,6 +281,7 @@ function ConteudoDoAssistente({
 
   const trocarArquivo = () => {
     if (espera.current) clearTimeout(espera.current)
+    abortAnalise.current?.abort()
     ultimoPedido.current += 1
     setArquivo(null)
     setAnalise(null)
@@ -272,6 +298,10 @@ function ConteudoDoAssistente({
       const resposta = await importarArquivo(arquivo, enviado)
       setResultado(resposta)
       toast.success("Importação concluída.")
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+      }
+      onConcluido?.()
       // PERM-20: relê o uso quando cria contas ou há cota mensal de importação
       const temLimiteMensal = limite("limite_importacoes_mes")?.limit !== null
       if (resposta.accounts_created?.length || temLimiteMensal) await atualizarUso()
@@ -301,7 +331,13 @@ function ConteudoDoAssistente({
 
       <IndicadorDeEtapas atual={etapa} />
 
-      {resultado && <ResultadoDaImportacao resultado={resultado} onFechar={onFechar} />}
+      {resultado && (
+        <ResultadoDaImportacao
+          resultado={resultado}
+          onFechar={onFechar}
+          onDesfeito={onDesfeito}
+        />
+      )}
 
       {!emRevisao && !resultado && <PassoArquivo analisando={analisando} onEscolher={escolherArquivo} />}
 
