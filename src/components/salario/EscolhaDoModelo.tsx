@@ -1,7 +1,11 @@
 "use client"
 
+import Link from "next/link"
+import { Lock } from "lucide-react"
+
 import { BarraDaDivisao, PontoDaCor, corDaParte } from "@/components/salario/BarraDaDivisao"
 import { ComoFunciona } from "@/components/salario/SobreOModelo"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { montarBarra, percentualParaCampo, porcentagemNoHistorico } from "@/lib/salario"
@@ -14,14 +18,18 @@ interface EscolhaDoModeloProps {
   onCancelar?: () => void
   // Já existe um plano salvo: trocar de modelo zera o mapa de categorias (AD-059, AD-061)
   temPlanoSalvo?: boolean
+  // Quando false (ex.: plano Essencial), apenas o modelo 50/30/20 fica liberado
+  partilhaCompleta?: boolean
 }
 
-// SALARIO-01 e SALARIO-57: os três modelos da literatura, cada um com a obra
-// de origem, a proporção das partes e "Como funciona", e o Personalizado.
-// SALARIO-54: ao lado das partes que correspondem a uma classe, quanto essa
-// classe ocupou do salário no histórico. A linha inteira escolhe o modelo.
-// PMES-22: com um plano salvo, avisa antes que as categorias voltam para "A distribuir".
-export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, temPlanoSalvo }: EscolhaDoModeloProps) {
+export function EscolhaDoModelo({
+  modelos,
+  referencias,
+  onEscolher,
+  onCancelar,
+  temPlanoSalvo,
+  partilhaCompleta = true,
+}: EscolhaDoModeloProps) {
   return (
     <div role="region" aria-label="Escolha do modelo" className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -52,6 +60,7 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, 
         <ul className="divide-y divide-border overflow-hidden rounded-md border border-border" aria-label="Modelos">
           {modelos.map((modelo) => {
             const personalizado = modelo.parts.length === 0
+            const bloqueado = !partilhaCompleta && modelo.code !== "50_30_20"
             return (
               <li
                 key={modelo.code}
@@ -60,7 +69,15 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, 
               >
                 <div className="min-w-0 flex-1 space-y-2.5">
                   <div className="space-y-0.5">
-                    <p className="text-sm font-medium">{modelo.name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium">{modelo.name}</p>
+                      {bloqueado && (
+                        <Badge variant="outline" className="gap-1 text-[11px]">
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          Premium
+                        </Badge>
+                      )}
+                    </div>
                     <p className="text-[13px] text-muted-foreground">
                       {modelo.book ? (
                         <>
@@ -101,15 +118,25 @@ export function EscolhaDoModelo({ modelos, referencias, onEscolher, onCancelar, 
                   <ComoFunciona codigo={modelo.code} className="relative z-10" />
                 </div>
 
-                {/* O ::after cobre a linha toda, para a linha inteira escolher o modelo */}
-                <Button
-                  variant="outline"
-                  className="h-10 shrink-0 rounded-md px-4 self-start after:absolute after:inset-0 after:content-[''] sm:self-auto"
-                  onClick={() => onEscolher(modelo)}
-                  aria-label={`Usar o modelo ${modelo.name}`}
-                >
-                  Usar este modelo
-                </Button>
+                {bloqueado ? (
+                  <Button
+                    variant="outline"
+                    asChild
+                    className="relative z-10 h-10 shrink-0 rounded-md px-4 self-start sm:self-auto"
+                  >
+                    <Link href="/planos">Liberar no Premium</Link>
+                  </Button>
+                ) : (
+                  /* O ::after cobre a linha toda, para a linha inteira escolher o modelo */
+                  <Button
+                    variant="outline"
+                    className="h-10 shrink-0 rounded-md px-4 self-start after:absolute after:inset-0 after:content-[''] sm:self-auto"
+                    onClick={() => onEscolher(modelo)}
+                    aria-label={`Usar o modelo ${modelo.name}`}
+                  >
+                    Usar este modelo
+                  </Button>
+                )}
               </li>
             )
           })}

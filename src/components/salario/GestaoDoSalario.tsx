@@ -153,6 +153,7 @@ export function GestaoDoSalario() {
 
   const faltando = RECURSOS.find((r) => podeUsar(r.chave) === false)?.chave ?? null
   const acessoCarregado = RECURSOS.every((r) => podeUsar(r.chave) !== null)
+  const partilhaCompleta = podeUsar("partilha_completa") !== false
   const podeCarregarOMes = acessoCarregado && !faltando
   const travado = faltando ?? travadoPelaApi
 
@@ -471,6 +472,7 @@ export function GestaoDoSalario() {
               onEscolher={escolherModelo}
               onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
               temPlanoSalvo={plano.has_plan}
+              partilhaCompleta={partilhaCompleta}
             />
           ) : (
             <EditorDoPlano
@@ -486,6 +488,7 @@ export function GestaoDoSalario() {
               onTrocarModelo={() => setTelaDoPlano("escolha")}
               onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
               onContaCriada={carregarOpcoes}
+              somenteDestinos={!partilhaCompleta}
             />
           )}
         </div>

@@ -272,8 +272,8 @@ function ConteudoDoAssistente({
       const resposta = await importarArquivo(arquivo, enviado)
       setResultado(resposta)
       toast.success("Importação concluída.")
-      // PERM-20: as contas criadas contam no limite do plano
-      if (resposta.accounts_created?.length) await atualizarUso()
+      // PERM-20: contas criadas e a cota mensal de importações atualizam na tela
+      await atualizarUso()
     } catch (erro) {
       mostrarErro(erro, enviado, "Não foi possível importar a planilha. O que você revisou continua aqui; tente de novo.")
     } finally {

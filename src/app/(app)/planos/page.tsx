@@ -13,74 +13,68 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { nomeDoPlano, usePlan } from "@/hooks/use-plan"
+import { formatarMoeda } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/apiClient"
-import { PLANOS, type Plano, type TravaDoCatalogo, type ValorDaTrava } from "@/types/planos"
+import { PLANOS, type Plano, type PrecosDosPlanos, type TravaDoCatalogo, type ValorDaTrava } from "@/types/planos"
 
 interface PlanosDaApi {
   plan: Plano
   catalog: TravaDoCatalogo[]
+  prices?: PrecosDosPlanos
 }
 
 interface CardDePlano {
   plano: Plano
   subtitulo: string
-  mensal: string
-  anual: string
-  anualTotal: string
   destaque?: boolean
   itens: string[]
+}
+
+const PRECOS_PADRAO: PrecosDosPlanos = {
+  COMMON: { monthly_price: "0.00", annual_monthly_price: "0.00", annual_total: "0.00" },
+  ESSENTIAL: { monthly_price: "9.90", annual_monthly_price: "7.90", annual_total: "94.80" },
+  PREMIUM: { monthly_price: "14.90", annual_monthly_price: "11.90", annual_total: "142.80" },
+  PREMIUM_PLUS: { monthly_price: "24.90", annual_monthly_price: "19.90", annual_total: "238.80" },
 }
 
 const CARDS_DE_PLANO: CardDePlano[] = [
   {
     plano: "COMMON",
-    subtitulo: "Para manter o registro essencial após os 14 dias de teste.",
-    mensal: "R$ 0",
-    anual: "R$ 0",
-    anualTotal: "Sem cobrança e sem anúncios de terceiros",
+    subtitulo: "Para manter o registro essencial após o período de teste.",
     itens: [
-      "1 Carteira + 1 Conta Corrente e 1 cartão (até 2x)",
+      "1 Carteira + 1 Conta Corrente e 1 cartão (parcelas livres)",
       "Até 5 lançamentos por dia no Diário de Bordo",
       "Categorias padrão do sistema e Rotas básicas",
     ],
   },
   {
     plano: "ESSENTIAL",
-    subtitulo: "Mais fôlego no dia a dia com lançamentos ilimitados e contas livres.",
-    mensal: "R$ 6,90",
-    anual: "R$ 5,90",
-    anualTotal: "R$ 70,80/ano · economia no anual",
+    subtitulo: "Mais fôlego no dia a dia com Partilha 50/30/20, colar extrato e XLSX.",
     itens: [
-      "Lançamentos por dia ilimitados",
-      "Até 4 contas (qualquer tipo) e 2 cartões (até 6x)",
-      "Até 8 categorias próprias, 3 subcategorias e 5 marcadores",
-      "Recorrências, Calendário e 1 Destino (meta) ativo",
+      "Lançamentos por dia ilimitados e exportação em planilha (XLSX)",
+      "Até 4 contas (qualquer tipo) e 2 cartões (parcelas livres)",
+      "Partilha pronta (modelo 50/30/20) e colar extrato livre",
+      "Até 2 importações de planilha (CSV/XLSX) por mês e 1 Destino",
     ],
   },
   {
     plano: "PREMIUM",
-    subtitulo: "O método completo: importações, vínculos e limites liberados.",
-    mensal: "R$ 14,90",
-    anual: "R$ 11,90",
-    anualTotal: "R$ 142,80/ano · lote fundador",
+    subtitulo: "O método completo: Partilha livre, importações ilimitadas e PDF.",
     destaque: true,
     itens: [
-      "Contas, cartões, categorias e marcadores ilimitados",
-      "Partilha completa do salário + vínculos entre lançamentos",
-      "Importação ilimitada de extratos OFX, CSV e XLSX",
-      "Até 3 Destinos (metas financeiras)",
+      "Contas, cartões, parcelas, categorias e marcadores ilimitados",
+      "Partilha completa do salário (todos os modelos) + vínculos",
+      "Importação ilimitada (OFX, CSV, XLSX e colar extrato)",
+      "Exportação completa em PDF e XLSX + até 3 Destinos",
     ],
   },
   {
     plano: "PREMIUM_PLUS",
-    subtitulo: "Escala total, análises profundas e exportação livre dos dados.",
-    mensal: "R$ 24,90",
-    anual: "R$ 19,90",
-    anualTotal: "R$ 238,80/ano · lote fundador",
+    subtitulo: "Escala total, análises profundas e metas sem limite.",
     itens: [
-      "Tudo do Premium, sem limite de metas",
+      "Tudo do Premium, sem limite de Destinos (metas)",
       "Cartas avançadas, comparação mensal e monitor de foco",
       "Personalização da Ponte de Comando e análise por marcadores",
       "Exportação completa em PDF e XLSX",
@@ -110,6 +104,12 @@ export default function PlanosPage() {
 
   const recursos = dados?.catalog.filter((trava) => trava.type === "feature") ?? []
   const limites = dados?.catalog.filter((trava) => trava.type === "limit") ?? []
+  const precos = dados?.prices ?? PRECOS_PADRAO
+  const precoPremiumMensal = Number(precos.PREMIUM.monthly_price)
+  const precoPremiumAnual = Number(precos.PREMIUM.annual_monthly_price)
+  const descontoAnual = precoPremiumMensal > 0 && precoPremiumAnual <= precoPremiumMensal
+    ? Math.round((1 - precoPremiumAnual / precoPremiumMensal) * 100)
+    : 20
 
   return (
     <div className="container mx-auto max-w-7xl space-y-6 px-4 py-8">
@@ -144,7 +144,7 @@ export default function PlanosPage() {
                 : "Todo cadastro começa com 14 dias de Premium completo, sem pedir cartão e sem anúncios."}
             </p>
             <p className="text-xs text-fg-secondary">
-              Matriz transparente: garantia de 7 dias após cobrança e exportação livre dos seus dados a qualquer momento.
+              Garantia de 7 dias após cobrança · exportação em planilha (XLSX) em todos os planos pagos e PDF a partir do Premium.
             </p>
           </div>
         </div>
@@ -157,7 +157,7 @@ export default function PlanosPage() {
             onClick={() => setCiclo("anual")}
             className="h-8 text-xs"
           >
-            Anual (-20%)
+            Anual{descontoAnual > 0 ? ` (-${descontoAnual}%)` : ""}
           </Button>
           <Button
             type="button"
@@ -175,7 +175,13 @@ export default function PlanosPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {CARDS_DE_PLANO.map((card) => {
           const doUsuario = dados?.plan === card.plano
-          const valor = ciclo === "anual" ? card.anual : card.mensal
+          const preco = precos[card.plano]
+          const valor = card.plano === "COMMON"
+            ? "R$ 0"
+            : formatarMoeda(ciclo === "anual" ? preco.annual_monthly_price : preco.monthly_price)
+          const legendaAnual = card.plano === "COMMON"
+            ? "Sem cobrança e sem anúncios de terceiros"
+            : `${formatarMoeda(preco.annual_total)}/ano${card.plano === "PREMIUM" || card.plano === "PREMIUM_PLUS" ? " · lote fundador" : " · economia no anual"}`
           return (
             <Card
               key={card.plano}
@@ -203,7 +209,7 @@ export default function PlanosPage() {
                     {card.plano !== "COMMON" && <span className="text-xs text-fg-muted">/mês</span>}
                   </div>
                   <p className="mt-1 text-xs text-fg-muted">
-                    {ciclo === "anual" || card.plano === "COMMON" ? card.anualTotal : "Cobrança mensal sem fidelidade"}
+                    {ciclo === "anual" || card.plano === "COMMON" ? legendaAnual : "Cobrança mensal sem fidelidade"}
                   </p>
                 </div>
               </CardHeader>

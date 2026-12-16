@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { usePlan } from "@/hooks/use-plan"
+import { AvisoDeLimite } from "@/components/planos/aviso-de-limite"
 import { RecursoBloqueado } from "@/components/planos/recurso-bloqueado"
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
 import { Zimi } from "@/components/brand/zimi"
@@ -137,7 +138,8 @@ export default function ImportExportPage() {
 
   // Import state: o OFX segue no diálogo antigo; a planilha abre o
   // assistente da importação completa (IMPCOMP-43)
-  const { podeUsar } = usePlan()
+  const { podeUsar, limiteAtingido } = usePlan()
+  const limiteImportacoesAtingido = limiteAtingido("limite_importacoes_mes")
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false)
   const [isAssistenteOpen, setIsAssistenteOpen] = useState(false)
   const [isColarOpen, setIsColarOpen] = useState(false)
@@ -172,6 +174,10 @@ export default function ImportExportPage() {
 
     if (podeUsar("importacao_planilha") === false) {
       toast.error("A importação de planilhas faz parte de um plano superior.")
+      return
+    }
+    if (limiteImportacoesAtingido) {
+      toast.error("Você atingiu o limite mensal de importações de arquivo do seu plano.")
       return
     }
     setArquivoInicialPlanilha(arquivo)
@@ -453,9 +459,15 @@ export default function ImportExportPage() {
                   Abas, colunas e contas reconhecidas automaticamente.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="p-5 pt-0">
+              <CardContent className="space-y-3 p-5 pt-0">
+                <AvisoDeLimite chave="limite_importacoes_mes" rotulo="importações de arquivo neste mês" />
                 <RecursoBloqueado chave="importacao_planilha" compacto>
-                  <Button variant="outline" className="w-full" onClick={() => setIsAssistenteOpen(true)}>
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    disabled={limiteImportacoesAtingido}
+                    onClick={() => setIsAssistenteOpen(true)}
+                  >
                     Importar planilha
                   </Button>
                 </RecursoBloqueado>
@@ -473,9 +485,11 @@ export default function ImportExportPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-5 pt-0">
-                <Button variant="outline" className="w-full" onClick={() => setIsColarOpen(true)}>
-                  Colar linhas
-                </Button>
+                <RecursoBloqueado chave="importacao_planilha" compacto>
+                  <Button variant="outline" className="w-full" onClick={() => setIsColarOpen(true)}>
+                    Colar linhas
+                  </Button>
+                </RecursoBloqueado>
               </CardContent>
             </Card>
           </div>
