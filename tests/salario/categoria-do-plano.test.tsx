@@ -324,4 +324,46 @@ describe("Linha da categoria no plano do mês", () => {
     await userEvent.click(screen.getByRole("button", { name: "Voltar" }))
     expect(await screen.findByText("Atual: Necessidades")).toBeInTheDocument()
   })
+
+  it("atualiza o percentual já gasto ao vivo junto ao campo enquanto o usuário digita", async () => {
+    const linha = mostrar(categoriaDoMes({ forecast: "100.00", spent: "50.00" }))
+    expect(linha).toHaveTextContent(/Já saiu R\$\s50,00 \(50% do previsto\)/)
+
+    const previsto = screen.getByLabelText("Previsto de Mercado")
+    await userEvent.clear(previsto)
+    await userEvent.type(previsto, "20000")
+
+    // Antes mesmo de perder o foco (blur), a leitura ao lado do input já acompanha
+    expect(linha).toHaveTextContent(/Já saiu R\$\s50,00 \(25% do previsto\)/)
+  })
+
+  it("os detalhes explicam os meses da média, ausência de gastos certos e trazem ajuda oculta do Zimi", async () => {
+    const linha = mostrar(
+      categoriaDoMes({
+        category_name: "Eletrônicos",
+        average: "88.00",
+        forecast: "100.00",
+        forecast_origin: "ajuste",
+        certain_total: "0.00",
+        certain: [],
+        average_months: [
+          { year: 2026, month: 8, spent: "80.00" },
+          { year: 2026, month: 9, spent: "96.00" },
+          { year: 2026, month: 10, spent: "900.00", excluded: true },
+        ],
+      }),
+    )
+
+    await userEvent.click(within(linha).getByRole("button", { name: "Detalhes de Eletrônicos" }))
+
+    const meses = within(linha).getByRole("list", { name: "Meses da média de Eletrônicos" })
+    expect(meses).toHaveTextContent("Fora da curva")
+    expect(within(linha).getByText(/Contas recorrentes, parcelas no cartão e pendências/)).toBeInTheDocument()
+    expect(within(linha).getByText(/Você ajustou o limite deste mês/)).toBeInTheDocument()
+
+    // Explicação oculta do Zimi abre sob demanda
+    expect(screen.queryByText(/Regra do limite:/)).not.toBeInTheDocument()
+    await userEvent.click(within(linha).getByRole("button", { name: "Como isso é calculado?" }))
+    expect(within(linha).getByText(/Regra do limite:/)).toBeInTheDocument()
+  })
 })

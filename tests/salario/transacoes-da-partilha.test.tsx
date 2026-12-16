@@ -164,4 +164,42 @@ describe("TransacoesDaPartilha", () => {
     await userEvent.click(within(item).getByRole("button", { name: "Dividir Salário de outubro" }))
     expect(onDividir).toHaveBeenCalledWith("rec-1")
   })
+
+  it("permite editar o destino do pote direto na aba Transacoes e recarrega a previa ao atualizar o plano", async () => {
+    const onEditarDestino = vi.fn()
+    const { rerender } = render(
+      <TransacoesDaPartilha
+        plano={planoDoMes({ applied: true, incomes: [ENTRADA_A] })}
+        contasBancarias={CONTAS as unknown as Account[]}
+        versaoDoPlano={0}
+        divisoes={[]}
+        onDividir={onDividir}
+        onDivisoesGeradas={onDivisoesGeradas}
+        onDesfazer={onDesfazer}
+        onEditarDestino={onEditarDestino}
+      />,
+    )
+
+    const lista = await screen.findByRole("list", { name: "Transações sugeridas para Salário de outubro" })
+    await userEvent.click(within(lista).getByRole("button", { name: "Trocar destino de Guardar" }))
+    expect(onEditarDestino).toHaveBeenCalledWith("p-gua")
+
+    const chamadasAntes = post.mock.calls.filter(([url]) => url === "/salary/divisions/preview/").length
+    rerender(
+      <TransacoesDaPartilha
+        plano={planoDoMes({ applied: true, incomes: [ENTRADA_A] })}
+        contasBancarias={CONTAS as unknown as Account[]}
+        versaoDoPlano={1}
+        divisoes={[]}
+        onDividir={onDividir}
+        onDivisoesGeradas={onDivisoesGeradas}
+        onDesfazer={onDesfazer}
+        onEditarDestino={onEditarDestino}
+      />,
+    )
+
+    await vi.waitFor(() =>
+      expect(post.mock.calls.filter(([url]) => url === "/salary/divisions/preview/").length).toBeGreaterThan(chamadasAntes),
+    )
+  })
 })
