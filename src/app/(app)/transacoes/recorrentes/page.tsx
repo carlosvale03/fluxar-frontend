@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Layers, LayoutGrid, Plus, Repeat, Trash2, Zap } from "lucide-react"
+import { Layers, LayoutGrid, Pause, Plus, Repeat, Trash2, Zap } from "lucide-react"
 import { toast } from "sonner"
 
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
@@ -231,8 +231,15 @@ export default function RecurringTransactionsPage() {
     if (!seriesToDelete) return
     setIsDeleting(true)
     try {
-      await recurringService.remove(seriesToDelete.id)
-      toast.success("Recorrência excluída.")
+      const resultado = await recurringService.remove(seriesToDelete.id)
+      if (resultado.action === "deactivated") {
+        toast.info(
+          resultado.detail ||
+            "Recorrência inativada porque já possui lançamentos vinculados. Os lançamentos continuam no Diário de Bordo."
+        )
+      } else {
+        toast.success("Recorrência excluída.")
+      }
       setSeriesToDelete(null)
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
@@ -580,45 +587,75 @@ export default function RecurringTransactionsPage() {
         onConfirmar={confirmarEfetivacao}
       />
 
-      <Dialog
-        open={seriesToDelete !== null}
-        onOpenChange={(aberto) => {
-          if (!aberto && !isDeleting) setSeriesToDelete(null)
-        }}
-      >
-        <DialogContent size="sm" layout="formulario" className="bg-card text-card-foreground">
-          <DialogHeader>
-            <DialogTitle>
-              {seriesToDelete?.description
-                ? `Excluir "${seriesToDelete.description}"?`
-                : "Excluir recorrência?"}
-            </DialogTitle>
-            <DialogDescription>
-              A regra recorrente e os lançamentos ainda pendentes serão removidos. Os lançamentos já
-              efetivados seguem preservados no Diário de Bordo.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setSeriesToDelete(null)}
-              disabled={isDeleting}
-              className="cursor-pointer"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => void confirmarExclusao()}
-              loading={isDeleting}
-              className="cursor-pointer"
-            >
-              <Trash2 aria-hidden="true" />
-              Excluir recorrência
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {(() => {
+        const temLancamentos = (seriesToDelete?.generated_count ?? 0) > 0
+        const jaInativaComHistorico = temLancamentos && !seriesToDelete?.is_active
+
+        const tituloExclusao = jaInativaComHistorico
+          ? `"${seriesToDelete?.description ?? "Recorrência"}" possui lançamentos vinculados`
+          : temLancamentos
+            ? `Inativar "${seriesToDelete?.description ?? "recorrência"}"?`
+            : seriesToDelete?.description
+              ? `Excluir "${seriesToDelete.description}"?`
+              : "Excluir recorrência?"
+
+        const descricaoExclusao = jaInativaComHistorico
+          ? "Esta regra já está inativa e possui lançamentos vinculados no Diário de Bordo, por isso permanece protegida no banco para manter o histórico intacto."
+          : temLancamentos
+            ? "Como esta recorrência já gerou lançamentos, ela não será removida do banco: a regra será apenas inativada para parar de gerar novos ciclos, mantendo todos os lançamentos já criados (efetivados e pendentes) no Diário de Bordo."
+            : "Esta recorrência ainda não possui lançamentos vinculados e será removida definitivamente."
+
+        return (
+          <Dialog
+            open={seriesToDelete !== null}
+            onOpenChange={(aberto) => {
+              if (!aberto && !isDeleting) setSeriesToDelete(null)
+            }}
+          >
+            <DialogContent size="sm" layout="formulario" className="bg-card text-card-foreground">
+              <DialogHeader>
+                <DialogTitle>{tituloExclusao}</DialogTitle>
+                <DialogDescription>{descricaoExclusao}</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                {jaInativaComHistorico ? (
+                  <Button
+                    type="button"
+                    onClick={() => setSeriesToDelete(null)}
+                    className="cursor-pointer"
+                  >
+                    Entendi
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => setSeriesToDelete(null)}
+                      disabled={isDeleting}
+                      className="cursor-pointer"
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() => void confirmarExclusao()}
+                      loading={isDeleting}
+                      className="cursor-pointer"
+                    >
+                      {temLancamentos ? (
+                        <Pause aria-hidden="true" />
+                      ) : (
+                        <Trash2 aria-hidden="true" />
+                      )}
+                      {temLancamentos ? "Inativar recorrência" : "Excluir recorrência"}
+                    </Button>
+                  </>
+                )}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )
+      })()}
     </div>
   )
 }

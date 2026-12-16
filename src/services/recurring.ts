@@ -13,6 +13,12 @@ export interface ListRecurringParams {
   search?: string
 }
 
+export interface RemoveRecurringResult {
+  action: "deleted" | "deactivated"
+  detail?: string
+  recurring?: RecurringItem
+}
+
 export const recurringService = {
   list: async (params?: ListRecurringParams): Promise<PaginatedRecurringResponse> => {
     const cleanParams: Record<string, string | number> = {}
@@ -38,8 +44,12 @@ export const recurringService = {
     return response.data
   },
 
-  remove: async (id: string): Promise<void> => {
-    await api.delete(`/recurring/${id}/`)
+  remove: async (id: string): Promise<RemoveRecurringResult> => {
+    const response = await api.delete<RemoveRecurringResult | undefined>(`/recurring/${id}/`)
+    if (response?.status === 204 || !response?.data?.action) {
+      return { action: "deleted" }
+    }
+    return response.data
   },
 
   toggle: async (id: string): Promise<RecurringItem> => {

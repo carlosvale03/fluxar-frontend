@@ -74,7 +74,7 @@ export function TransactionDeleteDialog({
             scope: "ALL",
           },
         })
-        toast.success("Série recorrente e lançamentos excluídos.")
+        toast.success("Lançamentos da série excluídos. A regra continua em Recorrentes.")
       } else if (isRecurring && deleteScope === "CURRENT_AND_FUTURE") {
         await api.delete("/transactions/bulk-delete/", {
           params: {
@@ -83,7 +83,7 @@ export function TransactionDeleteDialog({
             transaction_id: transaction.id,
           },
         })
-        toast.success("Lançamento atual e futuros excluídos.")
+        toast.success("Lançamento atual e futuros excluídos. A regra continua em Recorrentes.")
       } else {
         await api.delete(`/transactions/${transaction.id}/`)
         toast.success("Lançamento excluído.")
@@ -104,16 +104,16 @@ export function TransactionDeleteDialog({
 
   const descricaoModal = (() => {
     if (isRecurring && deleteScope === "ALL") {
-      return "Todos os lançamentos passados, atual e futuros desta recorrência e a própria regra serão excluídos, recalculando os saldos. Isso não pode ser desfeito."
+      return "Todos os lançamentos passados, atual e futuros desta recorrência sairão do Diário de Bordo, recalculando os saldos. A regra recorrente não é excluída aqui e segue gerenciada na tela de Recorrentes."
     }
     if (isRecurring && deleteScope === "CURRENT_AND_FUTURE") {
-      return "Este lançamento e todos os futuros desta recorrência serão excluídos e a regra será encerrada. Os lançamentos anteriores permanecem intactos no Diário de Bordo."
+      return "Este lançamento e todos os futuros sairão do Diário de Bordo, mantendo os lançamentos anteriores e a regra recorrente intactos."
     }
     return "O lançamento sai do Diário de Bordo e dos saldos. Isso não pode ser desfeito."
   })()
 
   const rotuloBotao = (() => {
-    if (isRecurring && deleteScope === "ALL") return "Excluir série completa"
+    if (isRecurring && deleteScope === "ALL") return "Excluir lançamentos da série"
     if (isRecurring && deleteScope === "CURRENT_AND_FUTURE") return "Excluir este e futuros"
     return "Excluir lançamento"
   })()
@@ -180,7 +180,7 @@ export function TransactionDeleteDialog({
               <span className="flex flex-col">
                 <span>Este lançamento e os futuros</span>
                 <span className="text-xs text-muted-foreground">
-                  Mantém lançamentos anteriores intactos e encerra a regra.
+                  Mantém os lançamentos anteriores e a regra em Recorrentes.
                 </span>
               </span>
             </label>
@@ -203,7 +203,7 @@ export function TransactionDeleteDialog({
               <span className="flex flex-col">
                 <span>Toda a série recorrente</span>
                 <span className="text-xs text-muted-foreground">
-                  Remove lançamentos passados, atual, futuros e a regra.
+                  Remove apenas os lançamentos (passados, atual e futuros), sem apagar a regra.
                 </span>
               </span>
             </label>
