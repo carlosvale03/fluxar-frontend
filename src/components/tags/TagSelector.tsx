@@ -6,7 +6,8 @@ import { getTags, createTag } from "@/services/tags"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Check, Plus, Tag as TagIcon, X, Search, Loader2 } from "lucide-react"
+import { Check, Plus, Tag as TagIcon, Search, Loader2 } from "lucide-react"
+import { MarcadorTag } from "@/components/tags/marcador-tag"
 import { cn } from "@/lib/utils"
 import { tratarErro } from "@/lib/erros"
 import { usePlan } from "@/hooks/use-plan"
@@ -116,9 +117,7 @@ export function TagSelector({ selectedTagIds, onChange }: TagSelectorProps) {
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                     {/* Cor do marcador: dado do usuário */}
-                     <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
-                     <span className="truncate">{tag.name}</span>
+                     <MarcadorTag nome={tag.name} cor={tag.color} tamanho="xs" />
                   </div>
                   {isSelected && <Check className="h-4 w-4 shrink-0 text-gold-line" aria-hidden="true" />}
                 </button>
@@ -151,22 +150,13 @@ export function TagSelector({ selectedTagIds, onChange }: TagSelectorProps) {
         {selectedTags.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">
             {selectedTags.map(tag => (
-              <span
+              <MarcadorTag
                 key={tag.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border-strong py-0.5 pl-2.5 pr-1 text-sm text-fg-secondary"
-              >
-                {/* Cor da tag: dado do usuário */}
-                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
-                {tag.name}
-                <button
-                  type="button"
-                  aria-label={`Remover o marcador ${tag.name}`}
-                  onClick={(e) => { e.stopPropagation(); removeTag(tag.id); }}
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors duration-fast hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </span>
+                nome={tag.name}
+                cor={tag.color}
+                tamanho="sm"
+                onRemover={() => removeTag(tag.id)}
+              />
             ))}
 
             <Popover open={isOpen} onOpenChange={setIsOpen}>

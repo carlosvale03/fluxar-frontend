@@ -4,14 +4,25 @@ import type {
   CategoriaNaParte,
   DivisaoDoSalario,
   EntradasDoMes,
+  EscopoDoInsight,
+  InsightsDaPartilha,
+  ItemCategoriaEmLote,
   MesDoPlano,
   ModeloDeDivisao,
   PadroesDeGasto,
+  PedidoAplicarSobMedida,
+  PedidoPreviaSobMedida,
   PlanoDoMes,
   PlanoDoSalario,
   PlanoEnviado,
+  PreviaSobMedida,
   RecebimentoDoSalario,
   ReferenciasDoSalario,
+  RespostaAceitarSugestoes,
+  RespostaAplicarInsight,
+  RespostaAplicarSobMedida,
+  RespostaCategoriaEmLote,
+  RespostaDispensarInsight,
   RevisaoDaDivisao,
   SaidasDaDivisao,
 } from "@/types/salario"
@@ -60,10 +71,16 @@ export const salarioService = {
 
   // SALARIO-29, SALARIO-30 e SALARIO-71: sem `outflows`, nada é descontado,
   // e cada saída vem com a parte sugerida
-  revisar: async (receipt: string, adjustments?: AjustesDaDivisao, outflows?: SaidasDaDivisao) => {
+  revisar: async (
+    receipt: string,
+    adjustments?: AjustesDaDivisao,
+    outflows?: SaidasDaDivisao,
+    autoSuggestOutflows?: boolean,
+  ) => {
     const response = await api.post<RevisaoDaDivisao>("/salary/divisions/preview/", {
       receipt,
       ...opcionais(adjustments, outflows),
+      ...(autoSuggestOutflows ? { auto_suggest_outflows: true } : {}),
     })
     return response.data
   },
@@ -77,12 +94,14 @@ export const salarioService = {
     adjustments?: AjustesDaDivisao,
     outflows?: SaidasDaDivisao,
     expectedTotal?: string,
+    planUpdatedAt?: string | null,
   ) => {
     const response = await api.post<DivisaoDoSalario>("/salary/divisions/", {
       receipt,
       idempotency_key: idempotencyKey,
       ...opcionais(adjustments, outflows),
       ...(expectedTotal !== undefined ? { expected_total: expectedTotal } : {}),
+      ...(planUpdatedAt ? { plan_updated_at: planUpdatedAt } : {}),
     })
     return response.data
   },
@@ -121,21 +140,41 @@ export const salarioService = {
   },
 
   // PLANO-04 e PMES-20: `part` null é "Fora dos potes"; a escolha vale para
-  // todos os meses, e o plano do mês é relido
-  moverCategoria: async (category: string, part: string | null) => {
-    const response = await api.put<CategoriaNaParte>("/salary/category-parts/", { category, part })
+  // todos os meses, e pode devolver o plano do mês atualizado
+  moverCategoria: async (category: string, part: string | null, mes?: MesDoPlano) => {
+    const response = await api.put<CategoriaNaParte>("/salary/category-parts/", {
+      category,
+      part,
+      ...(mes ?? {}),
+    })
     return response.data
   },
 
   // AD-068: a conta da categoria no pote, para todos os meses; null é a primeira
-  trocarContaDaCategoria: async (category: string, part: string, account: string | null) => {
-    const response = await api.put<CategoriaNaParte>("/salary/category-parts/", { category, part, account })
+  trocarContaDaCategoria: async (category: string, part: string, account: string | null, mes?: MesDoPlano) => {
+    const response = await api.put<CategoriaNaParte>("/salary/category-parts/", {
+      category,
+      part,
+      account,
+      ...(mes ?? {}),
+    })
     return response.data
   },
 
   // PMES-18: grava o pote sugerido de todas as categorias a distribuir
-  aceitarSugestoesDePote: async () => {
-    const response = await api.post<{ accepted: number }>("/salary/category-parts/accept-suggestions/")
+  aceitarSugestoesDePote: async (mes?: MesDoPlano) => {
+    const response = await api.post<RespostaAceitarSugestoes>(
+      "/salary/category-parts/accept-suggestions/",
+      mes ? mes : undefined,
+    )
+    return response.data
+  },
+
+  moverCategoriasEmLote: async (items: ItemCategoriaEmLote[], mes?: MesDoPlano) => {
+    const response = await api.put<RespostaCategoriaEmLote>("/salary/category-parts/bulk/", {
+      items,
+      ...(mes ?? {}),
+    })
     return response.data
   },
 
@@ -160,6 +199,11 @@ export const salarioService = {
     return response.data
   },
 
+  confirmarEntradasSugeridas: async (mes: MesDoPlano) => {
+    const response = await api.post<PlanoDoMes>("/salary/month-plan/incomes/confirm-suggested/", mes)
+    return response.data
+  },
+
   // AD-066: troca o destino de uma entrada confirmada; `part` null é "Dividir
   // entre os potes". Devolve o plano do mês
   trocarDestino: async (mes: MesDoPlano, entrada: string, part: string | null) => {
@@ -168,8 +212,22 @@ export const salarioService = {
   },
 
   // PLANO-14 a PLANO-25: qualquer mês; sem mês, o atual
-  getPlanoDoMes: async (mes?: MesDoPlano) => {
-    const response = await api.get<PlanoDoMes>("/salary/month-plan/", mes ? { params: mes } : undefined)
+  getPlanoDoMes: async (
+    mes?: MesDoPlano,
+    opcoes?: { incluirDesfaziveis?: boolean; incluirInsights?: boolean },
+  ) => {
+    const includes: string[] = []
+    if (opcoes?.incluirDesfaziveis) includes.push("undoable_divisions")
+    if (opcoes?.incluirInsights) includes.push("insights")
+
+    const params =
+      mes || includes.length > 0
+        ? {
+            ...(mes ?? {}),
+            ...(includes.length > 0 ? { include: includes.join(",") } : {}),
+          }
+        : undefined
+    const response = await api.get<PlanoDoMes>("/salary/month-plan/", params ? { params } : undefined)
     return response.data
   },
 
@@ -213,6 +271,40 @@ export const salarioService = {
   // PLANO-37
   excluirGastoPlanejado: async (id: string) => {
     const response = await api.delete<PlanoDoMes>(`/salary/month-plan/planned/${id}/`)
+    return response.data
+  },
+
+  // Partilha Inteligente: prévia e aplicação do plano sob medida
+  preverPlanoSobMedida: async (dados: PedidoPreviaSobMedida = {}) => {
+    const response = await api.post<PreviaSobMedida>("/salary/smart-plan/preview/", dados)
+    return response.data
+  },
+
+  aplicarPlanoSobMedida: async (dados: PedidoAplicarSobMedida = {}) => {
+    const response = await api.post<RespostaAplicarSobMedida>("/salary/smart-plan/apply/", dados)
+    return response.data
+  },
+
+  // Partilha Inteligente: aprendizado contínuo mês a mês
+  getInsights: async () => {
+    const response = await api.get<InsightsDaPartilha>("/salary/insights/")
+    return response.data
+  },
+
+  aplicarInsight: async (dados: {
+    insight_id: string
+    scope?: EscopoDoInsight
+    year?: number
+    month?: number
+  }) => {
+    const response = await api.post<RespostaAplicarInsight>("/salary/insights/apply/", dados)
+    return response.data
+  },
+
+  dispensarInsight: async (insightId: string) => {
+    const response = await api.post<RespostaDispensarInsight>("/salary/insights/dismiss/", {
+      insight_id: insightId,
+    })
     return response.data
   },
 }

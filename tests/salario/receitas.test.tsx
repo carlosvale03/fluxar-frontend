@@ -69,8 +69,12 @@ const chamadasDoMes = () => get.mock.calls.filter(([url]) => url === "/salary/mo
 // "Categorias de salário" fica no cabeçalho da etapa 2 e abre o painel
 async function abrirPainel() {
   render(<SalarioPage />)
-  const etapa = screen.getByRole("region", { name: "Entradas" })
-  await userEvent.click(within(etapa).getByRole("button", { name: "Categorias de salário" }))
+  await screen.findByRole("heading", { name: "Partilha" })
+  const navEtapas = screen.queryByRole("navigation", { name: "Etapas do mês" })
+  if (navEtapas) {
+    await userEvent.click(within(navEtapas).getByRole("link", { name: /^Entradas/ }))
+  }
+  await userEvent.click(await screen.findByRole("button", { name: "Categorias de salário" }))
   const painel = await screen.findByRole("dialog", { name: "Categorias de salário" })
   await within(painel).findAllByRole("checkbox")
   return painel
@@ -129,7 +133,7 @@ describe("Categorias de salário", { timeout: 15000 }, () => {
     await vi.waitFor(() => expect(chamadasDoMes()).toHaveLength(2))
 
     // Aberto de novo, a nova escolha vem marcada e Salvar desabilitado
-    await userEvent.click(within(screen.getByRole("region", { name: "Entradas" })).getByRole("button", { name: "Categorias de salário" }))
+    await userEvent.click(screen.getByRole("button", { name: "Categorias de salário" }))
     const denovo = await screen.findByRole("dialog", { name: "Categorias de salário" })
     expect(await within(denovo).findByRole("checkbox", { name: "Freelance" })).toBeChecked()
     expect(within(denovo).getByRole("checkbox", { name: "Salário" })).not.toBeChecked()

@@ -169,7 +169,7 @@ function Escolha({
 
   return (
     <>
-      <div className="space-y-4 p-6">
+      <div className="min-w-0 space-y-4 p-6">
         {lista.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nenhuma categoria de entrada ainda. Crie uma abaixo para marcar o salário.
@@ -189,10 +189,11 @@ function Escolha({
                   >
                     <Checkbox
                       id={id}
+                      className="shrink-0"
                       checked={marcadas.includes(categoria.id)}
                       onCheckedChange={(marcada) => alternar(categoria.id, marcada === true)}
                     />
-                    <span>{categoria.name}</span>
+                    <span className="min-w-0 break-words">{categoria.name}</span>
                   </label>
                 </li>
               )

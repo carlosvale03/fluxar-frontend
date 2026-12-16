@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
+import type { MesDoPlano, PlanoDoMes } from "@/types/salario"
 
 export const FORA_DOS_POTES = "Fora dos potes"
 
@@ -18,8 +19,10 @@ interface EscolhaDoPoteProps {
   // O pote atual: o id, null para "Fora dos potes" e undefined quando a
   // categoria ainda está "A distribuir" (nada marcado)
   atual: string | null | undefined
-  // A escolha foi gravada: o plano do mês é relido
+  // A escolha foi gravada: o plano do mês é atualizado ou relido
   onMovida: (pote: string | null) => void
+  mes?: MesDoPlano
+  onPlano?: (plano: PlanoDoMes) => void
   // O botão que abre a lista (o nome da categoria ou "Mudar de pote")
   children: ReactNode
 }
@@ -27,7 +30,7 @@ interface EscolhaDoPoteProps {
 // PMES-19, PMES-20 e PMES-24: a lista dos potes do plano, mais "Fora dos
 // potes", com o atual marcado. Setas, Home e End movem o foco; Enter ou
 // espaço gravam; Esc fecha. A escolha vale para todos os meses.
-export function EscolhaDoPote({ categoria, potes, atual, onMovida, children }: EscolhaDoPoteProps) {
+export function EscolhaDoPote({ categoria, potes, atual, onMovida, mes, onPlano, children }: EscolhaDoPoteProps) {
   const [aberta, setAberta] = useState(false)
   const [gravando, setGravando] = useState(false)
   const opcoes = useRef<(HTMLLIElement | null)[]>([])
@@ -47,10 +50,11 @@ export function EscolhaDoPote({ categoria, potes, atual, onMovida, children }: E
     }
     setGravando(true)
     try {
-      await salarioService.moverCategoria(categoria.id, pote)
+      const resposta = await salarioService.moverCategoria(categoria.id, pote, mes)
       toast.success("Salvo para os próximos meses.")
       setAberta(false)
-      onMovida(pote)
+      if (resposta?.month_plan && onPlano) onPlano(resposta.month_plan)
+      else onMovida(pote)
     } catch (erro) {
       // O pote anterior continua marcado
       tratarErro(erro, { mensagemPadrao: "Não foi possível mudar o pote da categoria. Tente de novo." })

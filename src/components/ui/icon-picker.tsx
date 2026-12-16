@@ -203,7 +203,7 @@ export function IconPicker({ value, onChange, className }: IconPickerProps) {
 }
 
 // Utility to render dynamic icon
-export function LucideIcon({ name, className, ...props }: { name: string; className?: string } & any) {
-  const IconComponent = (LucideIcons as any)[name] || LucideIcons.HelpCircle
+export function LucideIcon({ name, className, ...props }: { name?: string | null; className?: string } & any) {
+  const IconComponent = (name && (LucideIcons as any)[name]) || LucideIcons.Tag
   return <IconComponent className={className} {...props} />
 }

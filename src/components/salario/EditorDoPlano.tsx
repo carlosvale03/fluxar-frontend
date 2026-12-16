@@ -173,6 +173,7 @@ const GRUPOS_DE_CONTAS: { tipo: AccountType; rotulo: string }[] = [
   { tipo: AccountType.CHECKING, rotulo: "Contas correntes" },
   { tipo: AccountType.SAVINGS, rotulo: "Poupanças" },
   { tipo: AccountType.WALLET, rotulo: "Carteiras" },
+  { tipo: AccountType.VOUCHER, rotulo: "Vales / Benefícios" },
   { tipo: AccountType.INVESTMENT, rotulo: "Investimentos" },
   { tipo: AccountType.PIGGY_BANK, rotulo: "Cofrinhos" },
 ]
@@ -280,6 +281,7 @@ interface EditorDoPlanoProps {
   focarDestino?: number | null
   // O modelo de onde as partes vieram, para explicar as partes com o sentido dele
   codigoDoModelo?: string | null
+  temDivisoesAtivas?: boolean
   onContaCriada?: () => Promise<void> | void
 }
 
@@ -298,6 +300,7 @@ export function EditorDoPlano({
   onCancelar,
   focarDestino = null,
   codigoDoModelo = null,
+  temDivisoesAtivas = false,
   onContaCriada,
 }: EditorDoPlanoProps) {
   const [partes, setPartes] = useState<Rascunho[]>(() => partesIniciais.map(rascunhoDe))
@@ -469,8 +472,8 @@ export function EditorDoPlano({
     document.getElementById(`nome-da-${chave}`)?.focus()
   }
 
-  // Trocar de modelo descarta as mudanças: com alguma, pede confirmação
-  const pedirTroca = () => (alterado ? setConfirmarTroca(true) : onTrocarModelo())
+  // Trocar de modelo descarta as mudanças ou desvincula divisões ativas: pede confirmação
+  const pedirTroca = () => (alterado || temDivisoesAtivas ? setConfirmarTroca(true) : onTrocarModelo())
 
   // As partes no formato da API; com algum campo vazio ou valor que o backend
   // recusa, marca os erros ao lado de cada campo e devolve null
@@ -889,7 +892,11 @@ export function EditorDoPlano({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Trocar de modelo?</AlertDialogTitle>
-            <AlertDialogDescription>As mudanças que você fez nos potes serão descartadas.</AlertDialogDescription>
+            <AlertDialogDescription>
+              {temDivisoesAtivas
+                ? "Este mês já tem divisões ativas. Ao trocar de modelo, o progresso transferido do plano anterior será desvinculado e as mudanças nos potes serão descartadas."
+                : "As mudanças que você fez nos potes serão descartadas."}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Continuar editando</AlertDialogCancel>

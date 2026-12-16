@@ -48,7 +48,7 @@ export function ModalDeFormulario({
 
   const miolo = (
     <>
-      <div className="space-y-6 p-6">{children}</div>
+      <div className="min-w-0 space-y-6 p-6">{children}</div>
 
       <DialogFooter className="gap-2 border-t border-border bg-elevated/40 px-6 py-4 sm:rounded-b-2xl">
         {acoes}
@@ -99,7 +99,7 @@ export function ModalDeFormulario({
         </DialogHeader>
 
         {onSubmit ? (
-          <form onSubmit={onSubmit} noValidate={semValidacaoNativa}>
+          <form className="min-w-0" onSubmit={onSubmit} noValidate={semValidacaoNativa}>
             {miolo}
           </form>
         ) : (

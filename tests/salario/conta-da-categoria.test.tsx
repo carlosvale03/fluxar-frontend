@@ -69,42 +69,59 @@ describe("Conta da categoria no pote", () => {
     expect(within(linha).queryByRole("combobox", { name: "Conta de Supermercado" })).not.toBeInTheDocument()
   })
 
-  it("com mais de uma conta, o seletor mostra a primeira por padrão", () => {
+  it("com mais de uma conta, não repete a primeira conta na linha", () => {
     const linha = mostrarCategoria(SUPERMERCADO, [INTER, VALE])
 
-    expect(within(linha).getByRole("combobox", { name: "Conta de Supermercado" })).toHaveTextContent("Banco Inter")
+    expect(linha).not.toHaveTextContent("· Banco Inter")
   })
 
   it("mostra a conta escolhida que vem do plano", () => {
     const linha = mostrarCategoria({ ...SUPERMERCADO, account: { id: "c-vale", name: VALE.name } }, [INTER, VALE])
 
-    expect(within(linha).getByRole("combobox", { name: "Conta de Supermercado" })).toHaveTextContent(VALE.name)
+    expect(linha).toHaveTextContent(`· ${VALE.name}`)
   })
 
-  it("trocar a conta grava para todos os meses e relê o plano", async () => {
+  it("trocar a conta pelo menu grava para todos os meses e relê o plano", async () => {
     const linha = mostrarCategoria(SUPERMERCADO, [INTER, VALE])
 
-    await userEvent.click(within(linha).getByRole("combobox", { name: "Conta de Supermercado" }))
-    await userEvent.click(await screen.findByRole("option", { name: VALE.name }))
+    await userEvent.click(within(linha).getByRole("button", { name: "Ações de Supermercado" }))
+    await userEvent.click(await screen.findByRole("button", { name: /Trocar conta/ }))
+    const lista = await screen.findByRole("listbox", { name: "Conta de Supermercado" })
+    await userEvent.click(within(lista).getByRole("button", { name: VALE.name }))
 
-    expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-super", part: "p-nec", account: "c-vale" })
+    expect(put).toHaveBeenCalledWith("/salary/category-parts/", {
+      category: "cat-super",
+      part: "p-nec",
+      account: "c-vale",
+      year: 2026,
+      month: 11,
+    })
     await vi.waitFor(() => expect(onMovida).toHaveBeenCalledTimes(1))
   })
 
   it("voltar para a primeira conta grava nulo", async () => {
     const linha = mostrarCategoria({ ...SUPERMERCADO, account: { id: "c-vale", name: VALE.name } }, [INTER, VALE])
 
-    await userEvent.click(within(linha).getByRole("combobox", { name: "Conta de Supermercado" }))
-    await userEvent.click(await screen.findByRole("option", { name: "Banco Inter" }))
+    await userEvent.click(within(linha).getByRole("button", { name: "Ações de Supermercado" }))
+    await userEvent.click(await screen.findByRole("button", { name: /Trocar conta/ }))
+    const lista = await screen.findByRole("listbox", { name: "Conta de Supermercado" })
+    await userEvent.click(within(lista).getByRole("button", { name: "Banco Inter" }))
 
-    expect(put).toHaveBeenCalledWith("/salary/category-parts/", { category: "cat-super", part: "p-nec", account: null })
+    expect(put).toHaveBeenCalledWith("/salary/category-parts/", {
+      category: "cat-super",
+      part: "p-nec",
+      account: null,
+      year: 2026,
+      month: 11,
+    })
   })
 
-  it("no mês passado, mostra a conta sem seletor", () => {
+  it("no mês passado, mostra a conta sem ação de trocar", async () => {
     const linha = mostrarCategoria({ ...SUPERMERCADO, account: { id: "c-vale", name: VALE.name } }, [INTER, VALE], false)
 
-    expect(within(linha).queryByRole("combobox")).not.toBeInTheDocument()
-    expect(linha).toHaveTextContent(`Conta ${VALE.name}`)
+    expect(linha).toHaveTextContent(`· ${VALE.name}`)
+    await userEvent.click(within(linha).getByRole("button", { name: "Ações de Supermercado" }))
+    expect(screen.queryByRole("button", { name: /Trocar conta/ })).not.toBeInTheDocument()
   })
 })
 
@@ -181,10 +198,13 @@ describe("Quanto cabe em cada conta do pote", () => {
     expect(within(regiao).queryByRole("list", { name: /Quanto cabe em cada conta/ })).not.toBeInTheDocument()
   })
 
-  it("as categorias do pote ganham o seletor de conta", () => {
+  it("as categorias do pote ocultam a conta principal e permitem trocar pelo menu", async () => {
     const regiao = mostrarPote(pote())
+    const linha = within(regiao).getByRole("listitem", { name: "Supermercado" })
 
-    expect(within(regiao).getByRole("combobox", { name: "Conta de Supermercado" })).toBeInTheDocument()
+    expect(linha).not.toHaveTextContent("· Banco Inter")
+    await userEvent.click(within(linha).getByRole("button", { name: "Ações de Supermercado" }))
+    expect(await screen.findByRole("button", { name: /Trocar conta/ })).toBeInTheDocument()
   })
 })
 

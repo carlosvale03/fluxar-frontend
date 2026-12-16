@@ -2,7 +2,8 @@
 
 import { useId, useState, type ReactNode } from "react"
 import { format } from "date-fns"
-import { CheckCircle2, Clock, Info, PiggyBank } from "lucide-react"
+import { CheckCircle2, ChevronDown, Clock, GitBranch, Info, PiggyBank } from "lucide-react"
+import { toast } from "sonner"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { lerData, nomeDoMes } from "@/lib/datas"
 import { formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { resolverInstituicao } from "@/lib/instituicoes"
+import { cn } from "@/lib/utils"
 import { salarioService } from "@/services/salario"
 import type { Account } from "@/types/accounts"
 import type { EntradaDoMes, MesDoPlano, PlanoDoMes } from "@/types/salario"
@@ -27,7 +29,8 @@ interface TotalDoMesProps {
   // AD-066: os potes do plano, na ordem, para o destino de cada entrada
   potes?: { id: string; name: string }[]
   contasBancarias?: Account[]
-  // O fluxo do salário, abaixo das entradas
+  onAbrirEntradas?: () => void
+  // O fluxo do salário, exibido sob demanda abaixo das entradas
   children?: ReactNode
 }
 
@@ -77,9 +80,20 @@ export function EstadoDaDivisao({ entrada }: { entrada: EntradaDoMes }) {
 // salário do mês em destaque, cada entrada numa linha com a data, a conta, o
 // valor, o estado do dinheiro e o destino (AD-066), a dica da média e o
 // valor esperado
-export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], contasBancarias, children }: TotalDoMesProps) {
+export function TotalDoMes({
+  plano,
+  mes,
+  editavel,
+  onPlano,
+  potes = [],
+  contasBancarias,
+  onAbrirEntradas,
+  children,
+}: TotalDoMesProps) {
   const [informando, setInformando] = useState(false)
   const [trocando, setTrocando] = useState<string | null>(null)
+  const [confirmandoSugeridas, setConfirmandoSugeridas] = useState(false)
+  const [mapaAberto, setMapaAberto] = useState(false)
   const [valorEsperado, setValorEsperado] = useState(plano.expected_amount ?? "")
   const [salvando, setSalvando] = useState(false)
   const idDoCampo = useId()
@@ -117,6 +131,22 @@ export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], contasBa
 
   const confirmadas = plano.incomes_confirmed ?? origem === "entradas"
 
+  const confirmarSugestaoRapida = async () => {
+    setConfirmandoSugeridas(true)
+    try {
+      const novo = await salarioService.confirmarEntradasSugeridas(mes)
+      onPlano(novo)
+      toast.success("Entradas confirmadas.")
+    } catch (erro) {
+      tratarErro(erro, {
+        mensagemPadrao: "Não foi possível confirmar as entradas sugeridas. Tente de novo.",
+        tentarDeNovo: confirmarSugestaoRapida,
+      })
+    } finally {
+      setConfirmandoSugeridas(false)
+    }
+  }
+
   const abrirValorEsperado = () => {
     setValorEsperado(plano.expected_amount ?? "")
     setInformando(true)
@@ -140,12 +170,34 @@ export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], contasBa
         </p>
       </div>
 
-      {/* PMES-07: a sugestão ainda não foi conferida */}
-      {origem === "sugestao" && (
-        <p role="note" className="flex items-center gap-2 rounded-md bg-info/10 px-4 py-3 text-[14px] text-fg">
-          <Info aria-hidden className="h-4 w-4 shrink-0 text-info" />
-          Sugestão: confirme as entradas
-        </p>
+      {/* PMES-07: confirmação inline em 1 clique quando há sugestão */}
+      {origem === "sugestao" && !confirmadas && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-info/10 px-4 py-3 text-[14px] text-fg"
+        >
+          <p className="flex items-center gap-2">
+            <Info aria-hidden className="h-4 w-4 shrink-0 text-info" />
+            <span>Sugestão: confira as receitas abaixo e confirme para calcular seus potes.</span>
+          </p>
+          {editavel && (
+            <div className="flex flex-wrap items-center gap-2">
+              {onAbrirEntradas && (
+                <Button type="button" variant="ghost" className="h-9 px-3 text-[13px]" onClick={onAbrirEntradas}>
+                  Escolher outras
+                </Button>
+              )}
+              <Button
+                type="button"
+                className="h-9 px-4 text-[13px]"
+                loading={confirmandoSugeridas}
+                onClick={confirmarSugestaoRapida}
+              >
+                Confirmar estas entradas
+              </Button>
+            </div>
+          )}
+        </div>
       )}
 
       {/* PMES-12 */}
@@ -246,7 +298,21 @@ export function TotalDoMes({ plano, mes, editavel, onPlano, potes = [], contasBa
         </div>
       )}
 
-      {total !== null && children && <div className="border-t border-border-subtle pt-6">{children}</div>}
+      {total !== null && children && (
+        <div className="border-t border-border-subtle pt-4">
+          <button
+            type="button"
+            aria-expanded={mapaAberto}
+            onClick={() => setMapaAberto((a) => !a)}
+            className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-[14px] font-medium text-fg-secondary transition-colors hover:bg-elevated hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <GitBranch className="h-4 w-4" aria-hidden="true" />
+            <span>{mapaAberto ? "Ocultar mapa visual do salário" : "Ver mapa visual do salário"}</span>
+            <ChevronDown className={cn("h-4 w-4 transition-transform", mapaAberto && "rotate-180")} aria-hidden="true" />
+          </button>
+          {mapaAberto && <div className="pt-4">{children}</div>}
+        </div>
+      )}
     </div>
   )
 }

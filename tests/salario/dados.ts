@@ -308,8 +308,12 @@ export function planoDoMes(trocas: Partial<PlanoDoMes> = {}): PlanoDoMes {
   }
 }
 
-// Na etapa 4, "Dividir" da entrada abre a revisão da divisão dela
+// Na etapa 5 (Transações), "Dividir" da entrada abre a revisão da divisão dela
 export async function dividirPelaPagina(descricao = "Salário de outubro") {
+  if (!screen.queryByRole("region", { name: "Dinheiro nos potes" })) {
+    const nav = await screen.findByRole("navigation", { name: "Etapas do mês" })
+    await userEvent.click(within(nav).getByRole("link", { name: /^Transações/ }))
+  }
   const linha = await screen.findByRole("region", { name: "Dinheiro nos potes" })
   await userEvent.click(await within(linha).findByRole("button", { name: `Dividir ${descricao}` }))
 }

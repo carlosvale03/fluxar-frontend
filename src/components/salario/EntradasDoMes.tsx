@@ -154,7 +154,7 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano, po
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         {!editavel && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Lock aria-hidden className="h-3.5 w-3.5" />
@@ -174,7 +174,7 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano, po
               : "Nenhuma receita na janela do mês."}
           </p>
         ) : (
-          <ul aria-label="Entradas" className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
+          <ul aria-label="Entradas" className="min-w-0 divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
             {entradas.map((entrada) => {
               const outroMes = emOutroMes(entrada, mes)
               const idDoRotulo = `${idDaSoma}-${entrada.id}`
@@ -182,18 +182,18 @@ export function EntradasDoMes({ aberto, onOpenChange, mes, editavel, onPlano, po
                 <li
                   key={entrada.id}
                   aria-label={entrada.description}
-                  className={cn("flex items-start gap-3 px-3.5 py-3", outroMes && "opacity-70")}
+                  className={cn("flex min-w-0 items-start gap-3 px-3.5 py-3", outroMes && "opacity-70")}
                 >
                   <Checkbox
-                    className="mt-1"
+                    className="mt-1 shrink-0"
                     aria-labelledby={idDoRotulo}
                     checked={marcadas.has(entrada.id)}
                     disabled={!editavel || outroMes || enviando}
                     onCheckedChange={(marcar) => alternar(entrada.id, marcar === true)}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span id={idDoRotulo} className="min-w-0 truncate text-[15px] font-semibold">
+                    <div className="flex min-w-0 items-baseline justify-between gap-3">
+                      <span id={idDoRotulo} className="min-w-0 flex-1 text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
                         {entrada.description}
                       </span>
                       <span className="value-m shrink-0 text-inflow">{formatarMoeda(entrada.amount)}</span>

@@ -67,7 +67,10 @@ const PLANO_COM_LIVRE: PlanoDoSalario = {
   salary_categories: ["cat-salario"],
 }
 
-const regiaoDoPlano = () => screen.findByRole("region", { name: "Plano de divisão" })
+const regiaoDoPlano = async () => {
+  await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
+  return screen.findByRole("region", { name: "Plano de divisão" })
+}
 const partes = () => screen.getByRole("list", { name: "Potes do plano" })
 const legenda = (nome: string) => within(partes()).getByRole("listitem", { name: nome })
 const barra = () => screen.getByRole("img", { name: /^Divisão do salário/ })
@@ -197,7 +200,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
 
   it("editar muda a barra na hora, e Cancelar volta ao plano salvo sem gravar", async () => {
     render(<SalarioPage />)
-    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await regiaoDoPlano()
+    await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
     // Com as outras travadas, baixar Guardar deixa o resto livre
     await userEvent.click(screen.getByRole("button", { name: "Travar Essenciais" }))
     await userEvent.click(screen.getByRole("button", { name: "Travar Dispensáveis" }))
@@ -220,7 +224,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
 
   it("a soma acima de 100% fica em vermelho, com o aviso", async () => {
     render(<SalarioPage />)
-    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await regiaoDoPlano()
+    await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
     await userEvent.click(screen.getByRole("button", { name: "Travar Essenciais" }))
     await userEvent.click(screen.getByRole("button", { name: "Travar Dispensáveis" }))
 
@@ -280,7 +285,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
 
   it("trocar de modelo sem mudanças vai direto à escolha", async () => {
     render(<SalarioPage />)
-    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await regiaoDoPlano()
+    await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
 
     await userEvent.click(screen.getByRole("button", { name: "Trocar de modelo" }))
 
@@ -290,7 +296,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
 
   it("trocar de modelo com mudanças pede confirmação antes de descartar", async () => {
     render(<SalarioPage />)
-    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await regiaoDoPlano()
+    await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
     await userEvent.clear(screen.getByLabelText("Nome do pote 3"))
     await userEvent.type(screen.getByLabelText("Nome do pote 3"), "Viagem")
 
@@ -335,7 +342,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
   it("no editor, o pote com conta escolhe contas a mais, sem repetir a primeira, e envia extra_accounts", async () => {
     comPlano(PLANO_COM_LIVRE)
     render(<SalarioPage />)
-    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await regiaoDoPlano()
+    await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
 
     const reserva = within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: "Reserva" })
     // Os potes sem conta não têm a escolha
@@ -360,7 +368,8 @@ describe("Resumo e edição do plano", { timeout: 15000 }, () => {
       response: { status: 400, data: { parts: [{}, {}, { extra_accounts: ["A conta Banco Azul aparece duas vezes no pote."] }] } },
     })
     render(<SalarioPage />)
-    await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
+    await regiaoDoPlano()
+    await userEvent.click(screen.getByRole("button", { name: "Editar plano" }))
     await userEvent.click(screen.getByRole("button", { name: "Salvar plano" }))
 
     const reserva = within(screen.getByRole("list", { name: "Potes do plano" })).getByRole("listitem", { name: "Reserva" })

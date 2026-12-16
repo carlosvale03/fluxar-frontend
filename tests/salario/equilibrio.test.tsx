@@ -136,6 +136,7 @@ describe("Ajuste dos percentuais no editor", { timeout: 15000 }, () => {
       ],
     })
     render(<SalarioPage />)
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
 
     await digitar("Casa", "40")

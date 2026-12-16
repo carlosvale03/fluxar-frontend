@@ -77,7 +77,6 @@ const chamadasDasRecentes = () => get.mock.calls.filter(([url]) => url === "/sal
 // Gera a divisão pela revisão e abre a confirmação do desfazer
 async function gerarEPedirParaDesfazer() {
   render(<SalarioPage />)
-  await screen.findByRole("region", { name: "Plano de divisão" })
   await dividirPelaPagina()
   const janela = await screen.findByRole("dialog")
   await within(janela).findByRole("list", { name: "Lançamentos que serão criados" })
@@ -92,7 +91,7 @@ beforeEach(() => {
   auth.user = usuario()
   recentes = () => []
   const dados: Record<string, unknown> = {
-    "/salary/month-plan/": planoDoMes(),
+    "/salary/month-plan/": planoDoMes({ applied: true }),
     "/salary/references/": referencias(),
     "/salary/plan/": PLANO_SALVO,
     "/salary/models/": MODELOS,
@@ -232,7 +231,7 @@ describe("Divisões recentes", { timeout: 15000 }, () => {
   it("sem divisões no prazo, a seção não aparece", async () => {
     render(<SalarioPage />)
 
-    await screen.findByRole("region", { name: "Plano de divisão" })
+    await screen.findByRole("region", { name: "Dinheiro nos potes" })
     await vi.waitFor(() => expect(chamadasDasRecentes()).toHaveLength(1))
     expect(screen.queryByRole("heading", { name: "Divisões recentes" })).not.toBeInTheDocument()
   })

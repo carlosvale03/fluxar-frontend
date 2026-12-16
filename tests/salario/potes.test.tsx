@@ -106,8 +106,8 @@ describe("Potes nos textos da Partilha", { timeout: 15000 }, () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
 
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await screen.findByRole("list", { name: "Potes do plano" })
-    await screen.findByRole("region", { name: "Salário de novembro" })
 
     expect(screen.getByRole("region", { name: "Plano de divisão" })).toHaveTextContent(
       "Os potes são atendidos na ordem; o que sobra fica livre na conta onde a entrada caiu.",
@@ -119,6 +119,7 @@ describe("Potes nos textos da Partilha", { timeout: 15000 }, () => {
     comPlano(PLANO_SALVO)
     render(<SalarioPage />)
 
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Editar plano" }))
 
     expect(screen.getByRole("button", { name: "Adicionar pote" })).toBeInTheDocument()
@@ -131,7 +132,7 @@ describe("Potes nos textos da Partilha", { timeout: 15000 }, () => {
     render(<SalarioPage />)
 
     await screen.findByRole("region", { name: "Escolha do modelo" })
-    expect(screen.getByText("Comece por um modelo conhecido e ajuste os potes depois.")).toBeInTheDocument()
-    expect(textoDe(screen.getByRole("region", { name: "Plano" }))).not.toMatch(PARTE)
+    expect(screen.getByText("Escolha um modelo para seus potes")).toBeInTheDocument()
+    expect(textoDe(screen.getByRole("region", { name: "Configuração inicial da partilha" }))).not.toMatch(PARTE)
   })
 })

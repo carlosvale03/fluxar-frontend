@@ -77,6 +77,7 @@ describe("Salário do mês na etapa 1", { timeout: 15000 }, () => {
     comDados(referencias(), planoDoMes({ total: "4437.00" }))
     render(<SalarioPage />)
 
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     expect(await screen.findByText(/Com o salário de novembro \(R\$\s4\.437,00\)/)).toBeInTheDocument()
     expect(await recebeNoEditor("Necessidades")).toHaveTextContent("Recebe R$ 2.440,35")
     expect(screen.queryByText(/Com o salário recebido/)).not.toBeInTheDocument()
@@ -86,6 +87,7 @@ describe("Salário do mês na etapa 1", { timeout: 15000 }, () => {
     comDados({ ...referencias(), month_salary: { year: 2026, month: 11, amount: "437.00" } }, null)
     render(<SalarioPage />)
 
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     expect(await screen.findByText(/Com o salário de novembro \(R\$\s437,00\)/)).toBeInTheDocument()
     expect(await recebeNoEditor("Necessidades")).toHaveTextContent("Recebe R$ 240,35")
   })
@@ -94,6 +96,7 @@ describe("Salário do mês na etapa 1", { timeout: 15000 }, () => {
     comDados(referencias(), null)
     render(<SalarioPage />)
 
+    await userEvent.click(await screen.findByRole("link", { name: /^Plano/ }))
     expect(await screen.findByText(/Com a média do seu salário \(R\$\s3\.000,00\)/)).toBeInTheDocument()
     expect(screen.queryByText(/Com o salário de novembro/)).not.toBeInTheDocument()
   })
