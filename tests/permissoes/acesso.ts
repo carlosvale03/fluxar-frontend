@@ -22,6 +22,7 @@ export const RECURSOS: ChaveDeRecurso[] = [
   "exportacao_pdf",
   "exportacao_xlsx",
   "gestao_do_salario",
+  "partilha_completa",
   "vinculos",
   "contas_avancadas",
   "categorias_customizadas",
@@ -35,6 +36,7 @@ export const LIMITES: ChaveDeLimite[] = [
   "limite_tags",
   "limite_metas",
   "limite_transacoes_dia",
+  "limite_importacoes_mes",
   "limite_parcelas",
 ]
 

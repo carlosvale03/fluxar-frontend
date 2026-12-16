@@ -11,6 +11,7 @@ import { toast } from "sonner"
 import { getAdminStats, getSystemLogs, getAdministradores, updateSystemSettings, getSystemSettings, AdminStats, SystemLog, FiltrosDoLog, getAdminPlans, updateAdminPlans, ConfiguracaoDosPlanos, MudancaDosPlanos } from "@/services/admin"
 import type { User } from "@/contexts/auth-context"
 import { TabelaDeTravas } from "@/components/planos/tabela-de-travas"
+import { EditorPrecosPlanos } from "@/app/(admin)/admin/_componentes/editor-precos-planos"
 import { CardsDeSaude } from "@/components/admin/saude-do-sistema"
 import { ACOES_DO_LOG, ValoresDoLog, rotuloDaAcao } from "@/app/(admin)/admin/_componentes/log-de-auditoria"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -287,7 +288,10 @@ export default function AdminSettingsPage() {
         </TabsContent>
 
         {/* --- PLANOS E TRAVAS (PERM-10 a PERM-13) --- */}
-        <TabsContent value="plans" className="mt-8">
+        <TabsContent value="plans" className="mt-8 space-y-6">
+            {planos?.prices && (
+                <EditorPrecosPlanos precos={planos.prices} aoMudar={mudarPlanos} />
+            )}
             <Card className="overflow-hidden">
                 <CardHeader className="border-b border-border">
                     <CardTitle className="display-m">Planos e travas</CardTitle>

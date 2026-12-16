@@ -24,6 +24,7 @@ export type ChaveDeRecurso =
   | "exportacao_pdf"
   | "exportacao_xlsx"
   | "gestao_do_salario"
+  | "partilha_completa"
   | "vinculos"
   | "contas_avancadas"
   | "categorias_customizadas"
@@ -36,6 +37,7 @@ export type ChaveDeLimite =
   | "limite_tags"
   | "limite_metas"
   | "limite_transacoes_dia"
+  | "limite_importacoes_mes"
   | "limite_parcelas"
 
 // `used` não vem em limite_subcategorias: o uso é contado por categoria-pai na tela
@@ -67,3 +69,11 @@ export interface TravaDoCatalogo {
   description: string
   values: Record<Plano, ValorDaTrava>
 }
+
+export interface PrecoDePlanoApi {
+  monthly_price: string
+  annual_monthly_price: string
+  annual_total: string
+}
+
+export type PrecosDosPlanos = Record<Plano, PrecoDePlanoApi>

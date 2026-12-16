@@ -283,12 +283,10 @@ interface EditorDoPlanoProps {
   codigoDoModelo?: string | null
   temDivisoesAtivas?: boolean
   onContaCriada?: () => Promise<void> | void
+  // No Essencial (partilha_completa = false), só os destinos do 50/30/20 são editáveis
+  somenteDestinos?: boolean
 }
 
-// SALARIO-04 a SALARIO-07, SALARIO-12, SALARIO-54, SALARIO-55 e SALARIO-63:
-// as partes em ordem de prioridade, com regra, valor e destino, e a barra da
-// divisão e o valor de cada parte mudando enquanto o plano é editado. Nada
-// muda antes de salvar.
 export function EditorDoPlano({
   partesIniciais,
   contas,
@@ -302,6 +300,7 @@ export function EditorDoPlano({
   codigoDoModelo = null,
   temDivisoesAtivas = false,
   onContaCriada,
+  somenteDestinos = false,
 }: EditorDoPlanoProps) {
   const [partes, setPartes] = useState<Rascunho[]>(() => partesIniciais.map(rascunhoDe))
   const [assinaturaInicial] = useState(() => assinatura(partesIniciais.map(rascunhoDe)))
@@ -583,9 +582,16 @@ export function EditorDoPlano({
   return (
     <div role="region" aria-label="Plano de divisão" className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          Os potes são atendidos na ordem da lista. O que sobrar fica livre na conta onde a entrada caiu.
-        </p>
+        <div className="space-y-1">
+          <p className="text-sm text-muted-foreground">
+            Os potes são atendidos na ordem da lista. O que sobrar fica livre na conta onde a entrada caiu.
+          </p>
+          {somenteDestinos && (
+            <p role="note" className="text-xs text-warn">
+              No seu plano atual você usa o modelo pronto 50/30/20 e escolhe os destinos de cada pote. Edição livre disponível em planos superiores.
+            </p>
+          )}
+        </div>
         <Button variant="ghost" className="h-10 shrink-0 rounded-md px-3 self-start" onClick={pedirTroca}>
           <Shuffle aria-hidden /> Trocar de modelo
         </Button>
@@ -625,7 +631,7 @@ export function EditorDoPlano({
                     size="icon"
                     className="h-10 w-10 rounded-md"
                     aria-label={`Subir ${rotulo}`}
-                    disabled={indice === 0}
+                    disabled={somenteDestinos || indice === 0}
                     onClick={() => mover(indice, -1)}
                   >
                     <ArrowUp aria-hidden />
@@ -635,7 +641,7 @@ export function EditorDoPlano({
                     size="icon"
                     className="h-10 w-10 rounded-md"
                     aria-label={`Descer ${rotulo}`}
-                    disabled={indice === partes.length - 1}
+                    disabled={somenteDestinos || indice === partes.length - 1}
                     onClick={() => mover(indice, 1)}
                   >
                     <ArrowDown aria-hidden />
@@ -651,19 +657,22 @@ export function EditorDoPlano({
                       value={parte.name}
                       maxLength={60}
                       placeholder="Nome do pote"
-                      className="h-10 rounded-md font-medium"
-                      onChange={(e) => alterar(parte.chave, { name: e.target.value })}
+                      readOnly={somenteDestinos}
+                      className={cn("h-10 rounded-md font-medium", somenteDestinos && "bg-elevated text-muted-foreground")}
+                      onChange={(e) => !somenteDestinos && alterar(parte.chave, { name: e.target.value })}
                     />
                     <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 shrink-0 rounded-md text-muted-foreground hover:text-destructive"
-                      aria-label={`Remover ${rotulo}`}
-                      onClick={() => remover(parte.chave)}
-                    >
-                      <Trash2 aria-hidden />
-                    </Button>
+                    {!somenteDestinos && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-10 w-10 shrink-0 rounded-md text-muted-foreground hover:text-destructive"
+                        aria-label={`Remover ${rotulo}`}
+                        onClick={() => remover(parte.chave)}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    )}
                   </div>
 
                   <div className="flex flex-col gap-2 pl-[18px] sm:flex-row pr-12">
@@ -673,12 +682,14 @@ export function EditorDoPlano({
                           <button
                             key={regra}
                             type="button"
+                            disabled={somenteDestinos}
                             aria-pressed={parte.rule_type === regra}
                             className={cn(
                               "min-w-10 rounded-sm px-2.5 text-sm font-medium transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               parte.rule_type === regra ? "border border-border/60 bg-card text-foreground shadow-xs" : "text-muted-foreground hover:bg-elevated hover:text-foreground",
+                              somenteDestinos && "cursor-not-allowed opacity-70",
                             )}
-                            onClick={() => parte.rule_type !== regra && trocarRegra(parte.chave, regra)}
+                            onClick={() => !somenteDestinos && parte.rule_type !== regra && trocarRegra(parte.chave, regra)}
                           >
                             {regra === "PERCENT" ? "%" : "R$"}
                           </button>
@@ -694,9 +705,9 @@ export function EditorDoPlano({
                               inputMode="decimal"
                               value={parte.valor}
                               placeholder="0"
-                              readOnly={travada}
-                              className={cn("h-10 w-full rounded-md pr-7 tabular-nums", travada && "bg-elevated text-muted-foreground")}
-                              onChange={(e) => mudarPercentual(parte.chave, e.target.value.replace(/[^\d,.]/g, ""))}
+                              readOnly={somenteDestinos || travada}
+                              className={cn("h-10 w-full rounded-md pr-7 tabular-nums", (somenteDestinos || travada) && "bg-elevated text-muted-foreground")}
+                              onChange={(e) => !somenteDestinos && mudarPercentual(parte.chave, e.target.value.replace(/[^\d,.]/g, ""))}
                               onBlur={() => (edicao.current = null)}
                             />
                             {travada && (
@@ -711,21 +722,23 @@ export function EditorDoPlano({
                               %
                             </span>
                           </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className={cn(
-                              "h-10 w-10 shrink-0 rounded-md",
-                              travada ? "bg-elevated text-gold-line hover:text-gold-line" : "text-muted-foreground",
-                            )}
-                            aria-pressed={travada}
-                            aria-label={travada ? `Destravar ${rotulo}` : `Travar ${rotulo}`}
-                            title={travada ? "Percentual travado: não muda nem entra nos ajustes" : "Travar o percentual"}
-                            onClick={() => alternarTrava(parte.chave)}
-                          >
-                            {travada ? <Lock aria-hidden /> : <LockOpen aria-hidden />}
-                          </Button>
+                          {!somenteDestinos && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className={cn(
+                                "h-10 w-10 shrink-0 rounded-md",
+                                travada ? "bg-elevated text-gold-line hover:text-gold-line" : "text-muted-foreground",
+                              )}
+                              aria-pressed={travada}
+                              aria-label={travada ? `Destravar ${rotulo}` : `Travar ${rotulo}`}
+                              title={travada ? "Percentual travado: não muda nem entra nos ajustes" : "Travar o percentual"}
+                              onClick={() => alternarTrava(parte.chave)}
+                            >
+                              {travada ? <Lock aria-hidden /> : <LockOpen aria-hidden />}
+                            </Button>
+                          )}
                         </>
                       ) : (
                         <MoneyInput
@@ -848,9 +861,11 @@ export function EditorDoPlano({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" className="h-10 rounded-md px-4" onClick={adicionar}>
-            <Plus aria-hidden /> Adicionar pote
-          </Button>
+          {!somenteDestinos && (
+            <Button variant="outline" className="h-10 rounded-md px-4" onClick={adicionar}>
+              <Plus aria-hidden /> Adicionar pote
+            </Button>
+          )}
           {onContaCriada && (
             <Button
               type="button"

@@ -31,6 +31,7 @@ interface WizardDePrimeiroUsoProps {
   onSalvo: (plano: PlanoDoSalario, planoDoMes?: PlanoDoMes) => void
   onContaCriada: () => Promise<void> | void
   onAbrirCategorias?: () => void
+  partilhaCompleta?: boolean
 }
 
 const PASSOS = [
@@ -50,6 +51,7 @@ export function WizardDePrimeiroUso({
   onSalvo,
   onContaCriada,
   onAbrirCategorias,
+  partilhaCompleta = true,
 }: WizardDePrimeiroUsoProps) {
   const sugestaoInicial =
     referencias?.month_salary?.amount ??
@@ -64,8 +66,10 @@ export function WizardDePrimeiroUso({
   const [partes, setPartes] = useState<ParteInicial[]>([])
   const [versaoEditor, setVersaoEditor] = useState(0)
   // Inicia recolhido enquanto o PlanoSobMedida carrega para evitar salto visual
-  const [estadoSobMedida, setEstadoSobMedida] = useState<"carregando" | EstadoSobMedida>("carregando")
-  const sobMedidaVisivel = estadoSobMedida !== "indisponivel"
+  const [estadoSobMedida, setEstadoSobMedida] = useState<"carregando" | EstadoSobMedida>(
+    partilhaCompleta ? "carregando" : "indisponivel",
+  )
+  const sobMedidaVisivel = partilhaCompleta && estadoSobMedida !== "indisponivel"
 
   const salarioEfetivo = salarioTocado ? salarioDigitado : salarioDigitado || sugestaoInicial
   const salarioCentavos = salarioEfetivo ? paraCentavos(salarioEfetivo) : null
@@ -170,18 +174,20 @@ export function WizardDePrimeiroUso({
           </div>
 
           <div className="flex flex-col gap-5">
-            <div className={estadoSobMedida === "aguardando_historico" ? "order-2" : "order-1"}>
-              <PlanoSobMedida
-                contas={contas}
-                salarioExterno={salarioEfetivo}
-                onAplicado={(resposta) => onSalvo(resposta.plan, resposta.month_plan)}
-                onAjustarNoEditor={ajustarSobMedida}
-                onEstadoChange={setEstadoSobMedida}
-              />
-            </div>
+            {partilhaCompleta && (
+              <div className={estadoSobMedida === "aguardando_historico" ? "order-2" : "order-1"}>
+                <PlanoSobMedida
+                  contas={contas}
+                  salarioExterno={salarioEfetivo}
+                  onAplicado={(resposta) => onSalvo(resposta.plan, resposta.month_plan)}
+                  onAjustarNoEditor={ajustarSobMedida}
+                  onEstadoChange={setEstadoSobMedida}
+                />
+              </div>
+            )}
 
-            {estadoSobMedida !== "carregando" && (
-              <div className={estadoSobMedida === "aguardando_historico" ? "order-1" : "order-2"}>
+            {(!partilhaCompleta || estadoSobMedida !== "carregando") && (
+              <div className={partilhaCompleta && estadoSobMedida === "aguardando_historico" ? "order-1" : "order-2"}>
                 {modelos === null ? (
                   <Skeleton className="h-44 w-full rounded-xl" />
                 ) : (
@@ -190,7 +196,8 @@ export function WizardDePrimeiroUso({
                     referencias={referencias}
                     onEscolher={escolherModelo}
                     salarioBaseCentavos={salarioCentavos}
-                    colapsavel={estadoSobMedida === "elegivel"}
+                    colapsavel={partilhaCompleta && estadoSobMedida === "elegivel"}
+                    partilhaCompleta={partilhaCompleta}
                   />
                 )}
               </div>
@@ -222,6 +229,7 @@ export function WizardDePrimeiroUso({
             onSalvo={(salvo) => onSalvo(salvo)}
             onTrocarModelo={() => setPasso(1)}
             onContaCriada={onContaCriada}
+            somenteDestinos={!partilhaCompleta}
           />
         </div>
       )}

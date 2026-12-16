@@ -1,6 +1,6 @@
 import { api } from "./apiClient"
 import { User } from "@/contexts/auth-context"
-import type { Plano, TravaDoCatalogo } from "@/types/planos"
+import type { Plano, PrecosDosPlanos, TravaDoCatalogo } from "@/types/planos"
 
 // LGPD-19: no painel, o CPF e o telefone chegam mascarados, só com os últimos
 // dígitos ("***.***.***-12"), e a data de nascimento e a renda não chegam
@@ -187,12 +187,14 @@ export async function clearAdminUserData(userId: string, adminPassword: string) 
 export interface ConfiguracaoDosPlanos {
   testing_unlock: boolean
   catalog: TravaDoCatalogo[]
+  prices: PrecosDosPlanos
 }
 
 export type MudancaDosPlanos =
   | { testing_unlock: boolean }
   | { key: string; plan: Plano; enabled: boolean }
   | { key: string; plan: Plano; limit: number | null }
+  | { plan: Plano; monthly_price: string; annual_monthly_price: string }
 
 export async function getAdminPlans() {
   const response = await api.get<ConfiguracaoDosPlanos>("/admin/plans/")

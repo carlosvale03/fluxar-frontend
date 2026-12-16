@@ -17,6 +17,8 @@ export const ACOES_DO_LOG: { valor: string; rotulo: string }[] = [
   { valor: "UPDATE_TESTING_UNLOCK", rotulo: "Liberação para testes" },
   { valor: "UPDATE_PLAN_LOCK", rotulo: "Trava de plano" },
   { valor: "UPDATE_PLAN_LIMIT", rotulo: "Limite de plano" },
+  { valor: "UPDATE_PLAN_PRICE", rotulo: "Alteração de preço de plano" },
+  { valor: "EXTEND_TRIAL", rotulo: "Extensão de teste" },
   { valor: "UPDATE_SETTING", rotulo: "Configuração" },
   { valor: "UPDATE_PROFILE", rotulo: "Perfil atualizado" },
   { valor: "ARCHIVE_ACCOUNT", rotulo: "Conta arquivada" },

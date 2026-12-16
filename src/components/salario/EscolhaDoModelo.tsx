@@ -1,10 +1,12 @@
 "use client"
 
 import { useId, useState } from "react"
-import { ChevronDown } from "lucide-react"
+import Link from "next/link"
+import { ChevronDown, Lock } from "lucide-react"
 
 import { BarraDaDivisao, PontoDaCor, corDaParte } from "@/components/salario/BarraDaDivisao"
 import { ComoFunciona } from "@/components/salario/SobreOModelo"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
@@ -25,6 +27,8 @@ interface EscolhaDoModeloProps {
   salarioBaseCentavos?: number | null
   // Quando o Plano Sob Medida está visível acima, os modelos clássicos ficam recolhidos
   colapsavel?: boolean
+  // Quando false (ex.: plano inicial pago), apenas o modelo 50/30/20 fica liberado
+  partilhaCompleta?: boolean
 }
 
 // SALARIO-01 e SALARIO-57: os modelos prontos com o valor em R$ calculado na
@@ -38,6 +42,7 @@ export function EscolhaDoModelo({
   temDivisoesAtivas,
   salarioBaseCentavos,
   colapsavel = false,
+  partilhaCompleta = true,
 }: EscolhaDoModeloProps) {
   const [aberto, setAberto] = useState(false)
   const idConteudo = useId()
@@ -82,16 +87,26 @@ export function EscolhaDoModelo({
       ) : (
         <div className="space-y-3">
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" aria-label="Modelos">
-            {prontos.map((modelo) => (
-              <li
-                key={modelo.code}
-                aria-label={modelo.name}
-                className="relative flex flex-col gap-3 p-4 transition-colors duration-fast hover:bg-elevated focus-within:bg-elevated sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1 space-y-2.5">
-                  <div className="space-y-0.5">
-                    <p className="text-[15px] font-semibold">{modelo.name}</p>
-                    <p className="text-[13px] text-fg-secondary">
+            {prontos.map((modelo) => {
+              const bloqueado = !partilhaCompleta && modelo.code !== "50_30_20"
+              return (
+                <li
+                  key={modelo.code}
+                  aria-label={modelo.name}
+                  className="relative flex flex-col gap-3 p-4 transition-colors duration-fast hover:bg-elevated focus-within:bg-elevated sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1 space-y-2.5">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-[15px] font-semibold">{modelo.name}</p>
+                        {bloqueado && (
+                          <Badge variant="outline" className="gap-1 text-[11px]">
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            Plano superior
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-[13px] text-fg-secondary">
                       {modelo.book ? (
                         <>
                           {modelo.author}, <em>{modelo.book}</em>
@@ -134,34 +149,59 @@ export function EscolhaDoModelo({
                   <ComoFunciona codigo={modelo.code} className="relative z-10" />
                 </div>
 
-                {/* O ::after cobre a linha toda, para a linha inteira escolher o modelo */}
-                <Button
-                  variant="outline"
-                  className="h-10 shrink-0 self-start rounded-md px-4 after:absolute after:inset-0 after:content-[''] sm:self-auto"
-                  onClick={() => onEscolher(modelo)}
-                  aria-label={`Usar o modelo ${modelo.name}`}
-                >
-                  Usar este modelo
-                </Button>
-              </li>
-            ))}
+                  {bloqueado ? (
+                    <Button
+                      variant="outline"
+                      asChild
+                      className="relative z-10 h-10 shrink-0 self-start rounded-md px-4 sm:self-auto"
+                    >
+                      <Link href="/planos">Ver planos</Link>
+                    </Button>
+                  ) : (
+                    /* O ::after cobre a linha toda, para a linha inteira escolher o modelo */
+                    <Button
+                      variant="outline"
+                      className="h-10 shrink-0 self-start rounded-md px-4 after:absolute after:inset-0 after:content-[''] sm:self-auto"
+                      onClick={() => onEscolher(modelo)}
+                      aria-label={`Usar o modelo ${modelo.name}`}
+                    >
+                      Usar este modelo
+                    </Button>
+                  )}
+                </li>
+              )
+            })}
           </ul>
 
           {personalizado && (
             <div aria-label={personalizado.name} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3">
               <div className="space-y-1">
-                <p className="text-[14px] font-medium">{personalizado.name}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[14px] font-medium">{personalizado.name}</p>
+                  {!partilhaCompleta && (
+                    <Badge variant="outline" className="gap-1 text-[11px]">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      Plano superior
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-[13px] text-fg-secondary">Comece do zero e monte seus próprios potes e regras.</p>
                 <ComoFunciona codigo={personalizado.code} />
               </div>
-              <Button
-                variant="ghost"
-                className="h-10 px-3"
-                aria-label={`Usar o modelo ${personalizado.name}`}
-                onClick={() => onEscolher(personalizado)}
-              >
-                Montar do meu jeito
-              </Button>
+              {!partilhaCompleta ? (
+                <Button variant="outline" asChild className="h-10 px-3">
+                  <Link href="/planos">Ver planos</Link>
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  className="h-10 px-3"
+                  aria-label={`Usar o modelo ${personalizado.name}`}
+                  onClick={() => onEscolher(personalizado)}
+                >
+                  Montar do meu jeito
+                </Button>
+              )}
             </div>
           )}
         </div>

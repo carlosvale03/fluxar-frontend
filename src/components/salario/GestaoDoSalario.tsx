@@ -164,6 +164,7 @@ export function GestaoDoSalario() {
 
   const faltando = RECURSOS.find((r) => podeUsar(r.chave) === false)?.chave ?? null
   const acessoCarregado = RECURSOS.every((r) => podeUsar(r.chave) !== null)
+  const partilhaCompleta = podeUsar("partilha_completa") !== false
   const podeCarregarOMes = acessoCarregado && !faltando
   const travado = faltando ?? travadoPelaApi
 
@@ -474,6 +475,7 @@ export function GestaoDoSalario() {
             onSalvo={planoSalvo}
             onContaCriada={carregarOpcoes}
             onAbrirCategorias={() => setReceitasAbertas(true)}
+            partilhaCompleta={partilhaCompleta}
           />
         ) : (
           <>
@@ -494,7 +496,7 @@ export function GestaoDoSalario() {
               />
             )}
 
-            {comMes?.insights?.top_insight && mes && (
+            {partilhaCompleta && comMes?.insights?.top_insight && mes && (
               <SugestaoDoZimi
                 insight={comMes.insights.top_insight}
                 mes={mes}
@@ -603,37 +605,51 @@ export function GestaoDoSalario() {
                     onEscolherDestino={editarPlano}
                   />
                 ) : telaDoPlano === "escolha" ? (
-                  <div className="flex flex-col gap-4">
-                    <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-2" : "order-1"}>
-                      <PlanoSobMedida
-                        contas={contas}
-                        mes={mes}
-                        temPlanoSalvo={plano.has_plan}
-                        temDivisoesAtivas={comMes?.has_active_divisions}
-                        onAplicado={(resposta) => planoSalvo(resposta.plan, resposta.month_plan)}
-                        onAjustarNoEditor={ajustarSobMedidaNoEditor}
-                        onEstadoChange={setEstadoSobMedidaTroca}
-                        onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
-                      />
-                    </div>
-                    {estadoSobMedidaTroca !== "carregando" && (
-                      <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-1" : "order-2"}>
-                        <EscolhaDoModelo
-                          modelos={modelos}
-                          referencias={referencias}
-                          onEscolher={escolherModelo}
-                          onCancelar={
-                            plano.has_plan && estadoSobMedidaTroca !== "elegivel"
-                              ? () => abrirPlano(plano)
-                              : undefined
-                          }
+                  partilhaCompleta ? (
+                    <div className="flex flex-col gap-4">
+                      <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-2" : "order-1"}>
+                        <PlanoSobMedida
+                          contas={contas}
+                          mes={mes}
                           temPlanoSalvo={plano.has_plan}
                           temDivisoesAtivas={comMes?.has_active_divisions}
-                          colapsavel={estadoSobMedidaTroca === "elegivel"}
+                          onAplicado={(resposta) => planoSalvo(resposta.plan, resposta.month_plan)}
+                          onAjustarNoEditor={ajustarSobMedidaNoEditor}
+                          onEstadoChange={setEstadoSobMedidaTroca}
+                          onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
                         />
                       </div>
-                    )}
-                  </div>
+                      {estadoSobMedidaTroca !== "carregando" && (
+                        <div className={estadoSobMedidaTroca === "aguardando_historico" ? "order-1" : "order-2"}>
+                          <EscolhaDoModelo
+                            modelos={modelos}
+                            referencias={referencias}
+                            onEscolher={escolherModelo}
+                            onCancelar={
+                              plano.has_plan && estadoSobMedidaTroca !== "elegivel"
+                                ? () => abrirPlano(plano)
+                                : undefined
+                            }
+                            temPlanoSalvo={plano.has_plan}
+                            temDivisoesAtivas={comMes?.has_active_divisions}
+                            colapsavel={estadoSobMedidaTroca === "elegivel"}
+                            partilhaCompleta
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <EscolhaDoModelo
+                      modelos={modelos}
+                      referencias={referencias}
+                      onEscolher={escolherModelo}
+                      onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
+                      temPlanoSalvo={plano.has_plan}
+                      temDivisoesAtivas={comMes?.has_active_divisions}
+                      colapsavel={false}
+                      partilhaCompleta={false}
+                    />
+                  )
                 ) : (
                   <EditorDoPlano
                     key={versaoDoEditor}
@@ -649,6 +665,7 @@ export function GestaoDoSalario() {
                     onTrocarModelo={() => setTelaDoPlano("escolha")}
                     onCancelar={plano.has_plan ? () => abrirPlano(plano) : undefined}
                     onContaCriada={carregarOpcoes}
+                    somenteDestinos={!partilhaCompleta}
                   />
                 )}
               </div>
@@ -716,7 +733,7 @@ export function GestaoDoSalario() {
               acoes={
                 comMes && (
                   <>
-                    {comMes.editable && Boolean(plano?.parts?.length) && (
+                    {partilhaCompleta && comMes.editable && Boolean(plano?.parts?.length) && (
                       <Button
                         variant="outline"
                         className="h-10 px-3"
@@ -747,7 +764,9 @@ export function GestaoDoSalario() {
                   onPlano={setPlanoDoMes}
                   onMudou={recarregarMes}
                   onAbrirGasto={abrirGasto}
-                  onAjustarRegra={(poteId) => setAjustePotes({ aberto: true, focoPoteId: poteId })}
+                  onAjustarRegra={
+                    partilhaCompleta ? (poteId) => setAjustePotes({ aberto: true, focoPoteId: poteId }) : undefined
+                  }
                   onEditarDestino={(poteId) => setDestinosPotes({ aberto: true, focoPoteId: poteId })}
                   onAvancarParaAplicacao={() => setEtapaManual(3)}
                 />
