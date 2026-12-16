@@ -11,6 +11,7 @@ import {
   Info,
   ClipboardPaste,
   FileUp,
+  History,
   Landmark,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -33,6 +34,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 import { AssistenteDePlanilha } from "@/components/importacao/AssistenteDePlanilha"
 import { ColarExtratoDialog } from "@/components/importacao/ColarExtratoDialog"
+import { HistoricoDeImportacoes } from "@/components/importacao/HistoricoDeImportacoes"
 import { ImportDialog } from "@/components/transactions/import-dialog"
 import { TransactionFilters, FilterState } from "@/components/transactions/transaction-filters"
 import { startOfMonth, endOfMonth } from "date-fns"
@@ -131,7 +133,7 @@ export default function ImportExportPage() {
 
   useEffect(() => {
     const tab = searchParams.get("tab")
-    if (tab === "export" || tab === "import") {
+    if (tab === "export" || tab === "import" || tab === "history") {
       setActiveTab(tab)
     }
   }, [searchParams])
@@ -217,6 +219,7 @@ export default function ImportExportPage() {
       document.body.appendChild(link)
       link.click()
       link.remove()
+      window.URL.revokeObjectURL(url)
 
       toast.success(`Exportação ${format} iniciada.`)
     } catch {
@@ -342,8 +345,8 @@ export default function ImportExportPage() {
       </ModalDeDetalhes>
 
       <CabecalhoDePagina
-        titulo="Importar"
-        apoio="Extratos e planilhas"
+        titulo="Central de dados"
+        apoio="Importe extratos, exporte relatórios e gerencie lotes importados"
         acoes={
           <Button variant="ghost" onClick={() => setIsGuideOpen(true)}>
             <HelpCircle aria-hidden="true" />
@@ -359,6 +362,9 @@ export default function ImportExportPage() {
           </TabsTrigger>
           <TabsTrigger value="export" className="gap-2 px-4">
             <Download className="h-4 w-4" aria-hidden="true" /> Exportar
+          </TabsTrigger>
+          <TabsTrigger value="history" className="gap-2 px-4">
+            <History className="h-4 w-4" aria-hidden="true" /> Histórico
           </TabsTrigger>
         </TabsList>
 
@@ -590,6 +596,10 @@ export default function ImportExportPage() {
               </div>
             </Alert>
           </div>
+        </TabsContent>
+
+        <TabsContent value="history">
+          {activeTab === "history" && <HistoricoDeImportacoes />}
         </TabsContent>
       </Tabs>
     </div>

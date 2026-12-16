@@ -48,7 +48,7 @@ export const NAVEGACAO_MAIS: ItemDeNavegacao[] = [
   { nome: "Calendário", apoio: "Vencimentos e fechamentos", href: "/calendario", icone: Calendar, grupo: "planejamento" },
   { nome: "Categorias", apoio: "Categorias e classes de gasto", href: "/categorias", icone: Layers, grupo: "planejamento" },
   { nome: "Marcadores", apoio: "Tags transversais livres", href: "/tags", icone: Tag, grupo: "planejamento" },
-  { nome: "Importar", apoio: "Extratos OFX, CSV e XLSX", href: "/importar", icone: Upload, grupo: "planejamento" },
+  { nome: "Central de dados", apoio: "Importe extratos, exporte e gerencie lotes", href: "/importar", icone: Upload, grupo: "planejamento" },
 ]
 
 export const NAVEGACAO_ADMIN: ItemDeNavegacao[] = [

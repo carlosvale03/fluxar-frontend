@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Pencil, RotateCcw, Search, Trash2 } from "lucide-react"
 
 import { nomeComparavel } from "@/components/importacao/plano"
@@ -104,12 +104,6 @@ export function correcaoDoRascunho(linha: LinhaAnalisada, inicial: Rascunho, ras
   return correcao
 }
 
-function combina(linha: LinhaAnalisada, busca: string): boolean {
-  if (!busca) return true
-  return [linha.aba, linha.descricao, linha.conta, linha.destino, linha.categoria, linha.subcategoria, linha.motivo, linha.data, String(linha.numero)]
-    .some((texto) => nomeComparavel(texto).includes(busca))
-}
-
 interface RevisaoDeLinhasProps {
   linhas: LinhaAnalisada[]
   plano: PlanoDeImportacao
@@ -126,7 +120,37 @@ export function RevisaoDeLinhas({ linhas, plano, onAlterar }: RevisaoDeLinhasPro
   const [editando, setEditando] = useState<{ chave: string; inicial: Rascunho; rascunho: Rascunho } | null>(null)
 
   const termo = nomeComparavel(busca)
-  const filtradas = linhas.filter((linha) => (filtro === "TODAS" || linha.estado === filtro) && combina(linha, termo))
+  const linhasIndexadas = useMemo(
+    () =>
+      linhas.map((linha) => ({
+        linha,
+        buscaIndexada: [
+          linha.aba,
+          linha.descricao,
+          linha.conta,
+          linha.destino,
+          linha.categoria,
+          linha.subcategoria,
+          linha.motivo,
+          linha.data,
+          String(linha.numero),
+        ]
+          .map((texto) => nomeComparavel(texto))
+          .join(" "),
+      })),
+    [linhas]
+  )
+  const filtradas = useMemo(
+    () =>
+      linhasIndexadas
+        .filter(({ linha, buscaIndexada }) => {
+          if (filtro !== "TODAS" && linha.estado !== filtro) return false
+          if (!termo) return true
+          return buscaIndexada.includes(termo)
+        })
+        .map(({ linha }) => linha),
+    [linhasIndexadas, filtro, termo]
+  )
   const totalDePaginas = Math.max(1, Math.ceil(filtradas.length / LINHAS_POR_PAGINA))
   const paginaAtual = Math.min(pagina, totalDePaginas)
   const daPagina = filtradas.slice((paginaAtual - 1) * LINHAS_POR_PAGINA, paginaAtual * LINHAS_POR_PAGINA)

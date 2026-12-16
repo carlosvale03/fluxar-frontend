@@ -31,14 +31,17 @@ import {
   ArrowRight,
   ArrowLeft,
   RefreshCcw,
+  RotateCcw,
   Users
 } from "lucide-react"
 import { api } from "@/services/apiClient"
 import { Account } from "@/types/accounts"
-import { importExportService, ImportSummary, SpreadsheetMapping } from "@/services/import-export"
+import { desfazerImportacao, importExportService, ImportSummary, SpreadsheetMapping } from "@/services/import-export"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
+import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { usePlan } from "@/hooks/use-plan"
 import { tratarErro } from "@/lib/erros"
 
 // IMPORT-02 a IMPORT-04: as mesmas mensagens do backend. A conferência local
@@ -84,17 +87,21 @@ interface ImportDialogProps {
   onOpenChange: (open: boolean) => void
   type: "OFX" | "SPREADSHEET"
   arquivoInicial?: File | null
+  onConcluido?: () => void
+  onDesfeito?: () => void
 }
 
 type ImportStep = "CONFIG" | "MAPPING" | "ACCOUNT_ASSOCIATION" | "SUMMARY"
 type ImportSubType = "INCOME_EXPENSE" | "TRANSFER"
 
-export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: ImportDialogProps) {
+export function ImportDialog({ open, onOpenChange, type, arquivoInicial, onConcluido, onDesfeito }: ImportDialogProps) {
+  const { atualizarUso } = usePlan()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [selectedAccountId, setSelectedAccountId] = useState<string>("")
   const [file, setFile] = useState<File | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [summary, setSummary] = useState<ImportSummary | null>(null)
+  const [confirmarDesfazer, setConfirmarDesfazer] = useState(false)
   const [step, setStep] = useState<ImportStep>("CONFIG")
   const [importSubType, setImportSubType] = useState<ImportSubType>("INCOME_EXPENSE")
   
@@ -262,10 +269,31 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
       setSummary(result)
       setStep("SUMMARY")
       toast.success("Importação concluída.")
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+      }
+      onConcluido?.()
     } catch (error) {
       tratarErro(error, { mensagemPadrao: "Não foi possível importar o arquivo. Tente de novo." })
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const executarDesfazer = async () => {
+    if (!summary?.batch_id) return
+    try {
+      const resumo = await desfazerImportacao(summary.batch_id)
+      await atualizarUso()
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
+      }
+      toast.success(`Importação desfeita: ${resumo.deleted_transactions} lançamentos removidos.`)
+      onDesfeito?.()
+      onOpenChange(false)
+    } catch (error) {
+      tratarErro(error, { mensagemPadrao: "Não foi possível desfazer esta importação." })
+      throw error
     }
   }
 
@@ -460,7 +488,7 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
           {/* STEP 3: ACCOUNT ASSOCIATION */}
           {step === "ACCOUNT_ASSOCIATION" && (
              <div className="space-y-6 animate-in fade-in duration-base">
-                <div className="flex gap-3 rounded-sm border border-l-[3px] border-border border-l-info bg-card p-4">
+                <div className="flex gap-3 rounded-lg border border-info/30 bg-card p-4">
                     <Users className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
                     <div className="space-y-0.5">
                         <h3 className="text-sm font-medium">Associação de contas</h3>
@@ -533,7 +561,7 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
 
                 {/* IMPORT-45: as sugeridas, com o atalho para a lista filtrada */}
                 {summary.suggested > 0 && (
-                  <div className="flex items-center justify-between gap-3 rounded-sm border border-l-[3px] border-border border-l-info bg-card p-4">
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-info/30 bg-card p-4">
                     <p className="text-sm text-fg-secondary">{textoDasSugeridas(summary.suggested)}</p>
                     <Link
                       href={`/transacoes?import_batch=${encodeURIComponent(summary.batch_id)}&suggested_category=true`}
@@ -547,7 +575,7 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
 
                 {/* IMPORT-30: cada rejeitada com o número no arquivo e o motivo */}
                 {summary.rejected_rows.length > 0 && (
-                  <div className="space-y-2 rounded-sm border border-l-[3px] border-border border-l-outflow bg-card p-4">
+                  <div className="space-y-2 rounded-lg border border-outflow/30 bg-card p-4">
                     <h3 className="label text-outflow">Linhas rejeitadas</h3>
                     <div>
                         <ul className="space-y-1">
@@ -562,12 +590,37 @@ export function ImportDialog({ open, onOpenChange, type, arquivoInicial }: Impor
                   </div>
                 )}
 
-                <Button
-                    className="w-full"
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {summary.batch_id && summary.imported > 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="cursor-pointer text-outflow hover:bg-outflow/10 hover:text-outflow"
+                      onClick={() => setConfirmarDesfazer(true)}
+                    >
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      Desfazer importação
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  <Button
+                    className="w-full cursor-pointer sm:w-auto"
                     onClick={() => onOpenChange(false)}
-                >
+                  >
                     Fechar
-                </Button>
+                  </Button>
+                </div>
+
+                <ConfirmacaoDestrutiva
+                  aberta={confirmarDesfazer}
+                  onAbertaChange={setConfirmarDesfazer}
+                  titulo="Desfazer esta importação?"
+                  descricao="Todos os lançamentos gravados neste lote serão removidos do Diário de Bordo e os saldos recalculados. Caso haja cota mensal aplicável, ela não é devolvida."
+                  rotuloConfirmar="Desfazer importação"
+                  palavraConfirmacao="DESFAZER"
+                  onConfirmar={executarDesfazer}
+                />
              </div>
           )}
 

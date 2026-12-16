@@ -173,7 +173,7 @@ export function ColarExtratoDialog({
         }
       })
 
-      await api.post("/transactions/bulk-create/", { items })
+      await api.post("/transactions/bulk-create/", { source: "PASTE", items })
       void atualizarUso()
       onConcluido?.()
       window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))

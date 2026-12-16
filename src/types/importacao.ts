@@ -166,3 +166,34 @@ export interface ResultadoDaImportacao {
   by_sheet: Record<string, TotaisDaAba>
   summary_rows: number
 }
+
+export type OrigemDoLote = "OFX" | "PLANILHA" | "COMPLETA" | "TEXTO"
+
+export interface LoteDeImportacao {
+  batch_id: string
+  tipo: OrigemDoLote | string
+  nome_arquivo: string
+  total_importado: number
+  transacoes_atuais: number
+  contas_criadas_count: number
+  criado_em: string
+  desfeita_em: string | null
+  pode_desfazer: boolean
+}
+
+export interface PaginatedLotesImportacao {
+  count: number
+  total_pages: number
+  current_page: number
+  next: string | null
+  previous: string | null
+  results: LoteDeImportacao[]
+}
+
+export interface ResultadoDesfazerImportacao {
+  batch_id: string
+  deleted_transactions: number
+  deleted_accounts: { id: string; name: string }[]
+  kept_accounts: { id: string; name: string }[]
+  desfeita_em: string
+}

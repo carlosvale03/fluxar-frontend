@@ -4,8 +4,10 @@ import type { FilterState } from "@/components/transactions/transaction-filters"
 import type {
   AcaoDaConta,
   AnaliseDeImportacao,
+  PaginatedLotesImportacao,
   PlanoDeImportacao,
   ResultadoDaImportacao,
+  ResultadoDesfazerImportacao,
 } from "@/types/importacao";
 
 // CONTRATO-34: importação e exportação podem levar até 120 segundos; as
@@ -94,10 +96,15 @@ function formularioDoPlano(file: File, plano?: PlanoDeImportacao): FormData {
 }
 
 // AD-055: a análise nunca grava; a importação grava o plano final
-export async function analisarArquivo(file: File, plano?: PlanoDeImportacao): Promise<AnaliseDeImportacao> {
+export async function analisarArquivo(
+  file: File,
+  plano?: PlanoDeImportacao,
+  signal?: AbortSignal
+): Promise<AnaliseDeImportacao> {
   const response = await api.post("/import/analise/", formularioDoPlano(file, plano), {
     headers: { "Content-Type": "multipart/form-data" },
     timeout: TEMPO_MAXIMO_ARQUIVOS_MS,
+    signal,
   })
   return response.data
 }
@@ -107,6 +114,18 @@ export async function importarArquivo(file: File, plano: PlanoDeImportacao): Pro
     headers: { "Content-Type": "multipart/form-data" },
     timeout: TEMPO_MAXIMO_ARQUIVOS_MS,
   })
+  return response.data
+}
+
+export async function listarLotesImportacao(page = 1): Promise<PaginatedLotesImportacao> {
+  const response = await api.get<PaginatedLotesImportacao>("/import/batches/", {
+    params: { page },
+  })
+  return response.data
+}
+
+export async function desfazerImportacao(batchId: string): Promise<ResultadoDesfazerImportacao> {
+  const response = await api.post<ResultadoDesfazerImportacao>(`/import/batches/${batchId}/undo/`)
   return response.data
 }
 
