@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import RecurringTransactionsPage from "@/app/(app)/transacoes/recorrentes/page"
 import { CentralPendencias } from "@/components/layout/central-pendencias"
+import { navegacaoAtiva } from "@/components/layout/navegacao"
 import { api } from "@/services/apiClient"
 import { getActionCenter } from "@/services/reports"
 
@@ -270,5 +271,20 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
     await waitFor(() =>
       expect(mockPatch).toHaveBeenCalledWith("/transactions/tx-prox-1/", { status: "COMPLETED" })
     )
+  })
+
+  it("navegacaoAtiva destaca apenas Mais em /transacoes/recorrentes, sem acender Diário de Bordo", () => {
+    expect(navegacaoAtiva("/transacoes/recorrentes")).toEqual({
+      ativoPrincipal: null,
+      ativoMais: "/transacoes/recorrentes",
+    })
+    expect(navegacaoAtiva("/transacoes")).toEqual({
+      ativoPrincipal: "/transacoes",
+      ativoMais: null,
+    })
+    expect(navegacaoAtiva("/cartoes/123")).toEqual({
+      ativoPrincipal: null,
+      ativoMais: "/cartoes",
+    })
   })
 })

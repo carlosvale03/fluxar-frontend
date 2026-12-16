@@ -58,12 +58,23 @@ export const NAVEGACAO_ADMIN: ItemDeNavegacao[] = [
 ]
 
 // AZ-21.2: o item acende também nas páginas filhas (/cartoes/12 acende Cartões).
-// Um item mais específico da mesma lista (Recorrentes) vence o mais geral.
+// Um item mais específico (/transacoes/recorrentes) vence o mais geral (/transacoes).
 export function itemAtivo(pathname: string, itens: ItemDeNavegacao[]): string | null {
   const candidatos = itens
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)
   return candidatos[0]?.href ?? null
+}
+
+export function navegacaoAtiva(pathname: string): {
+  ativoPrincipal: string | null
+  ativoMais: string | null
+} {
+  const rota = itemAtivo(pathname, [...NAVEGACAO_PRINCIPAL, ...NAVEGACAO_MAIS])
+  return {
+    ativoPrincipal: NAVEGACAO_PRINCIPAL.some((i) => i.href === rota) ? rota : null,
+    ativoMais: NAVEGACAO_MAIS.some((i) => i.href === rota) ? rota : null,
+  }
 }
 
 // Rotas sem a casca do app (cabeçalho, rodapé e menu inferior): AZ-21.6
