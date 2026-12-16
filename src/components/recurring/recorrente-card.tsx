@@ -1,9 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowUpRight, Check, CreditCard, Edit, Repeat, Trash2 } from "lucide-react"
+import { ArrowUpRight, Check, CreditCard, Edit, Pause, Play, Repeat, Trash2 } from "lucide-react"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
+import { MarcadorTag } from "@/components/tags/marcador-tag"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -12,16 +13,18 @@ import { lerData } from "@/lib/datas"
 import { resolverInstituicao } from "@/lib/instituicoes"
 import { cn } from "@/lib/utils"
 import type { Account } from "@/types/accounts"
-import type { Transaction } from "@/types/transactions"
+import type { RecurringItem } from "@/types/recurring"
 
 interface RecorrenteCardProps {
-  transaction: Transaction
+  recurring: RecurringItem
   accounts: Account[]
   participacaoPercentual?: number
   efetivando?: boolean
-  onEdit: (transaction: Transaction) => void
-  onDelete: (transaction: Transaction) => void
-  onEfetivar?: (transaction: Transaction) => void
+  alternando?: boolean
+  onEdit: (recurring: RecurringItem) => void
+  onDelete: (recurring: RecurringItem) => void
+  onToggle: (recurring: RecurringItem) => void
+  onEfetivarPendente?: (transactionId: string, recurring: RecurringItem) => void
 }
 
 const ROTULOS_FREQUENCIA: Record<string, string> = {
@@ -36,46 +39,34 @@ export function rotuloFrequencia(freq?: string): string {
 }
 
 export function RecorrenteCard({
-  transaction,
+  recurring,
   accounts,
   participacaoPercentual,
   efetivando = false,
+  alternando = false,
   onEdit,
   onDelete,
-  onEfetivar,
+  onToggle,
+  onEfetivarPendente,
 }: RecorrenteCardProps) {
-  const ehEntrada = transaction.type === "INCOME"
-  const ehPendente = transaction.status === "PENDING"
-  const accountId = transaction.account || transaction.account_detail?.id
+  const ehEntrada = recurring.type === "INCOME"
+  const pausada = !recurring.is_active
+  const accountId = recurring.account || recurring.account_detail?.id
   const account = accountId ? accounts.find((a) => a.id === accountId) : undefined
 
-  const ehCartao =
-    !accountId &&
-    Boolean(
-      transaction.credit_card ||
-        transaction.credit_card_detail ||
-        transaction.type === "CREDIT_CARD" ||
-        transaction.type === "CREDIT_CARD_EXPENSE"
-    )
-
+  const ehCartao = !accountId && Boolean(recurring.credit_card)
   const nomeConta =
     account?.name ||
-    transaction.account_detail?.name ||
-    transaction.credit_card_detail?.name ||
+    recurring.account_detail?.name ||
     (ehCartao ? "Cartão" : "Sem conta")
 
-  const corConta =
-    account?.color ||
-    transaction.account_detail?.color ||
-    transaction.credit_card_detail?.color ||
-    undefined
-
+  const corConta = account?.color || recurring.account_detail?.color || undefined
   const instituicao =
-    account || transaction.account_detail || ehCartao
-      ? resolverInstituicao(account?.institution ?? transaction.account_detail?.institution, nomeConta)
+    account || recurring.account_detail || ehCartao
+      ? resolverInstituicao(account?.institution ?? recurring.account_detail?.institution, nomeConta)
       : null
 
-  const corCategoria = transaction.category_detail?.color
+  const corCategoria = recurring.category_detail?.color
   const corMarca =
     corCategoria ||
     instituicao?.cor ||
@@ -83,14 +74,25 @@ export function RecorrenteCard({
     (ehEntrada ? "var(--az-inflow)" : "var(--az-outflow)")
 
   const percentualBarra =
-    typeof participacaoPercentual === "number" && participacaoPercentual > 0
+    !pausada && typeof participacaoPercentual === "number" && participacaoPercentual > 0
       ? Math.min(100, Math.max(4, Math.round(participacaoPercentual)))
       : 0
 
-  const dataFormatada = lerData(transaction.date).toLocaleDateString("pt-BR")
+  const proximoTexto = pausada
+    ? "Pausada"
+    : recurring.next_due_date
+      ? lerData(recurring.next_due_date).toLocaleDateString("pt-BR")
+      : "Encerrada"
+
+  const pendente = recurring.next_pending_transaction
 
   return (
-    <Card className="group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border-border bg-card transition-all duration-fast hover:border-border-strong">
+    <Card
+      className={cn(
+        "group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border-border bg-card transition-all duration-fast hover:border-border-strong",
+        pausada && "opacity-80"
+      )}
+    >
       {/* Topo estilo pasta com recorte (notch) no canto direito */}
       <div
         className="relative flex items-start justify-between gap-2 pb-3 pl-5 pt-4"
@@ -103,14 +105,6 @@ export function RecorrenteCard({
             <span
               aria-hidden="true"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated text-fg-secondary"
-              style={
-                corConta
-                  ? {
-                      color: corConta,
-                      backgroundColor: `color-mix(in srgb, ${corConta} 12%, var(--az-surface-elevated, transparent))`,
-                    }
-                  : undefined
-              }
             >
               <CreditCard className="h-5 w-5" />
             </span>
@@ -118,68 +112,71 @@ export function RecorrenteCard({
             <LogoInstituicao
               instituicao={instituicao}
               corFallback={corConta || corCategoria}
-              tipoConta={account?.type ?? transaction.account_detail?.type}
+              tipoConta={account?.type ?? recurring.account_detail?.type}
               tamanho="md"
             />
           )}
 
           <div className="flex min-w-0 flex-col gap-1">
-            <h3 className="display-s truncate text-foreground" title={transaction.description}>
-              {transaction.description}
+            <h3 className="display-s truncate text-foreground" title={recurring.description}>
+              {recurring.description}
             </h3>
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="secondary" className="text-[11px]">
                 <Repeat className="h-3 w-3" aria-hidden="true" />
-                {rotuloFrequencia(transaction.frequency)}
+                {rotuloFrequencia(recurring.frequency)}
               </Badge>
-              {ehPendente && (
-                <Badge variant="warning" className="text-[11px]">
-                  Pendente
-                </Badge>
-              )}
-              {transaction.category_detail && (
+              <Badge variant={pausada ? "warning" : "outline"} className="text-[11px]">
+                {pausada ? "Pausada" : "Ativa"}
+              </Badge>
+              {recurring.category_detail && (
                 <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-border-subtle bg-surface/80 px-2 py-0.5 text-[11px] text-fg-secondary">
                   <span
                     aria-hidden="true"
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ backgroundColor: corCategoria || "var(--az-text-muted)" }}
                   />
-                  <span className="truncate">{transaction.category_detail.name}</span>
+                  <span className="truncate">{recurring.category_detail.name}</span>
                 </span>
               )}
+              {recurring.tags_detail?.map((tag) => (
+                <MarcadorTag key={tag.id} nome={tag.name} cor={tag.color} tamanho="xs" />
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Recorte superior direito (notch) com ações rápidas */}
+        {/* Notch com ações rápidas */}
         <div className="flex shrink-0 items-center gap-0.5 self-start rounded-bl-2xl border-b border-l border-border/80 bg-surface/95 px-2 py-1 text-fg-secondary">
-          {ehPendente && onEfetivar && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={efetivando}
-              className="h-7 w-7 text-inflow hover:text-foreground"
-              title="Efetivar lançamento"
-              aria-label={`Efetivar ${transaction.description}`}
-              onClick={(e) => {
-                e.stopPropagation()
-                onEfetivar(transaction)
-              }}
-            >
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          )}
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-fg-muted hover:text-foreground"
-            title="Editar recorrência"
-            aria-label={`Editar ${transaction.description}`}
+            disabled={alternando}
+            className="h-7 w-7 cursor-pointer text-fg-muted hover:bg-elevated hover:text-foreground"
+            title={pausada ? "Retomar recorrência" : "Pausar recorrência"}
+            aria-label={pausada ? `Retomar ${recurring.description}` : `Pausar ${recurring.description}`}
             onClick={(e) => {
               e.stopPropagation()
-              onEdit(transaction)
+              onToggle(recurring)
+            }}
+          >
+            {pausada ? (
+              <Play className="h-3.5 w-3.5 text-inflow" aria-hidden="true" />
+            ) : (
+              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 cursor-pointer text-fg-muted hover:bg-elevated hover:text-foreground"
+            title="Editar recorrência"
+            aria-label={`Editar ${recurring.description}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onEdit(recurring)
             }}
           >
             <Edit className="h-3.5 w-3.5" aria-hidden="true" />
@@ -188,12 +185,12 @@ export function RecorrenteCard({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-fg-muted hover:text-outflow"
+            className="h-7 w-7 cursor-pointer text-fg-muted hover:bg-elevated hover:text-outflow"
             title="Excluir recorrência"
-            aria-label={`Excluir ${transaction.description}`}
+            aria-label={`Excluir ${recurring.description}`}
             onClick={(e) => {
               e.stopPropagation()
-              onDelete(transaction)
+              onDelete(recurring)
             }}
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -201,24 +198,59 @@ export function RecorrenteCard({
         </div>
       </div>
 
-      {/* Corpo: valor, próxima execução e barra proporcional */}
+      {/* Corpo */}
       <div className="flex flex-1 flex-col gap-3.5 px-5 pb-4 pt-2">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="label mb-1 text-muted-foreground">Valor</p>
             <Valor
-              valor={transaction.amount}
+              valor={recurring.amount}
               direcao={ehEntrada ? "entrada" : "saida"}
               tamanho="l"
             />
           </div>
           <div className="text-right">
-            <p className="label mb-1 text-muted-foreground">Próxima data</p>
-            <span className="font-mono text-sm font-medium text-foreground tabular-nums">
-              {dataFormatada}
+            <p className="label mb-1 text-muted-foreground">Próximo lançamento</p>
+            <span
+              className={cn(
+                "font-mono text-sm font-medium tabular-nums",
+                pausada ? "text-muted-foreground" : "text-foreground"
+              )}
+            >
+              {proximoTexto}
             </span>
           </div>
         </div>
+
+        {pendente && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-gold/30 bg-elevated/60 px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-foreground">
+                Pendente gerado para {lerData(pendente.date).toLocaleDateString("pt-BR")}
+              </p>
+              <p className="text-[11px] text-fg-secondary">
+                Aguardando confirmação no caixa
+              </p>
+            </div>
+            {onEfetivarPendente && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={efetivando}
+                aria-label={`Efetivar ${recurring.description}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onEfetivarPendente(pendente.id, recurring)
+                }}
+                className="h-7 shrink-0 cursor-pointer gap-1 border-gold/40 bg-card px-2.5 text-xs hover:bg-gold/10"
+              >
+                <Check className="h-3.5 w-3.5 text-inflow" aria-hidden="true" />
+                Efetivar
+              </Button>
+            )}
+          </div>
+        )}
 
         {percentualBarra > 0 ? (
           <div className="space-y-1">
@@ -235,7 +267,7 @@ export function RecorrenteCard({
               <span className="font-mono font-medium text-fg-secondary">
                 {Math.round(participacaoPercentual ?? 0)}%
               </span>{" "}
-              das {ehEntrada ? "entradas" : "saídas"} do grupo
+              das {ehEntrada ? "entradas" : "saídas"} fixas do grupo
             </p>
           </div>
         ) : (
@@ -246,7 +278,7 @@ export function RecorrenteCard({
           />
         )}
 
-        {/* Rodapé limpo com conta vinculada e atalho para o Diário */}
+        {/* Rodapé */}
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -254,8 +286,12 @@ export function RecorrenteCard({
               className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: corMarca }}
             />
-            <span className={cn("truncate text-xs font-medium text-fg-secondary")}>
-              {nomeConta}
+            <span className="truncate text-xs font-medium text-fg-secondary">{nomeConta}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">
+              ·{" "}
+              {recurring.generated_count > 0
+                ? `${recurring.generated_count} ${recurring.generated_count === 1 ? "lançamento" : "lançamentos"}`
+                : "Aguardando 1º vencimento"}
             </span>
           </div>
 
@@ -263,12 +299,12 @@ export function RecorrenteCard({
             asChild
             variant="ghost"
             size="sm"
-            className="h-7 shrink-0 gap-1 px-2 text-xs text-fg-secondary hover:text-foreground"
+            className="h-7 shrink-0 cursor-pointer gap-1 px-2 text-xs text-fg-secondary hover:text-foreground"
           >
             <Link
-              href={`/transacoes?search=${encodeURIComponent(transaction.description)}`}
+              href={`/transacoes?search=${encodeURIComponent(recurring.description)}`}
               title="Ver no Diário de Bordo"
-              aria-label={`Ver lançamentos de ${transaction.description}`}
+              aria-label={`Ver lançamentos de ${recurring.description}`}
             >
               Diário
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

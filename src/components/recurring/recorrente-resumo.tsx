@@ -1,6 +1,7 @@
 "use client"
 
-import { Clock } from "lucide-react"
+import Link from "next/link"
+import { Clock, PauseCircle } from "lucide-react"
 
 import { Zimi, type ZimiEstado } from "@/components/brand/zimi"
 import { Badge } from "@/components/ui/badge"
@@ -8,22 +9,14 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Valor } from "@/components/ui/valor"
-import { deCentavos, formatarMoeda } from "@/lib/dinheiro"
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/dinheiro"
 import { cn } from "@/lib/utils"
+import type { RecurringSummary } from "@/types/recurring"
 
-export type FiltroRecorrente = "ALL" | "INCOME" | "EXPENSE" | "PENDING"
+export type FiltroRecorrente = "ALL" | "ACTIVE" | "PAUSED" | "INCOME" | "EXPENSE"
 
 interface RecorrenteResumoProps {
-  entradasCentavos: number
-  saidasCentavos: number
-  balancoCentavos: number
-  pendentesCentavos: number
-  entradasQtd: number
-  saidasQtd: number
-  pendentesQtd: number
-  total: number
-  paginaAtualQtd: number
-  totalPaginas: number
+  summary: RecurringSummary | null
   filtroAtivo: FiltroRecorrente
   carregando: boolean
   onAlternarFiltro: (filtro: FiltroRecorrente) => void
@@ -41,16 +34,7 @@ interface LeituraZimi {
 }
 
 export function RecorrenteResumo({
-  entradasCentavos,
-  saidasCentavos,
-  balancoCentavos,
-  pendentesCentavos,
-  entradasQtd,
-  saidasQtd,
-  pendentesQtd,
-  total,
-  paginaAtualQtd,
-  totalPaginas,
+  summary,
   filtroAtivo,
   carregando,
   onAlternarFiltro,
@@ -63,7 +47,7 @@ export function RecorrenteResumo({
           <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-2">
-                <Skeleton className="h-3.5 w-28" />
+                <Skeleton className="h-3.5 w-32" />
                 <Skeleton className="h-8 w-44" />
               </div>
               <Skeleton className="h-5 w-24 rounded-full" />
@@ -89,14 +73,23 @@ export function RecorrenteResumo({
     )
   }
 
-  const temRecorrencias = paginaAtualQtd > 0 || total > 0
+  const activeCount = summary?.active_count ?? 0
+  const pausedCount = summary?.paused_count ?? 0
+  const incomeCount = summary?.income_count ?? 0
+  const expenseCount = summary?.expense_count ?? 0
+  const pendingCount = summary?.pending_occurrences_count ?? 0
+
+  const entradasCentavos = paraCentavos(summary?.monthly_income ?? "0.00")
+  const saidasCentavos = paraCentavos(summary?.monthly_expense ?? "0.00")
+  const balancoCentavos = paraCentavos(summary?.monthly_balance ?? "0.00")
+  const temRecorrencias = activeCount > 0 || pausedCount > 0
 
   const leituraZimi: LeituraZimi = (() => {
     if (!temRecorrencias) {
       return {
         estado: "boas-vindas",
-        titulo: "Sem lançamentos recorrentes",
-        fala: "Cadastre entradas ou despesas fixas, como salário e aluguel, para acompanhar os próximos vencimentos.",
+        titulo: "Sem regras recorrentes",
+        fala: "Cadastre entradas ou saídas fixas, como salário e assinaturas, para gerar lançamentos perto do vencimento.",
         acao: {
           rotulo: "Nova recorrência",
           onClick: onNovaRecorrencia,
@@ -109,7 +102,7 @@ export function RecorrenteResumo({
       return {
         estado: "desvio",
         titulo: "Saídas fixas superam entradas",
-        fala: `Nesta página, as saídas recorrentes ultrapassam as entradas em ${formatarMoeda(deCentavos(diferenca))}.`,
+        fala: `No peso mensal das séries ativas, as saídas superam as entradas em ${formatarMoeda(deCentavos(diferenca))}.`,
         acao: {
           rotulo: filtroAtivo === "EXPENSE" ? "Ver todas" : "Ver saídas fixas",
           onClick: () => onAlternarFiltro(filtroAtivo === "EXPENSE" ? "ALL" : "EXPENSE"),
@@ -117,18 +110,14 @@ export function RecorrenteResumo({
       }
     }
 
-    if (pendentesQtd > 0) {
+    if (pendingCount > 0) {
       return {
         estado: "analisando",
         titulo:
-          pendentesQtd === 1
-            ? "1 recorrência pendente"
-            : `${pendentesQtd} recorrências pendentes`,
-        fala: `Há ${formatarMoeda(deCentavos(pendentesCentavos))} aguardando efetivação nesta página.`,
-        acao: {
-          rotulo: filtroAtivo === "PENDING" ? "Ver todas" : "Filtrar pendentes",
-          onClick: () => onAlternarFiltro(filtroAtivo === "PENDING" ? "ALL" : "PENDING"),
-        },
+          pendingCount === 1
+            ? "1 lançamento aguardando confirmação"
+            : `${pendingCount} lançamentos aguardando confirmação`,
+        fala: `Há ${formatarMoeda(summary?.pending_occurrences_amount ?? "0.00")} já gerados perto do vencimento para efetivar.`,
       }
     }
 
@@ -137,8 +126,8 @@ export function RecorrenteResumo({
       titulo: "Recorrências em dia",
       fala:
         entradasCentavos > 0
-          ? `Saldo fixo positivo de ${formatarMoeda(deCentavos(balancoCentavos))} nesta página.`
-          : "Compromissos recorrentes organizados para os próximos lançamentos.",
+          ? `Saldo fixo mensal positivo de ${formatarMoeda(deCentavos(balancoCentavos))}.`
+          : "Regras ativas monitoradas para gerar os próximos lançamentos perto da data.",
     }
   })()
 
@@ -151,15 +140,15 @@ export function RecorrenteResumo({
               type="button"
               onClick={() => onAlternarFiltro("ALL")}
               aria-pressed={filtroAtivo === "ALL"}
-              title={filtroAtivo !== "ALL" ? "Mostrar todas as recorrências" : "Balanço fixo"}
+              title={filtroAtivo !== "ALL" ? "Mostrar todas as recorrências" : "Balanço fixo mensal"}
               className={cn(
                 "-mx-2 -my-1 cursor-pointer rounded-xl px-2 py-1 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 filtroAtivo !== "ALL" && "hover:bg-elevated/70"
               )}
             >
-              <p className="label text-muted-foreground">Balanço fixo</p>
+              <p className="label text-muted-foreground">Balanço fixo mensal</p>
               <Valor
-                valor={deCentavos(balancoCentavos)}
+                valor={summary?.monthly_balance ?? "0.00"}
                 direcao={balancoCentavos > 0 ? "entrada" : balancoCentavos < 0 ? "saida" : "neutro"}
                 tamanho="l"
                 className="mt-1 block text-2xl sm:text-3xl"
@@ -168,17 +157,18 @@ export function RecorrenteResumo({
 
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary" className="font-mono text-xs">
-                {total} {total === 1 ? "recorrência" : "recorrências"}
+                {activeCount} {activeCount === 1 ? "ativa" : "ativas"}
               </Badge>
-              {totalPaginas > 1 && (
-                <Badge variant="outline" className="font-mono text-xs text-muted-foreground">
-                  Página com {paginaAtualQtd}
+              {pausedCount > 0 && (
+                <Badge variant="outline" className="gap-1 font-mono text-xs text-muted-foreground">
+                  <PauseCircle className="h-3 w-3" aria-hidden="true" />
+                  {pausedCount} {pausedCount === 1 ? "pausada" : "pausadas"}
                 </Badge>
               )}
-              {pendentesQtd > 0 && (
+              {pendingCount > 0 && (
                 <Badge variant="warning" className="gap-1 text-xs">
                   <Clock className="h-3 w-3" aria-hidden="true" />
-                  {pendentesQtd} {pendentesQtd === 1 ? "pendente" : "pendentes"}
+                  {pendingCount} {pendingCount === 1 ? "pendente gerado" : "pendentes gerados"}
                 </Badge>
               )}
             </div>
@@ -198,10 +188,10 @@ export function RecorrenteResumo({
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="label text-muted-foreground">Entradas fixas</p>
-                <span className="font-mono text-[11px] text-muted-foreground">{entradasQtd}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{incomeCount}</span>
               </div>
               <Valor
-                valor={deCentavos(entradasCentavos)}
+                valor={summary?.monthly_income ?? "0.00"}
                 direcao={entradasCentavos > 0 ? "entrada" : "neutro"}
                 className="mt-1 block text-base font-semibold"
               />
@@ -220,36 +210,29 @@ export function RecorrenteResumo({
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="label text-muted-foreground">Saídas fixas</p>
-                <span className="font-mono text-[11px] text-muted-foreground">{saidasQtd}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{expenseCount}</span>
               </div>
               <Valor
-                valor={deCentavos(saidasCentavos)}
+                valor={summary?.monthly_expense ?? "0.00"}
                 direcao={saidasCentavos > 0 ? "saida" : "neutro"}
                 className="mt-1 block text-base font-semibold"
               />
             </button>
 
-            <button
-              type="button"
-              onClick={() => onAlternarFiltro(filtroAtivo === "PENDING" ? "ALL" : "PENDING")}
-              aria-pressed={filtroAtivo === "PENDING"}
-              className={cn(
-                "cursor-pointer rounded-xl border p-3 text-left transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                filtroAtivo === "PENDING"
-                  ? "border-gold-line bg-elevated"
-                  : "border-border-subtle bg-surface hover:border-border-strong hover:bg-elevated/60"
-              )}
+            <Link
+              href="/transacoes?status=PENDING&is_recurring=true"
+              className="block rounded-xl border border-border-subtle bg-surface p-3 text-left transition-colors duration-fast hover:border-border-strong hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="label text-muted-foreground">Pendentes</p>
-                <span className="font-mono text-[11px] text-muted-foreground">{pendentesQtd}</span>
+                <p className="label text-muted-foreground">Pendentes gerados</p>
+                <span className="font-mono text-[11px] text-muted-foreground">{pendingCount}</span>
               </div>
               <Valor
-                valor={deCentavos(pendentesCentavos)}
+                valor={summary?.pending_occurrences_amount ?? "0.00"}
                 direcao="neutro"
                 className="mt-1 block text-base font-semibold"
               />
-            </button>
+            </Link>
           </div>
         </CardContent>
       </Card>
@@ -268,7 +251,7 @@ export function RecorrenteResumo({
                 variant="outline"
                 size="sm"
                 onClick={leituraZimi.acao.onClick}
-                className="mt-1 h-7 px-2.5 text-xs"
+                className="mt-1 h-7 cursor-pointer px-2.5 text-xs"
               >
                 {leituraZimi.acao.rotulo}
               </Button>
