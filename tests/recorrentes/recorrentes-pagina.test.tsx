@@ -1,0 +1,274 @@
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import RecurringTransactionsPage from "@/app/(app)/transacoes/recorrentes/page"
+import { CentralPendencias } from "@/components/layout/central-pendencias"
+import { api } from "@/services/apiClient"
+import { getActionCenter } from "@/services/reports"
+
+process.env.TZ = "America/Sao_Paulo"
+
+vi.mock("@/services/apiClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/apiClient")>()),
+  api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+}))
+
+vi.mock("@/services/reports", () => ({
+  getActionCenter: vi.fn(),
+}))
+
+vi.mock("@/hooks/use-plan", () => ({
+  usePlan: () => ({
+    podeUsar: () => true,
+    limite: () => null,
+    limiteAtingido: () => false,
+    atualizarUso: vi.fn(),
+  }),
+}))
+
+vi.mock("@/hooks/use-auth", () => ({
+  useAuth: () => ({
+    user: { id: "u1", name: "Carlos", access: { downgrade_required: false } },
+  }),
+}))
+
+vi.mock("@/contexts/registro-global-context", () => ({
+  useRegistroGlobal: () => ({
+    abrirRegistro: vi.fn(),
+    abrirLote: vi.fn(),
+    abrirConferirSaldos: vi.fn(),
+  }),
+}))
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }),
+}))
+
+const mockGet = vi.mocked(api.get)
+const mockPost = vi.mocked(api.post)
+const mockPatch = vi.mocked(api.patch)
+const mockDelete = vi.mocked(api.delete)
+const mockGetActionCenter = vi.mocked(getActionCenter)
+
+const CONTA_INTER = {
+  id: "acc-1",
+  name: "Banco Inter - C.Corrente",
+  institution: "Banco Inter",
+  type: "CHECKING",
+  color: "#ff7a00",
+  balance: "1000.00",
+  is_active: true,
+}
+
+const SERIE_HBO = {
+  id: "rec-1",
+  description: "HBO",
+  amount: "10.00",
+  type: "EXPENSE",
+  account: "acc-1",
+  account_detail: {
+    id: "acc-1",
+    name: "Banco Inter - C.Corrente",
+    institution: "Banco Inter",
+    color: "#ff7a00",
+    type: "CHECKING",
+  },
+  category: "cat-1",
+  category_detail: {
+    id: "cat-1",
+    name: "Hbo max",
+    type: "EXPENSE",
+    color: "#f59e0b",
+    subcategories: [],
+  },
+  tags: [],
+  tags_detail: [],
+  frequency: "MONTHLY",
+  start_date: "2026-12-16",
+  end_date: null,
+  last_processed: "2026-12-16",
+  next_due_date: "2027-01-16",
+  is_active: true,
+  generated_count: 1,
+  pending_count: 1,
+  next_pending_transaction: {
+    id: "tx-pendente-1",
+    date: "2026-12-20",
+    amount: "10.00",
+    status: "PENDING",
+  },
+  created_at: "2026-12-16T10:00:00Z",
+  updated_at: "2026-12-16T10:00:00Z",
+}
+
+const SERIE_PAUSADA = {
+  ...SERIE_HBO,
+  id: "rec-2",
+  description: "Academia",
+  amount: "120.00",
+  is_active: false,
+  next_due_date: null,
+  generated_count: 0,
+  pending_count: 0,
+  next_pending_transaction: null,
+}
+
+const RESUMO = {
+  active_count: 1,
+  paused_count: 1,
+  income_count: 0,
+  expense_count: 1,
+  monthly_income: "0.00",
+  monthly_expense: "10.00",
+  monthly_balance: "-10.00",
+  pending_occurrences_count: 1,
+  pending_occurrences_amount: "10.00",
+}
+
+describe("Página de Recorrentes por série e notificações no sino", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGet.mockImplementation(((url: string) => {
+      if (url === "/recurring/") {
+        return Promise.resolve({
+          data: {
+            count: 2,
+            total_pages: 1,
+            current_page: 1,
+            next: null,
+            previous: null,
+            results: [SERIE_HBO, SERIE_PAUSADA],
+            summary: RESUMO,
+          },
+        })
+      }
+      if (url === "/accounts/") return Promise.resolve({ data: [CONTA_INTER] })
+      if (url === "/categories/") {
+        return Promise.resolve({
+          data: [
+            { id: "cat-1", name: "Hbo max", type: "EXPENSE", color: "#f59e0b", subcategories: [] },
+          ],
+        })
+      }
+      if (url === "/tags/") return Promise.resolve({ data: [] })
+      return Promise.resolve({ data: [] })
+    }) as typeof api.get)
+    mockPost.mockResolvedValue({ data: { ...SERIE_HBO, is_active: false, next_due_date: null } } as never)
+    mockPatch.mockResolvedValue({ data: { id: "tx-pendente-1", status: "COMPLETED" } } as never)
+    mockDelete.mockResolvedValue({ data: {} } as never)
+  })
+
+  it("mostra 1 card por série, resumo mensal e status Ativa/Pausada", async () => {
+    render(<RecurringTransactionsPage />)
+
+    expect(await screen.findByText("HBO")).toBeInTheDocument()
+    expect(screen.getAllByText("HBO")).toHaveLength(1)
+    expect(screen.getByText("Academia")).toBeInTheDocument()
+    expect(screen.getByText("Balanço fixo mensal")).toBeInTheDocument()
+    expect(screen.getByText("1 ativa")).toBeInTheDocument()
+    expect(screen.getByText("1 pausada")).toBeInTheDocument()
+    expect(screen.getByText("16/01/2027")).toBeInTheDocument()
+    expect(screen.getByText("Aguardando 1º vencimento", { exact: false })).toBeInTheDocument()
+  })
+
+  it("aplica filtros no servidor e permite pausar, efetivar pendente e excluir", async () => {
+    render(<RecurringTransactionsPage />)
+    await screen.findByText("HBO")
+
+    // Filtrar pausadas
+    await userEvent.click(screen.getByRole("button", { name: "Pausadas" }))
+    await waitFor(() =>
+      expect(mockGet).toHaveBeenCalledWith("/recurring/", { params: { page: 1, status: "PAUSED" } })
+    )
+
+    // Pausar série ativa
+    await userEvent.click(screen.getByRole("button", { name: "Pausar HBO" }))
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/recurring/rec-1/toggle/"))
+
+    // Efetivar lançamento pendente direto do card
+    await userEvent.click(screen.getByRole("button", { name: "Efetivar HBO" }))
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith("/transactions/tx-pendente-1/", { status: "COMPLETED" })
+    )
+
+    // Abrir confirmação de exclusão e confirmar
+    await userEvent.click(screen.getByRole("button", { name: "Excluir HBO" }))
+    expect(
+      await screen.findByText(/A regra recorrente e os lançamentos ainda pendentes serão removidos/i)
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Excluir recorrência" }))
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith("/recurring/rec-1/"))
+  })
+
+  it("cria nova recorrência pelo modal dedicado enviando POST /recurring/", async () => {
+    render(<RecurringTransactionsPage />)
+    await screen.findByText("HBO")
+
+    await userEvent.click(screen.getAllByRole("button", { name: /Nova recorrência/i })[0])
+    expect(await screen.findByRole("heading", { name: "Nova recorrência" })).toBeInTheDocument()
+
+    const valorInput = screen.getByLabelText("Valor")
+    await userEvent.type(valorInput, "4990")
+    await userEvent.type(screen.getByLabelText("Descrição"), "Internet")
+    await userEvent.click(screen.getByRole("button", { name: "Criar recorrência" }))
+
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith(
+        "/recurring/",
+        expect.objectContaining({
+          description: "Internet",
+          amount: "49.90",
+          type: "EXPENSE",
+          frequency: "MONTHLY",
+          account: "acc-1",
+        })
+      )
+    )
+  })
+
+  it("CentralPendencias exibe Recorrentes próximos e confirma em um clique", async () => {
+    mockGetActionCenter.mockResolvedValue({
+      pending_transactions: { count: 0, total_amount: "0.00", items: [] },
+      upcoming_recurring: {
+        count: 1,
+        total_amount: "10.00",
+        items: [
+          {
+            id: "tx-prox-1",
+            recurring_id: "rec-1",
+            description: "HBO",
+            amount: "10.00",
+            date: "2026-12-19",
+            type: "EXPENSE",
+            account_name: "Banco Inter",
+            days_until: 3,
+          },
+        ],
+      },
+      upcoming_invoices: [],
+      over_limit_budgets: [],
+      best_slack_budget: null,
+      salary_pending: { count: 0, total_amount: "0.00", first_id: null },
+      days_without_entry: 0,
+      total_actions: 1,
+    })
+
+    render(<CentralPendencias />)
+    const botaoSino = await screen.findByRole("button", { name: /Central do dia: 1 pendências/i })
+    await userEvent.click(botaoSino)
+
+    expect(await screen.findByText("Recorrentes próximos (1)")).toBeInTheDocument()
+    expect(screen.getByText("HBO")).toBeInTheDocument()
+    expect(screen.getByText(/vence em 3d \(19\/12\/2026\)/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Ver recorrências" })).toHaveAttribute(
+      "href",
+      "/transacoes/recorrentes"
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }))
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith("/transactions/tx-prox-1/", { status: "COMPLETED" })
+    )
+  })
+})
