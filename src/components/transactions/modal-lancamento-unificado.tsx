@@ -1066,7 +1066,9 @@ export function ModalLancamentoUnificado({
                         <Repeat className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         <div>
                           <p className="text-sm font-medium">Lançamento recorrente</p>
-                          <p className="text-xs text-muted-foreground">Repete automaticamente conforme a frequência</p>
+                          <p className="text-xs text-muted-foreground">
+                            Cria 1 regra e gera os próximos lançamentos perto do vencimento
+                          </p>
                         </div>
                       </div>
                       {recorrentesLiberadas ? (
