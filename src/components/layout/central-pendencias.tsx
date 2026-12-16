@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   CreditCard,
   ListPlus,
+  Repeat,
   Scale,
   Scissors,
 } from "lucide-react"
@@ -22,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useRegistroGlobal } from "@/contexts/registro-global-context"
 import { useAuth } from "@/hooks/use-auth"
+import { lerData } from "@/lib/datas"
 import { formatarMoeda } from "@/lib/dinheiro"
 import { tratarErro } from "@/lib/erros"
 import { cn } from "@/lib/utils"
@@ -270,7 +272,15 @@ export function CentralPendencias() {
                       {dados.pending_transactions.items.map((item) => (
                         <div key={item.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-foreground">{item.description}</p>
+                            <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                              {item.is_recurring && (
+                                <Repeat
+                                  className="h-3 w-3 shrink-0 text-gold-line"
+                                  aria-label="Lançamento recorrente"
+                                />
+                              )}
+                              <span className="truncate">{item.description}</span>
+                            </p>
                             <p className="text-[11px] text-muted-foreground">
                               <span
                                 className={cn(
@@ -290,6 +300,56 @@ export function CentralPendencias() {
                             size="sm"
                             variant="outline"
                             className="h-7 shrink-0 gap-1 px-2 text-xs"
+                            disabled={efetivandoId === item.id}
+                            onClick={() => void efetivarPendente(item.id)}
+                          >
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                            Confirmar
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3b. Recorrentes próximos nos próximos 7 dias */}
+                {dados?.upcoming_recurring && dados.upcoming_recurring.count > 0 && (
+                  <div className="space-y-2 rounded-lg border border-gold/25 bg-surface p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Repeat className="h-3.5 w-3.5 text-gold-line" aria-hidden="true" />
+                        Recorrentes próximos ({dados.upcoming_recurring.count})
+                      </span>
+                      <Link
+                        href="/transacoes/recorrentes"
+                        onClick={() => setAberto(false)}
+                        className="text-xs font-medium text-gold-line hover:underline"
+                      >
+                        Ver recorrências
+                      </Link>
+                    </div>
+                    <div className="divide-y divide-border-subtle">
+                      {dados.upcoming_recurring.items.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-foreground">{item.description}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              <span
+                                className={cn(
+                                  "font-mono",
+                                  item.type === "INCOME" ? "text-inflow" : "text-outflow"
+                                )}
+                              >
+                                {formatarMoeda(item.amount)}
+                              </span>
+                              {` · vence em ${item.days_until}d (${lerData(item.date).toLocaleDateString("pt-BR")})`}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 shrink-0 cursor-pointer gap-1 px-2 text-xs"
                             disabled={efetivandoId === item.id}
                             onClick={() => void efetivarPendente(item.id)}
                           >

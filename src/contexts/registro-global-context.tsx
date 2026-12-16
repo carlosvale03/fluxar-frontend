@@ -142,6 +142,7 @@ export function RegistroGlobalProvider({ children }: { children: React.ReactNode
     if (!user) return
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!event.key) return
       const tecla = event.key.toLowerCase()
       if ((event.ctrlKey || event.metaKey) && !event.altKey && tecla === "k") {
         event.preventDefault()

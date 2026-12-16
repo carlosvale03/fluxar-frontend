@@ -289,6 +289,19 @@ export interface ActionCenterPendingItem {
     type: "EXPENSE" | "INCOME"
     account_name: string | null
     overdue_days: number
+    is_recurring?: boolean
+    recurring_id?: string | null
+}
+
+export interface ActionCenterUpcomingRecurringItem {
+    id: string
+    recurring_id: string
+    description: string
+    amount: string
+    date: string
+    type: "EXPENSE" | "INCOME"
+    account_name: string | null
+    days_until: number
 }
 
 export interface ActionCenterInvoice {
@@ -318,6 +331,11 @@ export interface ActionCenterReport {
         count: number
         total_amount: string
         items: ActionCenterPendingItem[]
+    }
+    upcoming_recurring?: {
+        count: number
+        total_amount: string
+        items: ActionCenterUpcomingRecurringItem[]
     }
     upcoming_invoices: ActionCenterInvoice[]
     over_limit_budgets: ActionCenterOverBudget[]

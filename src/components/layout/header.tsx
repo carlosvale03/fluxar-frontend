@@ -45,6 +45,7 @@ import {
   NAVEGACAO_MAIS,
   NAVEGACAO_PRINCIPAL,
   itemAtivo,
+  navegacaoAtiva,
   semCasca,
   type ItemDeNavegacao,
 } from "@/components/layout/navegacao"
@@ -147,8 +148,7 @@ export function Header() {
 
   if (semCasca(pathname)) return null
 
-  const ativoPrincipal = itemAtivo(pathname, NAVEGACAO_PRINCIPAL)
-  const ativoMais = itemAtivo(pathname, NAVEGACAO_MAIS)
+  const { ativoPrincipal, ativoMais } = navegacaoAtiva(pathname)
   const ativoAdmin = itemAtivo(pathname, NAVEGACAO_ADMIN)
   const ehAdmin = user?.role === "ADMIN"
 

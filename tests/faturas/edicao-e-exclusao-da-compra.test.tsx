@@ -138,7 +138,12 @@ describe("Edição e exclusão da compra no cartão", () => {
 
     expect(screen.getByText("Todas as parcelas desta compra serão excluídas.")).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole("button", { name: /^excluir/i }))
+    const botao = screen.getByRole("button", { name: /^excluir/i })
+    expect(botao).toBeDisabled()
+    await userEvent.type(screen.getByPlaceholderText("Digite EXCLUIR"), "EXCLUIR")
+    expect(botao).toBeEnabled()
+
+    await userEvent.click(botao)
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(RECUSA_FATURA_PAGA))
     expect(del).toHaveBeenCalledWith("/transactions/parcela-1/")
   })
