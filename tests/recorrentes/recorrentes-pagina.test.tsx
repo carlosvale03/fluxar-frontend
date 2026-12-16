@@ -196,8 +196,11 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
       })
     )
 
-    // Efetivar lançamento pendente direto do card
+    // Efetivar lançamento pendente direto do card exige confirmação
     await userEvent.click(screen.getByRole("button", { name: "Efetivar HBO" }))
+    expect(mockPatch).not.toHaveBeenCalled()
+    expect(await screen.findByRole("heading", { name: /Efetivar "HBO"\?/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar efetivação" }))
     await waitFor(() =>
       expect(mockPatch).toHaveBeenCalledWith("/transactions/tx-pendente-1/", { status: "COMPLETED" })
     )

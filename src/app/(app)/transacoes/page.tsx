@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, Fragment } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
     Plus, Download, ArrowUpCircle, ArrowDownCircle, ArrowRightCircle, ArrowRightLeft,
-    CreditCard, Receipt, Trash, ChevronDown, ChevronLeft, ChevronRight, CheckCircle, Repeat, Search, X, Inbox, Upload, ListPlus, Tag
+    CreditCard, Receipt, Trash, ChevronDown, ChevronLeft, ChevronRight, Check, CheckCircle, Repeat, Search, X, Inbox, Upload, ListPlus, Tag
 } from "lucide-react"
 import {
     parseISO,
@@ -38,6 +38,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmacaoDestrutiva } from "@/components/ui/confirmacao-destrutiva"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { SeletorCategoriaInline } from "@/components/transactions/seletor-categoria-inline"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -53,6 +61,10 @@ import { TransactionDeleteDialog } from "@/components/transactions/transaction-d
 import { TransactionFilters, FilterState, FiltrosAtivos, ChipDeFiltro } from "@/components/transactions/transaction-filters"
 import { DiarioResumo } from "@/components/transactions/diario-resumo"
 import { ContaDoLancamento } from "@/components/transactions/conta-do-lancamento"
+import {
+  ConfirmarEfetivacaoDialog,
+  type LancamentoParaEfetivar,
+} from "@/components/transactions/confirmar-efetivacao-dialog"
 import { DetalheDoLancamento } from "@/components/transactions/detalhe-do-lancamento"
 import { SeloDeSugerida } from "@/components/transactions/selo-de-sugerida"
 import { MarcadorTag } from "@/components/tags/marcador-tag"
@@ -188,6 +200,9 @@ export default function TransactionsPage() {
   const [abertoId, setAbertoId] = useState<string | null>(null)
   const [executandoLote, setExecutandoLote] = useState(false)
   const [confirmarExclusaoLote, setConfirmarExclusaoLote] = useState(false)
+  const [confirmarEfetivacaoLote, setConfirmarEfetivacaoLote] = useState(false)
+  const [transacaoParaEfetivar, setTransacaoParaEfetivar] = useState<Transaction | null>(null)
+  const [efetivandoUnica, setEfetivandoUnica] = useState(false)
   const [tagsFiltro, setTagsFiltro] = useState<{ id: string; name: string }[]>([])
 
   const alternarExpandir = (id: string) => {
@@ -482,16 +497,34 @@ export default function TransactionsPage() {
   }, [searchParamsKey, categories]) // Adicionado categories como dependência para o fallback funcionar
 
   const handleConfirm = async (transaction: Transaction) => {
+      setEfetivandoUnica(true)
       try {
           const resposta = await api.patch<Transaction>(`/transactions/${transaction.id}/`, { status: "COMPLETED" })
           toast.success("Lançamento efetivado.")
+          setTransacaoParaEfetivar(null)
           fetchTransactions()
           void conferirSalario(resposta.data)
       } catch (error) {
           // CONTRATO-33: nenhuma falha silenciosa
           tratarErro(error, { mensagemPadrao: "Não foi possível efetivar o lançamento. Tente de novo." })
+      } finally {
+          setEfetivandoUnica(false)
       }
   }
+
+  const dadosParaEfetivar: LancamentoParaEfetivar | null = useMemo(() => {
+      if (!transacaoParaEfetivar) return null
+      const contaId = transacaoParaEfetivar.account || transacaoParaEfetivar.account_detail?.id
+      const conta = contaId ? accounts.find((a) => a.id === contaId) : undefined
+      return {
+          id: transacaoParaEfetivar.id,
+          description: transacaoParaEfetivar.description,
+          amount: transacaoParaEfetivar.amount,
+          date: transacaoParaEfetivar.date,
+          type: transacaoParaEfetivar.type === "INCOME" ? "INCOME" : "EXPENSE",
+          accountName: conta?.name ?? transacaoParaEfetivar.account_detail?.name ?? null,
+      }
+  }, [transacaoParaEfetivar, accounts])
 
   // CONTRATO-07: cada busca cancela a anterior, e a resposta dela é descartada
   const buscaAtual = useRef<AbortController | null>(null)
@@ -823,9 +856,10 @@ export default function TransactionsPage() {
       setSelectedIds(todasSelecionadas ? [] : transacoesVisiveis.map((t) => t.id))
   }
 
-  const pendentesSelecionadas = selecionadas.some(
+  const pendentesSelecionadasQtd = selecionadas.filter(
       (t) => t.status === "PENDING" && (t.type === "EXPENSE" || t.type === "INCOME")
-  )
+  ).length
+  const pendentesSelecionadas = pendentesSelecionadasQtd > 0
 
   const tipoCategoriaLote: "INCOME" | "EXPENSE" | null = (() => {
       if (selecionadas.length === 0) return null
@@ -1314,7 +1348,7 @@ export default function TransactionsPage() {
                                             className="h-8 w-8 shrink-0 text-inflow"
                                             onClick={(e) => {
                                                 e.stopPropagation()
-                                                handleConfirm(transaction)
+                                                setTransacaoParaEfetivar(transaction)
                                             }}
                                             title="Efetivar lançamento"
                                             aria-label={`Efetivar ${transaction.description}`}
@@ -1357,7 +1391,7 @@ export default function TransactionsPage() {
                                             podeDuplicar={podeDuplicar}
                                             vinculosLiberados={vinculosLiberados}
                                             onTrocarCategoria={(catId) => trocarCategoriaInline(transaction, catId)}
-                                            onEfetivar={() => handleConfirm(transaction)}
+                                            onEfetivar={() => setTransacaoParaEfetivar(transaction)}
                                             onDuplicar={() => duplicarLancamento(transaction)}
                                             onEditar={() => handleEdit(transaction)}
                                             onExcluir={() => handleDelete(transaction)}
@@ -1598,7 +1632,7 @@ export default function TransactionsPage() {
                                                         className="h-7 w-7 shrink-0 text-inflow"
                                                         onClick={(e) => {
                                                             e.stopPropagation()
-                                                            handleConfirm(transaction)
+                                                            setTransacaoParaEfetivar(transaction)
                                                         }}
                                                         title="Efetivar lançamento"
                                                         aria-label={`Efetivar ${transaction.description}`}
@@ -1647,7 +1681,7 @@ export default function TransactionsPage() {
                                                     podeDuplicar={podeDuplicar}
                                                     vinculosLiberados={vinculosLiberados}
                                                     onTrocarCategoria={(catId) => trocarCategoriaInline(transaction, catId)}
-                                                    onEfetivar={() => handleConfirm(transaction)}
+                                                    onEfetivar={() => setTransacaoParaEfetivar(transaction)}
                                                     onDuplicar={() => duplicarLancamento(transaction)}
                                                     onEditar={() => handleEdit(transaction)}
                                                     onExcluir={() => handleDelete(transaction)}
@@ -1734,9 +1768,9 @@ export default function TransactionsPage() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 text-xs text-inflow"
+              className="h-8 cursor-pointer gap-1.5 text-xs text-inflow"
               disabled={executandoLote}
-              onClick={() => void executarAcaoLote("confirm_pending")}
+              onClick={() => setConfirmarEfetivacaoLote(true)}
             >
               <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Confirmar pendentes
@@ -1767,6 +1801,62 @@ export default function TransactionsPage() {
           </Button>
         </div>
       )}
+
+      <ConfirmarEfetivacaoDialog
+        open={transacaoParaEfetivar !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto && !efetivandoUnica) setTransacaoParaEfetivar(null)
+        }}
+        lancamento={dadosParaEfetivar}
+        carregando={efetivandoUnica}
+        onConfirmar={async () => {
+          if (transacaoParaEfetivar) await handleConfirm(transacaoParaEfetivar)
+        }}
+      />
+
+      <Dialog
+        open={confirmarEfetivacaoLote}
+        onOpenChange={(aberto) => {
+          if (!aberto && !executandoLote) setConfirmarEfetivacaoLote(false)
+        }}
+      >
+        <DialogContent size="sm" layout="formulario" className="bg-card text-card-foreground">
+          <DialogHeader>
+            <DialogTitle>
+              {pendentesSelecionadasQtd === 1
+                ? "Efetivar 1 lançamento pendente?"
+                : `Efetivar ${pendentesSelecionadasQtd} lançamentos pendentes?`}
+            </DialogTitle>
+            <DialogDescription>
+              Todos os lançamentos pendentes selecionados passarão para concluído, atualizando os
+              saldos das contas e os relatórios do mês.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmarEfetivacaoLote(false)}
+              disabled={executandoLote}
+              className="cursor-pointer"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              loading={executandoLote}
+              onClick={async () => {
+                await executarAcaoLote("confirm_pending")
+                setConfirmarEfetivacaoLote(false)
+              }}
+              className="cursor-pointer"
+            >
+              <Check aria-hidden="true" />
+              Confirmar efetivação
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmacaoDestrutiva
         aberta={confirmarExclusaoLote}

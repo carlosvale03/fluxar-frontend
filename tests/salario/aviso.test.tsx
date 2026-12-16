@@ -173,6 +173,8 @@ describe("Aviso ao receber o salário", { timeout: 15000 }, () => {
 
     const efetivar = await screen.findAllByTitle("Efetivar lançamento")
     await userEvent.click(efetivar[0])
+    expect(patch).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar efetivação" }))
 
     expect(patch).toHaveBeenCalledWith("/transactions/rec-pendente/", { status: "COMPLETED" })
     const janela = await aviso()
@@ -221,6 +223,8 @@ describe("Aviso ao receber o salário", { timeout: 15000 }, () => {
 
     const efetivar = await screen.findAllByTitle("Efetivar lançamento")
     await userEvent.click(efetivar[0])
+    expect(patch).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar efetivação" }))
 
     await vi.waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
     await new Promise((r) => setTimeout(r, 20))

@@ -9,6 +9,10 @@ import { AvisoDoPlano } from "@/components/planos/recurso-bloqueado"
 import { RecorrenteCard } from "@/components/recurring/recorrente-card"
 import { RecorrenteFormDialog } from "@/components/recurring/recorrente-form-dialog"
 import { RecorrenteResumo, type FiltroRecorrente } from "@/components/recurring/recorrente-resumo"
+import {
+  ConfirmarEfetivacaoDialog,
+  type LancamentoParaEfetivar,
+} from "@/components/transactions/confirmar-efetivacao-dialog"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -55,6 +59,7 @@ export default function RecurringTransactionsPage() {
   const [selectedSeries, setSelectedSeries] = useState<RecurringItem | null>(null)
   const [seriesToDelete, setSeriesToDelete] = useState<RecurringItem | null>(null)
   const [seriesToAnticipate, setSeriesToAnticipate] = useState<RecurringItem | null>(null)
+  const [pendenteParaEfetivar, setPendenteParaEfetivar] = useState<LancamentoParaEfetivar | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [efetivandoId, setEfetivandoId] = useState<string | null>(null)
   const [alternandoId, setAlternandoId] = useState<string | null>(null)
@@ -154,11 +159,28 @@ export default function RecurringTransactionsPage() {
     }
   }
 
-  const handleEfetivarPendente = async (transactionId: string) => {
-    setEfetivandoId(transactionId)
+  const abrirConfirmarEfetivar = (transactionId: string, item: RecurringItem) => {
+    const pendente = item.next_pending_transaction
+    if (!pendente) return
+    const conta = item.account ? accounts.find((a) => a.id === item.account) : undefined
+    setPendenteParaEfetivar({
+      id: transactionId,
+      description: item.description,
+      amount: pendente.amount || item.amount,
+      date: pendente.date,
+      type: item.type,
+      accountName: conta?.name ?? item.account_detail?.name ?? null,
+    })
+  }
+
+  const confirmarEfetivacao = async () => {
+    if (!pendenteParaEfetivar) return
+    const id = pendenteParaEfetivar.id
+    setEfetivandoId(id)
     try {
-      await api.patch(`/transactions/${transactionId}/`, { status: "COMPLETED" })
+      await api.patch(`/transactions/${id}/`, { status: "COMPLETED" })
       toast.success("Lançamento efetivado.")
+      setPendenteParaEfetivar(null)
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("azimute:transacao-criada"))
       }
@@ -425,7 +447,7 @@ export default function RecurringTransactionsPage() {
                         onEdit={handleEdit}
                         onDelete={setSeriesToDelete}
                         onToggle={handleToggle}
-                        onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
+                        onEfetivarPendente={abrirConfirmarEfetivar}
                         onCancelarPendente={(txId, serie) => void handleCancelarPendente(txId, serie)}
                         onGerarAgora={setSeriesToAnticipate}
                       />
@@ -448,7 +470,7 @@ export default function RecurringTransactionsPage() {
                   onEdit={handleEdit}
                   onDelete={setSeriesToDelete}
                   onToggle={handleToggle}
-                  onEfetivarPendente={(txId) => void handleEfetivarPendente(txId)}
+                  onEfetivarPendente={abrirConfirmarEfetivar}
                   onCancelarPendente={(txId, serie) => void handleCancelarPendente(txId, serie)}
                   onGerarAgora={setSeriesToAnticipate}
                 />
@@ -547,6 +569,16 @@ export default function RecurringTransactionsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmarEfetivacaoDialog
+        open={pendenteParaEfetivar !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto && efetivandoId === null) setPendenteParaEfetivar(null)
+        }}
+        lancamento={pendenteParaEfetivar}
+        carregando={efetivandoId !== null}
+        onConfirmar={confirmarEfetivacao}
+      />
 
       <Dialog
         open={seriesToDelete !== null}
