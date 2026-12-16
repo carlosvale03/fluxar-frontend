@@ -18,12 +18,14 @@ const NOMES: Partial<Record<ChaveDaTrava, Troca>> = {
   tags: ["Tags", "Marcadores"],
   transacoes_recorrentes: ["Transações recorrentes", "Lançamentos recorrentes"],
   gestao_do_salario: ["Gestão do salário", "Partilha"],
+  partilha_completa: ["Partilha completa", "Partilha completa"],
   vinculos: ["Vínculos entre transações", "Vínculos entre lançamentos"],
   limite_tags: ["Tags", "Marcadores"],
   limite_metas: ["Metas", "Destinos"],
   contas_avancadas: ["Contas avançadas", "Contas avançadas"],
   categorias_customizadas: ["Categorias personalizadas", "Categorias personalizadas"],
   limite_transacoes_dia: ["Lançamentos por dia", "Lançamentos por dia"],
+  limite_importacoes_mes: ["Importações por mês", "Importações de arquivo por mês"],
   limite_parcelas: ["Parcelas no cartão", "Parcelas no cartão"],
 }
 
@@ -54,6 +56,14 @@ const DESCRICOES: Partial<Record<ChaveDaTrava, Troca>> = {
   gestao_do_salario: [
     "Tela Gestão do salário: plano de divisão, simulação, divisão, desfazer e o aviso ao lançar o salário.",
     "Tela Partilha: plano de divisão, simulação, divisão, desfazer e o aviso ao registrar o salário.",
+  ],
+  partilha_completa: [
+    "Modelos adicionais, plano personalizado e plano sob medida na Partilha.",
+    "Todos os modelos prontos e criação de plano personalizado na Partilha.",
+  ],
+  limite_importacoes_mes: [
+    "Importações de arquivo (CSV/XLSX) realizadas no mês atual.",
+    "Importações de arquivo (CSV/XLSX) por mês.",
   ],
   vinculos: [
     "Criar e trocar vínculos entre transações, filtro de vinculadas e relatório de gastos puxados.",
