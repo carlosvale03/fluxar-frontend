@@ -181,10 +181,11 @@ describe("Fluxo do mês na Partilha", { timeout: 15000 }, () => {
     expect(bloco.className).not.toMatch(/border-dashed/)
     const potes = within(etapa("Potes")).getByRole("group", { name: "Potes do mês" })
     expect(bloco.compareDocumentPosition(potes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const regioes = within(potes)
-      .getAllByRole("region")
-      .filter((r) => r.parentElement?.parentElement === potes || r.parentElement === potes)
-      .map((r) => r.getAttribute("aria-label"))
+    expect(within(potes).getByText("Potes de gastos do mês")).toBeInTheDocument()
+    expect(within(potes).getByText("Potes de guardar e investir")).toBeInTheDocument()
+    const regioes = Array.from(
+      potes.querySelectorAll<HTMLElement>("[data-pote-id] > section, section[aria-label='Fora dos potes']"),
+    ).map((r) => r.getAttribute("aria-label"))
     expect(regioes).toEqual(["Essenciais", "Dispensáveis", "Guardar", "Fora dos potes"])
     expect(within(etapa("Potes")).getByText("1 categoria a distribuir")).toBeInTheDocument()
   })

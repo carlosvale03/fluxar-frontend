@@ -316,4 +316,30 @@ describe("Pote do mês", () => {
     expect(semNbsp(area.textContent)).toContain("Passou R$ 163,54 aqui. Tente baixar o limite de Lazer")
     expect(semNbsp(area.textContent)).toContain("ou mova uma categoria para Necessidades (folga de R$ 1.500,00).")
   })
+
+  it("pote de guardar exibe status claro antes de dividir e progresso real após dividir", () => {
+    const reserva = pote({
+      id: "p-res",
+      name: "Reserva de emergência",
+      forecast_total: "0.00",
+      categories: [],
+      transferred: "0.00",
+    })
+    const { rerender } = render(
+      <PoteDoMes parte={reserva} {...props} comDivisao={false} />,
+    )
+
+    expect(regiao("Reserva de emergência")).toHaveTextContent("Separado para transferir na etapa Transações.")
+
+    rerender(
+      <PoteDoMes
+        parte={{ ...reserva, transferred: "1000.00" }}
+        {...props}
+        comDivisao
+      />,
+    )
+    expect(semNbsp(regiao("Reserva de emergência").textContent)).toContain(
+      "R$ 1.000,00 já transferidos de R$ 2.000,00",
+    )
+  })
 })
