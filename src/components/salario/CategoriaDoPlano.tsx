@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { format } from "date-fns"
 import { motion } from "framer-motion"
-import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, CircleOff, History, Info, Landmark, MoreHorizontal } from "lucide-react"
+import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, CircleOff, HelpCircle, History, Info, Landmark, MoreHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
 import { LogoInstituicao } from "@/components/accounts/logo-instituicao"
+import { Zimi } from "@/components/brand/zimi"
 import { Button } from "@/components/ui/button"
 import { MoneyInput } from "@/components/ui/money-input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -76,18 +77,31 @@ function erroDoValor(erro: unknown): string | null {
 }
 
 // Linguagem humana no lugar de "Desvio de -90,2%"
-function resumoDoGasto(gasto: string, previsto: string): { texto: string; acima: boolean } {
+function resumoDoGasto(
+  gasto: string,
+  previsto: string,
+): { texto: string; acima: boolean; percentual: number | null; alerta: boolean } {
   const gastoC = paraCentavos(gasto)
   const previstoC = paraCentavos(previsto)
   if (previstoC <= 0) {
-    return { texto: `Já saiu ${formatarMoeda(gasto)}`, acima: true }
+    return { texto: `Já saiu ${formatarMoeda(gasto)}`, acima: true, percentual: null, alerta: true }
   }
   const percentual = Math.round((gastoC / previstoC) * 100)
   if (gastoC > previstoC) {
     const excesso = formatarMoeda(deCentavos(gastoC - previstoC))
-    return { texto: `Já saiu ${formatarMoeda(gasto)} · passou ${excesso}`, acima: true }
+    return {
+      texto: `Já saiu ${formatarMoeda(gasto)} · passou ${excesso}`,
+      acima: true,
+      percentual,
+      alerta: true,
+    }
   }
-  return { texto: `Já saiu ${formatarMoeda(gasto)} (${percentual}% do previsto)`, acima: false }
+  return {
+    texto: `Já saiu ${formatarMoeda(gasto)} (${percentual}% do previsto)`,
+    acima: false,
+    percentual,
+    alerta: percentual >= 80,
+  }
 }
 
 // "ago", "set", "out": as três primeiras letras do mês
@@ -136,6 +150,7 @@ export function CategoriaDoPlano({
 }: CategoriaDoPlanoProps) {
   const nome = categoria.category_name
   const [aberta, setAberta] = useState(false)
+  const [ajudaCalculoAberta, setAjudaCalculoAberta] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
   const [subMenu, setSubMenu] = useState<"raiz" | "pote" | "conta">("raiz")
   const [previsto, setPrevisto] = useState(categoria.forecast)
@@ -237,9 +252,12 @@ export function CategoriaDoPlano({
   }
 
   const comGasto = categoria.spent !== null && paraCentavos(categoria.spent) > 0
-  const certosAcima = paraCentavos(categoria.certain_total) - paraCentavos(categoria.forecast)
+  const previstoEmEdicao = editavel ? previsto || "0" : categoria.forecast
+  const certosAcima = paraCentavos(categoria.certain_total) - paraCentavos(previstoEmEdicao)
   const mesPassado = categoria.last_month
-  const gastoInfo = comGasto && categoria.spent ? resumoDoGasto(categoria.spent, categoria.forecast) : null
+  const gastoInfo = comGasto && categoria.spent ? resumoDoGasto(categoria.spent, previstoEmEdicao) : null
+  const mediaCentavos = paraCentavos(categoria.average)
+  const diferencaDaMedia = paraCentavos(previstoEmEdicao) - mediaCentavos
   const escolhasDePote: (Omit<OpcaoDePote, "id"> & { id: string | null })[] = [
     ...potes,
     { id: null, name: FORA_DOS_POTES },
@@ -272,7 +290,7 @@ export function CategoriaDoPlano({
               aria-expanded={aberta}
               aria-controls={idDosDetalhes}
               onClick={() => setAberta((a) => !a)}
-              className="w-fit max-w-full truncate rounded-sm text-left text-[15px] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-fit max-w-full cursor-pointer truncate rounded-sm text-left text-[15px] font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {nome}
             </button>
@@ -293,17 +311,38 @@ export function CategoriaDoPlano({
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-fg-secondary">
-            <span>{origemDoPrevisto(categoria)}</span>
-            {gastoInfo && (
-              <span className={cn("tabular-nums", gastoInfo.acima ? "text-warn" : "text-fg-secondary")}>
-                · {gastoInfo.texto}
-              </span>
-            )}
-          </div>
+          <p className="text-[13px] text-fg-secondary">{origemDoPrevisto(categoria)}</p>
         </div>
 
-        <div className="flex items-center gap-2 sm:ml-auto">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:ml-auto sm:w-auto sm:flex-nowrap">
+          {gastoInfo && (
+            <div className="w-full space-y-1 sm:w-52 sm:text-right">
+              <span
+                className={cn(
+                  "block text-[12px] font-medium tabular-nums leading-tight",
+                  gastoInfo.acima
+                    ? "text-warn"
+                    : gastoInfo.alerta
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-fg-secondary",
+                )}
+              >
+                {gastoInfo.texto}
+              </span>
+              {gastoInfo.percentual !== null && (
+                <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all duration-200",
+                      gastoInfo.acima || (gastoInfo.percentual >= 85) ? "bg-warn" : "bg-inflow",
+                    )}
+                    style={{ width: `${Math.min(100, Math.max(4, gastoInfo.percentual))}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           {editavel ? (
             <div className="flex flex-col items-end gap-0.5">
               <MoneyInput
@@ -640,52 +679,149 @@ export function CategoriaDoPlano({
       )}
 
       {aberta && (
-        <div id={idDosDetalhes} className="ml-[54px] mt-2 space-y-3 rounded-lg bg-elevated p-3.5 text-sm">
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-secondary">
-            <span>
-              Média do mês: <span className="value-m">{formatarMoeda(categoria.average)}</span>
+        <div
+          id={idDosDetalhes}
+          className="mt-3 space-y-3 rounded-xl border border-border-subtle bg-surface/70 p-4 text-sm sm:ml-[54px]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12.5px] font-semibold uppercase tracking-wide text-fg-muted">
+              Como este limite foi montado
             </span>
-            <span>
-              Certos no mês: <span className="value-m">{formatarMoeda(categoria.certain_total)}</span>
-            </span>
+            <button
+              type="button"
+              aria-expanded={ajudaCalculoAberta}
+              onClick={() => setAjudaCalculoAberta((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-card px-2.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:border-gold-line/40 hover:bg-gold/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-gold-line" aria-hidden="true" />
+              Como isso é calculado?
+            </button>
           </div>
 
-          {!categoria.certain.length && <p className="text-[13px] text-fg-secondary">Nenhum gasto certo neste mês.</p>}
-
-          {ORIGENS.map(({ origem, rotulo }) => {
-            const certos = categoria.certain.filter((c) => c.origin === origem)
-            if (!certos.length) return null
-            return (
-              <div key={origem} className="space-y-1">
-                <p className="text-[13px] font-semibold">{rotulo}</p>
-                <ul aria-label={rotulo} className="divide-y divide-border">
-                  {certos.map((certo) => (
-                    <li key={certo.id ?? certo.key} className="flex items-baseline justify-between gap-3 py-1.5">
-                      <span className="min-w-0 truncate">{certo.description}</span>
-                      <span className="flex shrink-0 items-baseline gap-3">
-                        <span className="font-mono text-[13px] tabular-nums text-fg-muted">
-                          {certo.origin === "repeat" ? "por volta de " : ""}
-                          {format(lerData(certo.date), "dd/MM/yyyy")}
-                        </span>
-                        <span className="value-m">{formatarMoeda(certo.amount)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+          {ajudaCalculoAberta && (
+            <div className="flex items-start gap-3 rounded-xl border border-gold-line/30 bg-gold/8 p-3">
+              <div className="shrink-0 pt-0.5">
+                <Zimi estado="analisando" tamanho={34} ignorarPreferencia />
               </div>
-            )
-          })}
+              <div className="min-w-0 flex-1 space-y-1 text-[12.5px] leading-relaxed text-foreground">
+                <p>
+                  <span className="font-semibold">Média do mês:</span> calculada sobre os seus últimos meses fechados nesta categoria (meses fora da curva ficam de fora para não distorcer).
+                </p>
+                <p>
+                  <span className="font-semibold">Gastos certos:</span> soma contas recorrentes, compras parceladas no cartão, lançamentos pendentes e repetições esperadas para o mês.
+                </p>
+                <p>
+                  <span className="font-semibold">Regra do limite:</span> o sistema sugere o maior valor entre a média e os certos do mês, somando gastos planejados. Se quiser mudar, basta digitar no campo acima.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-2 rounded-xl border border-border-subtle bg-card p-3">
+              <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                <span className="text-fg-secondary">Média do mês:</span>
+                <span className="value-m">{formatarMoeda(categoria.average)}</span>
+              </div>
+
+              {categoria.average_months.length > 0 ? (
+                <div className="space-y-1.5">
+                  <ul aria-label={`Meses da média de ${nome}`} className="flex flex-wrap gap-1.5">
+                    {categoria.average_months.map((m) => (
+                      <li
+                        key={`${m.year}-${m.month}`}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[12px] tabular-nums",
+                          m.excluded
+                            ? "border-border-subtle bg-surface/60 text-fg-muted line-through"
+                            : "border-border-subtle bg-surface/50 text-foreground",
+                        )}
+                      >
+                        <span className="capitalize">{mesCurto(m.month)}</span>
+                        <span className="font-mono">{formatarMoeda(m.spent)}</span>
+                        {m.excluded && (
+                          <span className="no-underline rounded bg-warn/12 px-1 text-[10.5px] font-medium text-warn">
+                            Fora da curva
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {categoria.atypical && (
+                    <p className="text-[12px] text-fg-secondary">
+                      Mês de {nomeDoMes(categoria.atypical.month)} ignorado pelo gasto atípico ({categoria.atypical.description} {formatarMoeda(categoria.atypical.amount)}).
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[12.5px] text-fg-secondary">
+                  Sem histórico recente nos últimos meses para calcular a média.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-border-subtle bg-card p-3">
+              <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                <span className="text-fg-secondary">Certos no mês:</span>
+                <span className="value-m">{formatarMoeda(categoria.certain_total)}</span>
+              </div>
+
+              {!categoria.certain.length ? (
+                <div className="space-y-1 text-[12.5px] text-fg-secondary">
+                  <p>Nenhum gasto certo neste mês.</p>
+                  <p className="text-[12px] text-fg-muted">
+                    Contas recorrentes, parcelas no cartão e pendências desta categoria aparecem aqui.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {ORIGENS.map(({ origem, rotulo }) => {
+                    const certos = categoria.certain.filter((c) => c.origin === origem)
+                    if (!certos.length) return null
+                    return (
+                      <div key={origem} className="space-y-1">
+                        <p className="text-[12px] font-semibold text-fg-secondary">{rotulo}</p>
+                        <ul aria-label={rotulo} className="divide-y divide-border-subtle">
+                          {certos.map((certo) => (
+                            <li key={certo.id ?? certo.key} className="flex items-baseline justify-between gap-2 py-1 text-[12.5px]">
+                              <span className="min-w-0 truncate">{certo.description}</span>
+                              <span className="flex shrink-0 items-baseline gap-2">
+                                <span className="font-mono text-[11.5px] tabular-nums text-fg-muted">
+                                  {certo.origin === "repeat" ? "por volta de " : ""}
+                                  {format(lerData(certo.date), "dd/MM/yyyy")}
+                                </span>
+                                <span className="font-mono font-medium tabular-nums">{formatarMoeda(certo.amount)}</span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {categoria.forecast_origin === "ajuste" && mediaCentavos > 0 && diferencaDaMedia !== 0 && (
+            <p className="text-[12.5px] text-fg-secondary tabular-nums">
+              Você ajustou o limite deste mês para{" "}
+              <span className="font-mono font-medium text-foreground">{formatarMoeda(previstoEmEdicao)}</span> (
+              <span className="font-mono">{formatarMoeda(deCentavos(Math.abs(diferencaDaMedia)))}</span>{" "}
+              {diferencaDaMedia > 0 ? "acima da média" : "abaixo da média"}).
+            </p>
+          )}
 
           {categoria.planned.length > 0 && (
-            <div className="space-y-1">
+            <div className="space-y-1 rounded-xl border border-border-subtle bg-card p-3">
               <p className="text-[13px] font-semibold">Gastos planejados</p>
-              <ul aria-label="Gastos planejados" className="divide-y divide-border">
+              <ul aria-label="Gastos planejados" className="divide-y divide-border-subtle">
                 {categoria.planned.map((gasto) => (
                   <li key={gasto.id} className="flex items-baseline justify-between gap-3 py-1.5">
                     {editavel && onAbrirGasto ? (
                       <button
                         type="button"
-                        className="min-w-0 truncate text-left underline-offset-2 hover:underline"
+                        className="min-w-0 cursor-pointer truncate text-left underline-offset-2 hover:underline"
                         onClick={() => onAbrirGasto(gasto)}
                       >
                         {gasto.description}
