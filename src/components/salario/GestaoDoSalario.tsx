@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ChevronLeft, ChevronRight, Info, ListPlus, Lock, Pencil, PencilLine, Percent, Settings2, Shuffle, SlidersHorizontal } from "lucide-react"
+import { ChevronLeft, ChevronRight, Info, Landmark, ListPlus, Lock, Pencil, PencilLine, Percent, Settings2, Shuffle, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
 import { CabecalhoDePagina } from "@/components/layout/cabecalho-de-pagina"
@@ -22,6 +22,7 @@ import { FluxoDoSalario } from "@/components/salario/FluxoDoSalario"
 import { GastoPlanejadoForm } from "@/components/salario/GastoPlanejadoForm"
 import { ETAPAS_DO_FLUXO, IndicadorDeEtapas, etapasDoFluxo } from "@/components/salario/IndicadorDeEtapas"
 import { ModalAjustarRegrasDosPotes } from "@/components/salario/ModalAjustarRegrasDosPotes"
+import { ModalDestinosDosPotes } from "@/components/salario/ModalDestinosDosPotes"
 import { PadroesDeGasto } from "@/components/salario/PadroesDeGasto"
 import { type EstadoSobMedida, PlanoSobMedida } from "@/components/salario/PlanoSobMedida"
 import { PotesDoMes, categoriasDoMes } from "@/components/salario/PotesDoMes"
@@ -148,6 +149,11 @@ export function GestaoDoSalario() {
     aberto: false,
     focoPoteId: null,
   })
+  const [destinosPotes, setDestinosPotes] = useState<{ aberto: boolean; focoPoteId: string | null }>({
+    aberto: false,
+    focoPoteId: null,
+  })
+  const [versaoDoPlanoParaTransacoes, setVersaoDoPlanoParaTransacoes] = useState(0)
 
   // Revisão e desfazer
   const [revisando, setRevisando] = useState<string | null>(null)
@@ -295,6 +301,7 @@ export function GestaoDoSalario() {
 
   function planoSalvo(salvo: PlanoDoSalario, mesAtualizado?: PlanoDoMes) {
     abrirPlano(salvo)
+    setVersaoDoPlanoParaTransacoes((v) => v + 1)
     setEtapaManual(null)
     if (mesAtualizado) {
       setPlanoDoMes(mesAtualizado)
@@ -741,6 +748,7 @@ export function GestaoDoSalario() {
                   onMudou={recarregarMes}
                   onAbrirGasto={abrirGasto}
                   onAjustarRegra={(poteId) => setAjustePotes({ aberto: true, focoPoteId: poteId })}
+                  onEditarDestino={(poteId) => setDestinosPotes({ aberto: true, focoPoteId: poteId })}
                   onAvancarParaAplicacao={() => setEtapaManual(3)}
                 />
               ) : (
@@ -787,16 +795,29 @@ export function GestaoDoSalario() {
               estado={etapas[4].estado}
               situacao={etapas[4].texto}
               ordem={ordem(1)}
+              acoes={
+                comMes?.editable && Boolean(plano?.parts?.length) ? (
+                  <Button
+                    variant="outline"
+                    className="h-10 cursor-pointer px-3"
+                    onClick={() => setDestinosPotes({ aberto: true, focoPoteId: null })}
+                  >
+                    <Landmark aria-hidden /> Editar destinos
+                  </Button>
+                ) : undefined
+              }
             >
               {comMes && mes ? (
                 <TransacoesDaPartilha
                   plano={comMes}
                   contasBancarias={contas}
                   acabouDeAplicar={acabouDeAplicar}
+                  versaoDoPlano={versaoDoPlanoParaTransacoes}
                   divisoes={recentes}
                   onDividir={dividir}
                   onDivisoesGeradas={divisoesMudaram}
                   onDesfazer={setParaDesfazer}
+                  onEditarDestino={(poteId) => setDestinosPotes({ aberto: true, focoPoteId: poteId ?? null })}
                   onIrParaPlano={() => setEtapaManual(0)}
                   onIrParaEntradas={() => setEtapaManual(1)}
                 />
@@ -831,20 +852,39 @@ export function GestaoDoSalario() {
             onPlano={setPlanoDoMes}
           />
           {plano && (
-            <ModalAjustarRegrasDosPotes
-              aberto={ajustePotes.aberto}
-              onFechar={() => setAjustePotes({ aberto: false, focoPoteId: null })}
-              partesDoPlano={plano.parts}
-              salarioDoMes={comMes.total ?? salarioDoMes?.amount ?? null}
-              temDivisoesAtivas={comMes.has_active_divisions}
-              focoPoteId={ajustePotes.focoPoteId}
-              onSalvo={(salvo) => {
-                setPlano(salvo)
-                setPartesDoEditor(salvo.parts)
-                setVersaoDoEditor((v) => v + 1)
-                recarregarMes()
-              }}
-            />
+            <>
+              <ModalAjustarRegrasDosPotes
+                aberto={ajustePotes.aberto}
+                onFechar={() => setAjustePotes({ aberto: false, focoPoteId: null })}
+                partesDoPlano={plano.parts}
+                salarioDoMes={comMes.total ?? salarioDoMes?.amount ?? null}
+                temDivisoesAtivas={comMes.has_active_divisions}
+                focoPoteId={ajustePotes.focoPoteId}
+                onSalvo={(salvo) => {
+                  setPlano(salvo)
+                  setPartesDoEditor(salvo.parts)
+                  setVersaoDoEditor((v) => v + 1)
+                  setVersaoDoPlanoParaTransacoes((v) => v + 1)
+                  recarregarMes()
+                }}
+              />
+              <ModalDestinosDosPotes
+                aberto={destinosPotes.aberto}
+                onFechar={() => setDestinosPotes({ aberto: false, focoPoteId: null })}
+                partesDoPlano={plano.parts}
+                contas={contas}
+                metas={metas}
+                focoPoteId={destinosPotes.focoPoteId}
+                onContaCriada={carregarOpcoes}
+                onSalvo={(salvo) => {
+                  setPlano(salvo)
+                  setPartesDoEditor(salvo.parts)
+                  setVersaoDoEditor((v) => v + 1)
+                  setVersaoDoPlanoParaTransacoes((v) => v + 1)
+                  recarregarMes()
+                }}
+              />
+            </>
           )}
         </>
       )}

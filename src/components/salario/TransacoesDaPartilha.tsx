@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Pencil,
   RefreshCw,
   SlidersHorizontal,
   Split,
@@ -50,10 +51,12 @@ interface TransacoesDaPartilhaProps {
   plano: PlanoDoMes
   contasBancarias?: Account[]
   acabouDeAplicar?: boolean
+  versaoDoPlano?: number
   divisoes: DivisaoDoSalario[] | null
   onDividir: (entradaId: string) => void
   onDivisoesGeradas: () => void
   onDesfazer: (divisao: DivisaoDoSalario) => void
+  onEditarDestino?: (poteId?: string | null) => void
   onIrParaPlano?: () => void
   onIrParaEntradas?: () => void
 }
@@ -85,10 +88,12 @@ export function TransacoesDaPartilha({
   plano,
   contasBancarias,
   acabouDeAplicar = false,
+  versaoDoPlano = 0,
   divisoes,
   onDividir,
   onDivisoesGeradas,
   onDesfazer,
+  onEditarDestino,
   onIrParaPlano,
   onIrParaEntradas,
 }: TransacoesDaPartilhaProps) {
@@ -100,8 +105,9 @@ export function TransacoesDaPartilha({
     [entradas],
   )
   const chaveDasPendentes = useMemo(
-    () => `${plano.year}-${plano.month}:${plano.applied_at ?? ""}:${pendentes.map((e) => `${e.id}:${e.amount}`).join(",")}`,
-    [plano.year, plano.month, plano.applied_at, pendentes],
+    () =>
+      `${plano.year}-${plano.month}:${plano.applied_at ?? ""}:${versaoDoPlano}:${pendentes.map((e) => `${e.id}:${e.amount}`).join(",")}`,
+    [plano.year, plano.month, plano.applied_at, versaoDoPlano, pendentes],
   )
 
   const [previas, setPrevias] = useState<Record<string, PreviaDeEntrada>>({})
@@ -377,25 +383,34 @@ export function TransacoesDaPartilha({
                       </div>
                     ) : (
                       <>
-                        {semDestino && (
-                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn/10 px-3.5 py-2.5 text-[13px] text-warn">
-                            <span className="flex items-center gap-2 font-medium">
-                              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                              Algum pote ainda não tem destino escolhido no Plano.
-                            </span>
-                            {onIrParaPlano && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 cursor-pointer"
-                                onClick={onIrParaPlano}
-                              >
-                                Escolher destinos no Plano
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                        {semDestino && (() => {
+                          const itemSemDestino = (revisao.items ?? []).find(
+                            (i) => i.destination_type === null || (!i.destination_name && i.generates_transaction),
+                          )
+                          return (
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn/10 px-3.5 py-2.5 text-[13px] text-warn">
+                              <span className="flex items-center gap-2 font-medium">
+                                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                Algum pote ainda não tem destino escolhido.
+                              </span>
+                              {(onEditarDestino || onIrParaPlano) && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 cursor-pointer"
+                                  onClick={() =>
+                                    onEditarDestino
+                                      ? onEditarDestino(itemSemDestino?.part_id ?? null)
+                                      : onIrParaPlano?.()
+                                  }
+                                >
+                                  Escolher destinos
+                                </Button>
+                              )}
+                            </div>
+                          )
+                        })()}
 
                         {transacoes.length > 0 ? (
                           <ul
@@ -451,13 +466,26 @@ export function TransacoesDaPartilha({
                                     </div>
                                   </div>
 
-                                  <div className="text-right">
-                                    <span className="block text-[11px] uppercase tracking-wide text-fg-muted">
-                                      {item.destination_type === "GOAL" ? "Aportar" : "Transferir"}
-                                    </span>
-                                    <span className="font-mono text-[15px] font-semibold text-foreground tabular-nums">
-                                      {formatarMoeda(item.transfer ?? item.amount)}
-                                    </span>
+                                  <div className="flex items-center gap-3">
+                                    {onEditarDestino && item.part_id && (
+                                      <button
+                                        type="button"
+                                        aria-label={`Trocar destino de ${item.name}`}
+                                        onClick={() => onEditarDestino(item.part_id)}
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-subtle bg-surface px-2 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:border-gold-line/40 hover:bg-gold/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                      >
+                                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                                        Trocar conta
+                                      </button>
+                                    )}
+                                    <div className="text-right">
+                                      <span className="block text-[11px] uppercase tracking-wide text-fg-muted">
+                                        {item.destination_type === "GOAL" ? "Aportar" : "Transferir"}
+                                      </span>
+                                      <span className="font-mono text-[15px] font-semibold text-foreground tabular-nums">
+                                        {formatarMoeda(item.transfer ?? item.amount)}
+                                      </span>
+                                    </div>
                                   </div>
                                 </li>
                               )

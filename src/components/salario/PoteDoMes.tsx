@@ -68,6 +68,8 @@ interface PoteDoMesProps {
   classesVigiadas?: string[]
   // Abre o ajuste de % ou valor fixo direto da etapa de Potes
   onAjustarRegra?: (poteId: string) => void
+  // Abre a edição de destino (conta/meta) do pote direto da etapa de Potes
+  onEditarDestino?: (poteId: string) => void
 }
 
 function LogosDasContas({
@@ -310,6 +312,7 @@ function PoteVazio({
   contasBancarias,
   totalDoMesCentavos,
   onAjustarRegra,
+  onEditarDestino,
 }: Pick<
   PoteDoMesProps,
   | "parte"
@@ -326,6 +329,7 @@ function PoteVazio({
   | "contasBancarias"
   | "totalDoMesCentavos"
   | "onAjustarRegra"
+  | "onEditarDestino"
 >) {
   const comGasto = parte.spent !== null && paraCentavos(parte.spent) > 0
   const contasVinculadas = contasDoPote(destino, parte.accounts)
@@ -374,14 +378,32 @@ function PoteVazio({
               </span>
             ))}
           <SobreAParte nome={parte.name} codigoDoModelo={codigoDoModelo} className="-my-2" />
-          <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-fg-secondary">
-            {contasVinculadas.length > 0 ? (
-              <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="xs" />
-            ) : (
-              <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
-            )}
-            {guardado}
-          </span>
+          {editavel && onEditarDestino ? (
+            <button
+              type="button"
+              onClick={() => onEditarDestino(parte.id)}
+              aria-label={`Editar destino de ${parte.name}`}
+              title="Trocar conta ou destino"
+              className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-[13px] font-medium text-fg-secondary shadow-xs transition-colors hover:border-gold-line/50 hover:bg-gold/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {contasVinculadas.length > 0 ? (
+                <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="xs" />
+              ) : (
+                <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+              )}
+              <span>{guardado}</span>
+              <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+            </button>
+          ) : (
+            <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-fg-secondary">
+              {contasVinculadas.length > 0 ? (
+                <LogosDasContas contas={contasVinculadas} contasBancarias={contasBancarias} tamanho="xs" />
+              ) : (
+                <Landmark aria-hidden className="h-3.5 w-3.5 shrink-0 text-fg-muted" />
+              )}
+              {guardado}
+            </span>
+          )}
           {editavel && (
             <AdicionarCategorias parte={parte} categorias={categorias} mes={mes} onPlano={onPlano} onMovida={onMovida} compacto />
           )}
@@ -444,6 +466,7 @@ function PoteComCategorias({
   poteComMaiorFolga,
   classesVigiadas = [],
   onAjustarRegra,
+  onEditarDestino,
 }: PoteDoMesProps) {
   const reduzido = useMovimentoReduzido()
   const idDoCorpo = useId()
@@ -665,18 +688,32 @@ function PoteComCategorias({
               <JaTransferido parte={parte} comDivisao={comDivisao} />
               <LinhaDaExplicacao nome={parte.name} codigoDoModelo={codigoDoModelo} />
 
-              {editavel && onAjustarRegra && (
+              {editavel && (onAjustarRegra || onEditarDestino) && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onAjustarRegra(parte.id)}
-                    className="h-8 cursor-pointer gap-1.5 rounded-lg border-border bg-card px-3 text-[12.5px] font-medium text-foreground shadow-xs transition-colors hover:border-gold-line/50 hover:bg-gold/10 hover:text-foreground"
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    Ajustar % ou valor
-                  </Button>
+                  {onAjustarRegra && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onAjustarRegra(parte.id)}
+                      className="h-8 cursor-pointer gap-1.5 rounded-lg border-border bg-card px-3 text-[12.5px] font-medium text-foreground shadow-xs transition-colors hover:border-gold-line/50 hover:bg-gold/10 hover:text-foreground"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ajustar % ou valor
+                    </Button>
+                  )}
+                  {onEditarDestino && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onEditarDestino(parte.id)}
+                      className="h-8 cursor-pointer gap-1.5 rounded-lg border-border bg-card px-3 text-[12.5px] font-medium text-foreground shadow-xs transition-colors hover:border-gold-line/50 hover:bg-gold/10 hover:text-foreground"
+                    >
+                      <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+                      Editar destino
+                    </Button>
+                  )}
                 </div>
               )}
 

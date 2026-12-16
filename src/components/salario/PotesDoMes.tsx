@@ -40,6 +40,7 @@ interface PotesDoMesProps {
   onMudou: () => void
   onAbrirGasto: (gasto: GastoPlanejado) => void
   onAjustarRegra?: (poteId: string) => void
+  onEditarDestino?: (poteId: string) => void
   onAvancarParaAplicacao?: () => void
 }
 
@@ -57,6 +58,7 @@ export function PotesDoMes({
   onMudou,
   onAbrirGasto,
   onAjustarRegra,
+  onEditarDestino,
   onAvancarParaAplicacao,
 }: PotesDoMesProps) {
   const [classesVigiadas, setClassesVigiadas] = useState<string[]>(() => {
@@ -195,6 +197,7 @@ export function PotesDoMes({
                   poteComMaiorFolga={poteComMaiorFolga}
                   classesVigiadas={classesVigiadas}
                   onAjustarRegra={onAjustarRegra}
+                  onEditarDestino={onEditarDestino}
                 />
               </div>
             )
