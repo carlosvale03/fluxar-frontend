@@ -59,13 +59,14 @@ describe("Importação e exportação", () => {
     expect(screen.getAllByText(AVISO)).toHaveLength(1)
   })
 
-  it("importacao_planilha fechado: o botão da planilha dá lugar ao aviso", () => {
+  it("importacao_planilha fechado: os botões de planilha e colar extrato dão lugar ao aviso", () => {
     comAcesso(["importacao_planilha"])
     render(<ImportExportPage />)
 
     expect(screen.queryByRole("button", { name: "Importar planilha" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Colar linhas" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Importar extrato OFX" })).toBeInTheDocument()
-    expect(screen.getAllByText(AVISO)).toHaveLength(1)
+    expect(screen.getAllByText(AVISO)).toHaveLength(2)
   })
 
   it("exportacao_pdf fechado: o PDF mostra o aviso e o XLS exporta normalmente", async () => {

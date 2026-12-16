@@ -70,7 +70,16 @@ function configuracao(trocas: Partial<Record<string, TravaDoCatalogo["values"]>>
       },
     })),
   ]
-  return { testing_unlock, catalog } satisfies ConfiguracaoDosPlanos
+  return {
+    testing_unlock,
+    catalog,
+    prices: {
+      COMMON: { monthly_price: "0.00", annual_monthly_price: "0.00", annual_total: "0.00" },
+      ESSENTIAL: { monthly_price: "9.90", annual_monthly_price: "7.90", annual_total: "94.80" },
+      PREMIUM: { monthly_price: "14.90", annual_monthly_price: "11.90", annual_total: "142.80" },
+      PREMIUM_PLUS: { monthly_price: "24.90", annual_monthly_price: "19.90", annual_total: "238.80" },
+    },
+  } satisfies ConfiguracaoDosPlanos
 }
 
 function erro400(data: unknown) {
