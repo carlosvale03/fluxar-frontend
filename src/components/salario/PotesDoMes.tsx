@@ -170,13 +170,16 @@ export function PotesDoMes({
           </div>
         )}
 
-        <div aria-label="Potes do mês" role="group" className="space-y-3">
-          {partes.map((parte, indice) => {
+        {(() => {
+          const potesDeGastos = partes.filter((p) => p.categories.length > 0)
+          const potesDeGuardar = partes.filter((p) => p.categories.length === 0)
+
+          const renderPote = (parte: (typeof partes)[number], indice: number, emGrade = false) => {
             const doPlano = partesDoPlano.find((p) => p.id === parte.id)
             // A cor segue a posição no plano de divisão, a mesma da etapa 1
             const posicao = partesDoPlano.findIndex((p) => p.id === parte.id)
             return (
-              <div key={parte.id} data-pote-id={parte.id} className="scroll-mt-24">
+              <div key={parte.id} data-pote-id={parte.id} className={emGrade ? "flex scroll-mt-24" : "scroll-mt-24"}>
                 <PoteDoMes
                   parte={parte}
                   indice={posicao >= 0 ? posicao : indice}
@@ -201,23 +204,55 @@ export function PotesDoMes({
                 />
               </div>
             )
-          })}
-          {fora && fora.categories.some((c) => paraCentavos(c.forecast) > 0) && (
-            <div>
-              <ForaDosPotes
-                grupo={fora}
-                potes={potes}
-                mes={mes}
-                editavel={editavel}
-                onPlano={onPlano}
-                onMovida={onMudou}
-                onAbrirGasto={onAbrirGasto}
-                contasBancarias={contasBancarias}
-                classesVigiadas={classesVigiadas}
-              />
+          }
+
+          return (
+            <div aria-label="Potes do mês" role="group" className="space-y-6">
+              {potesDeGastos.length > 0 && (
+                <div className="space-y-2.5">
+                  <p className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">
+                    Potes de gastos do mês
+                  </p>
+                  <div className="space-y-3">
+                    {potesDeGastos.map((parte, indice) => renderPote(parte, indice))}
+                  </div>
+                </div>
+              )}
+
+              {potesDeGuardar.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="space-y-0.5">
+                    <p className="text-[12px] font-semibold uppercase tracking-wider text-fg-muted">
+                      Potes de guardar e investir
+                    </p>
+                    <p className="text-[13px] text-fg-secondary">
+                      Dinheiro separado do salário para transferir ou aportar, sem categorias de gasto.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {potesDeGuardar.map((parte, indice) => renderPote(parte, indice, true))}
+                  </div>
+                </div>
+              )}
+
+              {fora && fora.categories.some((c) => paraCentavos(c.forecast) > 0) && (
+                <div>
+                  <ForaDosPotes
+                    grupo={fora}
+                    potes={potes}
+                    mes={mes}
+                    editavel={editavel}
+                    onPlano={onPlano}
+                    onMovida={onMudou}
+                    onAbrirGasto={onAbrirGasto}
+                    contasBancarias={contasBancarias}
+                    classesVigiadas={classesVigiadas}
+                  />
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          )
+        })()}
       </div>
     </LayoutGroup>
   )
