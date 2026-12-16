@@ -12,6 +12,11 @@ import type { Transaction } from "@/types/transactions"
 
 process.env.TZ = "America/Sao_Paulo"
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/transacoes/recorrentes",
+}))
+
 vi.mock("@/services/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/apiClient")>()),
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -207,13 +212,30 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
       expect(mockPatch).toHaveBeenCalledWith("/transactions/tx-pendente-1/", { status: "COMPLETED" })
     )
 
-    // Abrir confirmação de exclusão e confirmar
+    // Abrir confirmação de exclusão em série COM lançamentos: oferece inativação e mantém histórico
+    mockDelete.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        action: "deactivated",
+        detail:
+          "Recorrência inativada porque já possui lançamentos vinculados. Os lançamentos criados permanecem no Diário de Bordo.",
+        recurring: { ...SERIE_HBO, is_active: false, next_due_date: null },
+      },
+    } as never)
     await userEvent.click(screen.getByRole("button", { name: "Excluir HBO" }))
+    expect(await screen.findByRole("heading", { name: 'Inativar "HBO"?' })).toBeInTheDocument()
     expect(
-      await screen.findByText(/A regra recorrente e os lançamentos ainda pendentes serão removidos/i)
+      screen.getByText(/não será removida do banco: a regra será apenas inativada/i)
     ).toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Excluir recorrência" }))
+    await userEvent.click(screen.getByRole("button", { name: "Inativar recorrência" }))
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith("/recurring/rec-1/"))
+
+    // Abrir confirmação de exclusão em série SEM lançamentos: remove definitivamente (204)
+    mockDelete.mockResolvedValueOnce({ status: 204, data: undefined } as never)
+    await userEvent.click(screen.getByRole("button", { name: "Excluir Academia" }))
+    expect(await screen.findByRole("heading", { name: 'Excluir "Academia"?' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Excluir recorrência" }))
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith("/recurring/rec-2/"))
   })
 
   it("cria nova recorrência pelo modal dedicado enviando POST /recurring/", async () => {
@@ -383,7 +405,7 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
       })
     )
 
-    // Escopo ALL exige digitar EXCLUIR e envia scope=ALL
+    // Escopo ALL exige digitar EXCLUIR, envia scope=ALL e deixa claro que a regra não sai daqui
     rerender(
       <TransactionDeleteDialog open={false} onOpenChange={vi.fn()} onSuccess={vi.fn()} transaction={ocorrencia} />
     )
@@ -391,7 +413,8 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
       <TransactionDeleteDialog open onOpenChange={vi.fn()} onSuccess={vi.fn()} transaction={ocorrencia} />
     )
     await userEvent.click(screen.getByLabelText(/Toda a série recorrente/))
-    const btnAll = screen.getByRole("button", { name: "Excluir série completa" })
+    expect(screen.getByText(/A regra recorrente não é excluída aqui/i)).toBeInTheDocument()
+    const btnAll = screen.getByRole("button", { name: "Excluir lançamentos da série" })
     expect(btnAll).toBeDisabled()
     await userEvent.type(screen.getByPlaceholderText("Digite EXCLUIR"), "EXCLUIR")
     await userEvent.click(btnAll)
@@ -403,5 +426,28 @@ describe("Página de Recorrentes por série e notificações no sino", () => {
         },
       })
     )
+  })
+
+  it("RegistroGlobalProvider ignora evento keydown sem event.key sem lançar TypeError", async () => {
+    const { RegistroGlobalProvider } = await vi.importActual<
+      typeof import("@/contexts/registro-global-context")
+    >("@/contexts/registro-global-context")
+
+    const erros: unknown[] = []
+    const onError = (e: ErrorEvent) => erros.push(e.error)
+    window.addEventListener("error", onError)
+
+    render(
+      <RegistroGlobalProvider>
+        <div>conteudo</div>
+      </RegistroGlobalProvider>
+    )
+
+    const eventoSemKey = new Event("keydown")
+    Object.defineProperty(eventoSemKey, "key", { value: undefined })
+    window.dispatchEvent(eventoSemKey)
+
+    window.removeEventListener("error", onError)
+    expect(erros).toHaveLength(0)
   })
 })
