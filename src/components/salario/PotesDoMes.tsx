@@ -46,6 +46,15 @@ interface PotesDoMesProps {
 
 const CHAVE_VIGIA_CLASSES = "azimute:partilha:vigia-classes"
 
+function salvarClassesVigiadas(classes: string[]): boolean {
+  try {
+    window.localStorage.setItem(CHAVE_VIGIA_CLASSES, JSON.stringify(classes))
+    return true
+  } catch {
+    return false
+  }
+}
+
 // Fluxo da Partilha, etapa 3: guia do Zimi no topo, "A distribuir" quando
 // houver pendências, os potes em cards escaneáveis e "Fora dos potes" por último.
 export function PotesDoMes({
@@ -73,11 +82,7 @@ export function PotesDoMes({
   })
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(CHAVE_VIGIA_CLASSES, JSON.stringify(classesVigiadas))
-    } catch {
-      // Ignora ambientes sem storage persistente
-    }
+    salvarClassesVigiadas(classesVigiadas)
   }, [classesVigiadas])
 
   const alternarClasseVigiada = (classeId: string) => {

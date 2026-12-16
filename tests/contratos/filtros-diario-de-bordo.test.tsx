@@ -289,6 +289,7 @@ describe("Filtros do Diário de Bordo", () => {
     render(<TransactionsPage />)
 
     const tabela = await screen.findByRole("table")
+    const descNoDesktop = await within(tabela).findByText(descLonga)
     expect(tabela).toHaveClass("table-fixed")
     const cabecalhos = within(tabela).getAllByRole("columnheader")
     expect(cabecalhos).toHaveLength(5)
@@ -299,7 +300,6 @@ describe("Filtros do Diário de Bordo", () => {
     // Na primeira visualização mostra até 2 tags + "+1"
     expect(within(tabela).getByText("+1")).toBeInTheDocument()
 
-    const descNoDesktop = within(tabela).getByText(descLonga)
     await userEvent.click(descNoDesktop.closest("tr")!)
 
     const detalhe = await within(tabela).findByRole("region", { name: `Detalhes de ${descLonga}` })
